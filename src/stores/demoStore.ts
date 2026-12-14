@@ -81,14 +81,17 @@ function buildDemoData() {
   }
 
   const categories: Category[] = [
-    { id: 'c1', user_id: 'demo', name: 'Food',        main_group: 'Food',      type: 'Expense', color_hex: '#F97316', is_default: true, created_at: '' },
-    { id: 'c2', user_id: 'demo', name: 'Coffee',      main_group: 'Coffee',    type: 'Expense', color_hex: '#F59E0B', is_default: true, created_at: '' },
-    { id: 'c3', user_id: 'demo', name: 'Rickshaw Fare', main_group: 'Transport', type: 'Expense', color_hex: '#6C63FF', is_default: true, created_at: '' },
-    { id: 'c4', user_id: 'demo', name: 'Salary',      main_group: 'Income',    type: 'Income',  color_hex: '#10B981', is_default: true, created_at: '' },
-    { id: 'c5', user_id: 'demo', name: 'Shopping',    main_group: 'Shopping',  type: 'Expense', color_hex: '#A855F7', is_default: true, created_at: '' },
-    { id: 'c6', user_id: 'demo', name: 'Medical',     main_group: 'Medical',   type: 'Expense', color_hex: '#EF4444', is_default: true, created_at: '' },
-    { id: 'c7', user_id: 'demo', name: 'Uber/Pathao', main_group: 'Transport', type: 'Expense', color_hex: '#06B6D4', is_default: true, created_at: '' },
-    { id: 'c8', user_id: 'demo', name: 'Phone Bill',  main_group: 'Utility',   type: 'Expense', color_hex: '#0EA5E9', is_default: true, created_at: '' },
+    { id: 'c1', user_id: 'demo', name: 'Food',             main_group: 'Food',      type: 'Expense', color_hex: '#F97316', is_default: true,  event_id: null, created_at: '' },
+    { id: 'c2', user_id: 'demo', name: 'Coffee',           main_group: 'Coffee',    type: 'Expense', color_hex: '#F59E0B', is_default: true,  event_id: null, created_at: '' },
+    { id: 'c3', user_id: 'demo', name: 'Rickshaw Fare',    main_group: 'Transport', type: 'Expense', color_hex: '#6C63FF', is_default: true,  event_id: null, created_at: '' },
+    { id: 'c4', user_id: 'demo', name: 'Salary',           main_group: 'Income',    type: 'Income',  color_hex: '#10B981', is_default: true,  event_id: null, created_at: '' },
+    { id: 'c5', user_id: 'demo', name: 'Shopping',         main_group: 'Shopping',  type: 'Expense', color_hex: '#A855F7', is_default: true,  event_id: null, created_at: '' },
+    { id: 'c6', user_id: 'demo', name: 'Medical',          main_group: 'Medical',   type: 'Expense', color_hex: '#EF4444', is_default: true,  event_id: null, created_at: '' },
+    { id: 'c7', user_id: 'demo', name: 'Uber/Pathao',      main_group: 'Transport', type: 'Expense', color_hex: '#06B6D4', is_default: true,  event_id: null, created_at: '' },
+    { id: 'c8', user_id: 'demo', name: 'Phone Bill',       main_group: 'Utility',   type: 'Expense', color_hex: '#0EA5E9', is_default: true,  event_id: null, created_at: '' },
+    { id: 'evc1', user_id: 'demo', name: 'Hotel',            main_group: 'Event',     type: 'Expense', color_hex: '#0EA5E9', is_default: false, event_id: 'ev1', created_at: '' },
+    { id: 'evc2', user_id: 'demo', name: 'Boat & Sightseeing', main_group: 'Event',   type: 'Expense', color_hex: '#0EA5E9', is_default: false, event_id: 'ev1', created_at: '' },
+    { id: 'evc3', user_id: 'demo', name: 'Stage & Decor',    main_group: 'Event',     type: 'Expense', color_hex: '#A855F7', is_default: false, event_id: 'ev2', created_at: '' },
   ]
 
   const events: FinEvent[] = [
@@ -124,8 +127,9 @@ function buildDemoData() {
     { id: 't3',  user_id: 'demo', category_id: 'c2', event_id: null,  txn_date: daysAgo(1),  type: 'Expense' as const, amount: 120,   description: 'Morning coffee',         payment_method: 'MFS - bKash'   as const, account: 'bKash'              as const, created_at: '' },
     { id: 't4',  user_id: 'demo', category_id: 'c3', event_id: null,  txn_date: daysAgo(2),  type: 'Expense' as const, amount: 40,    description: 'To office',              payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
     { id: 't5',  user_id: 'demo', category_id: 'c5', event_id: null,  txn_date: daysAgo(3),  type: 'Expense' as const, amount: 1800,  description: 'New shirt',              payment_method: 'Card'          as const, account: 'BRAC Bank Savings' as const, created_at: '' },
-    { id: 't11', user_id: 'demo', category_id: 'c7', event_id: 'ev1', txn_date: daysAgo(3),  type: 'Expense' as const, amount: 3200,  description: 'Bus tickets to Coxs',    payment_method: 'MFS - bKash'   as const, account: 'bKash'              as const, created_at: '' },
-    { id: 't12', user_id: 'demo', category_id: 'c1', event_id: 'ev1', txn_date: daysAgo(2),  type: 'Expense' as const, amount: 2450,  description: 'Seafood dinner by beach', payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
+    { id: 't11', user_id: 'demo', category_id: 'evc1', event_id: 'ev1', txn_date: daysAgo(3),  type: 'Expense' as const, amount: 4200,  description: 'Sea view hotel room',    payment_method: 'MFS - bKash'   as const, account: 'bKash'              as const, created_at: '' },
+    { id: 't12', user_id: 'demo', category_id: 'c1',   event_id: 'ev1', txn_date: daysAgo(2),  type: 'Expense' as const, amount: 2450,  description: 'Seafood dinner by beach', payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
+    { id: 't15', user_id: 'demo', category_id: null,   event_id: 'ev1', txn_date: daysAgo(1),  type: 'Expense' as const, amount: 850,   description: 'Beach snacks & water',   payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
     { id: 't6',  user_id: 'demo', category_id: 'c1', event_id: null,  txn_date: daysAgo(4),  type: 'Expense' as const, amount: 350,   description: 'Dinner',                 payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
     { id: 't7',  user_id: 'demo', category_id: 'c7', event_id: null,  txn_date: daysAgo(5),  type: 'Expense' as const, amount: 180,   description: 'Pathao to Dhanmondi',    payment_method: 'MFS - bKash'   as const, account: 'bKash'              as const, created_at: '' },
     { id: 't8',  user_id: 'demo', category_id: 'c6', event_id: null,  txn_date: daysAgo(7),  type: 'Expense' as const, amount: 600,   description: 'Pharmacy',               payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
@@ -338,16 +342,26 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     })
     return updated ?? get().events.find((e) => e.id === id)
   },
-  removeEvent: (id) => set((s) => ({
-    events: s.events.filter((e) => e.id !== id),
-    transactions: s.transactions.map((t) => (
-      t.event_id === id ? { ...t, event_id: null, event: null } : t
-    )),
-  })),
+  removeEvent: (id) => set((s) => {
+    const deletedCatIds = new Set(s.categories.filter((c) => c.event_id === id).map((c) => c.id))
+    return {
+      events: s.events.filter((e) => e.id !== id),
+      categories: s.categories.filter((c) => c.event_id !== id),
+      transactions: s.transactions.map((t) => {
+        const nextCat = t.category_id && deletedCatIds.has(t.category_id)
+          ? { category_id: null, category: null }
+          : {}
+        const nextEvent = t.event_id === id ? { event_id: null, event: null } : {}
+        return Object.keys(nextCat).length || Object.keys(nextEvent).length
+          ? { ...t, ...nextCat, ...nextEvent }
+          : t
+      }),
+    }
+  }),
   renameMainGroup: (oldName, newName) => set((s) => ({
-    categories: s.categories.map((c) => (c.main_group === oldName ? { ...c, main_group: newName } : c)),
+    categories: s.categories.map((c) => (!c.event_id && c.main_group === oldName ? { ...c, main_group: newName } : c)),
     transactions: s.transactions.map((t) => (
-      t.category?.main_group === oldName
+      t.category && !t.category.event_id && t.category.main_group === oldName
         ? { ...t, category: { ...t.category, main_group: newName } }
         : t
     )),

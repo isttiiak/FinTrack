@@ -9,6 +9,7 @@ export interface Category {
   type: TxnType
   color_hex: string | null
   is_default: boolean
+  event_id?: string | null
   created_at: string
 }
 
@@ -47,7 +48,7 @@ export interface BudgetLimit {
 
 export interface TransactionFormData {
   amount: number
-  category_id: string
+  category_id?: string | null
   description?: string
   txn_date: string
   type: TxnType
