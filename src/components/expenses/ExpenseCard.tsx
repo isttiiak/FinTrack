@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Edit2 } from 'lucide-react'
+import { Edit2, CalendarDays } from 'lucide-react'
 import DeleteButton from '@/components/common/DeleteButton'
 import type { Transaction } from '@/types/expense.types'
 import { formatCurrency } from '@/lib/utils'
@@ -27,7 +27,8 @@ export default function ExpenseCard({ txn, onEdit }: ExpenseCardProps) {
   const [showActions, setShowActions] = useState(false)
   const { mutate: deleteExpense } = useDeleteExpense()
 
-  const catName = txn.category?.name ?? 'Uncategorised'
+  const isQuickEventTxn = !txn.category && Boolean(txn.event)
+  const catName = txn.category?.name ?? txn.event?.name ?? 'Uncategorised'
   const icon = CATEGORY_ICON_MAP[catName] ?? '📌'
   const isIncome = txn.type === 'Income'
 
@@ -49,7 +50,16 @@ export default function ExpenseCard({ txn, onEdit }: ExpenseCardProps) {
         setShowActions((v) => !v)
       }}
     >
-          <div className="expense-card-icon">{icon}</div>
+          <div
+            className="expense-card-icon"
+            style={
+              isQuickEventTxn && txn.event
+                ? { backgroundColor: `${txn.event.color_hex}18`, color: txn.event.color_hex }
+                : undefined
+            }
+          >
+            {isQuickEventTxn ? <CalendarDays size={18} /> : icon}
+          </div>
 
           <div className="expense-card-body">
             <div className="expense-card-name">{catName}</div>

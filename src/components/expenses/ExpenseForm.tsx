@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Repeat, Plus } from 'lucide-react'
-import { useCategories } from '@/hooks/useCategories'
+import { useCategories, useEventCategories } from '@/hooks/useCategories'
 import { useEvents } from '@/hooks/useEvents'
 import { useCreateExpense, useUpdateExpense } from '@/hooks/useExpenses'
 import { useCreateRecurringRule } from '@/hooks/useRecurring'
@@ -27,12 +27,16 @@ import './ExpenseForm.css'
 const schema = z.object({
   type:           z.enum(['Expense', 'Income']),
   amount:         z.number({ error: 'Enter a valid amount' }).positive('Amount must be positive').max(9999999999.99, 'Amount exceeds maximum limit'),
-  category_id:    z.string().min(1, 'Select a category'),
+  category_id:    z.string().optional(),
   description:    z.string().optional(),
   txn_date:       z.string().min(1, 'Select a date'),
   payment_method: z.string().optional(),
   account:        z.string().optional(),
   event_id:       z.string().nullable().optional(),
+}).superRefine((data, ctx) => {
+  if (!data.event_id && !data.category_id?.trim()) {
+    ctx.addIssue({ code: 'custom', path: ['category_id'], message: 'Select a category' })
+  }
 })
 type FormValues = z.infer<typeof schema>
 
@@ -97,12 +101,19 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
 
   const selectedType    = watch('type')
   const description     = watch('description') ?? ''
-  const categoryId      = watch('category_id')
+  const categoryId      = watch('category_id') ?? ''
   const selectedEventId = watch('event_id') ?? null
+
+  const { data: eventCategories = [] } = useEventCategories(selectedEventId, selectedType)
 
   const selectableEvents = useMemo(
     () => events.filter((ev) => ev.status === 'active' || ev.id === selectedEventId || ev.id === editing?.event_id),
     [events, selectedEventId, editing?.event_id],
+  )
+
+  const selectedEvent = useMemo(
+    () => events.find((ev) => ev.id === selectedEventId) ?? null,
+    [events, selectedEventId],
   )
 
   const filteredCategories = categories.filter((c) => c.type === selectedType)
@@ -121,12 +132,25 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
     }
   }, [selectedType, setValue])
 
+  // If the user switches away from an event (or between events) while an
+  // event-only category was selected, clear category_id so it doesn't leak.
+  const eventOnOpen = useRef(selectedEventId)
+  useEffect(() => {
+    if (selectedEventId === eventOnOpen.current) return
+    eventOnOpen.current = selectedEventId
+    if (selectedEventId) setMakeRecurring(false)
+    if (categoryId && !categories.some((c) => c.id === categoryId)) {
+      setValue('category_id', '')
+    }
+  }, [selectedEventId, categoryId, categories, setValue])
+
   async function onSubmit(values: FormValues) {
     if (values.payment_method) localStorage.setItem(LS_METHOD_KEY, values.payment_method)
     if (values.account) localStorage.setItem(LS_ACCOUNT_KEY, values.account)
 
     const payload = {
       ...values,
+      category_id:    values.category_id ? values.category_id : null,
       description:    values.description    ?? null,
       payment_method: (values.payment_method || null) as PaymentMethod | null,
       account:        (values.account || null) as Account | null,
@@ -137,7 +161,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
         await update({ id: editing.id, ...payload })
       } else {
         await create(payload)
-        if (makeRecurring) {
+        if (makeRecurring && payload.category_id) {
           // start_date = this transaction's own date — it's the first
           // occurrence and already exists, so last_materialized_date is set
           // to match rather than left null, or the next "materialize on app
@@ -231,15 +255,25 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
 
           {/* Category */}
           <div className="ef-field">
-            <label className="ef-label">Category <span className="req">*</span></label>
+            <label className="ef-label">
+              Category{' '}
+              {selectedEvent ? (
+                <span className="ef-optional">(optional — uses {selectedEvent.name})</span>
+              ) : (
+                <span className="req">*</span>
+              )}
+            </label>
             <Controller
               control={control}
               name="category_id"
               render={({ field }) => (
                 <CategoryCombobox
-                  value={field.value}
+                  value={field.value ?? ''}
                   onChange={field.onChange}
                   categories={filteredCategories}
+                  eventCategories={eventCategories}
+                  selectedEvent={selectedEvent}
+                  optional={Boolean(selectedEvent)}
                   txnType={selectedType}
                   error={!!errors.category_id}
                 />
@@ -371,8 +405,8 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
             </div>
           )}
 
-          {/* Make recurring — only offered when adding, not editing */}
-          {!editing && (
+          {/* Make recurring — only offered when adding a non-event transaction */}
+          {!editing && !selectedEventId && (
             <div className="ef-field">
               <button
                 type="button"

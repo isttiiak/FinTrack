@@ -60,8 +60,8 @@ export function computeEventSummary(event: FinEvent, transactions: Transaction[]
     if (t.type === 'Expense') {
       totalSpent = round2(totalSpent + t.amount)
       expenseCount += 1
-      const name = t.category?.name ?? 'Uncategorised'
-      const color = t.category?.color_hex ?? '#7E8A81'
+      const name = t.category?.name ?? 'General'
+      const color = t.category?.color_hex ?? event.color_hex
       const cur = catMap.get(name)
       if (cur) {
         cur.amount = round2(cur.amount + t.amount)

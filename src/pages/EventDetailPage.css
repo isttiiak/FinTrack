@@ -440,3 +440,132 @@
   color: var(--accent-primary);
   border-color: rgba(79, 169, 129, 0.35);
 }
+
+/* Event categories */
+.edp-cats-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.edp-cats-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.edp-cats-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 3px 0 0;
+}
+
+.edp-cats-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.edp-cat-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+}
+
+.edp-cat-form-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.edp-cat-input {
+  flex: 1;
+  min-width: 180px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 13px;
+  padding: 7px 11px;
+}
+.edp-cat-input:focus {
+  outline: none;
+  border-color: var(--border-focus);
+}
+
+.edp-cat-save {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+.edp-cat-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+.edp-cat-check input {
+  accent-color: var(--accent-primary);
+}
+
+.edp-cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.edp-cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px 5px 10px;
+  border-radius: 18px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.edp-cat-chip-name {
+  font-weight: 500;
+}
+
+.edp-cat-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+
+.edp-cat-promote:hover {
+  background: rgba(79, 169, 129, 0.16);
+  color: var(--accent-primary);
+}
+
+.edp-cat-del:hover {
+  background: rgba(194, 91, 85, 0.16);
+  color: var(--accent-red);
+}

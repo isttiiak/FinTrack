@@ -105,6 +105,18 @@ describe('computeEventSummary', () => {
     expect(noBudget.isOverBudget).toBe(false)
     expect(noBudget.durationDays).toBeNull()
   })
+
+  it('groups quick-tracked uncategorised event expenses under General with event color', () => {
+    const txns: Transaction[] = [
+      makeTxn({ id: 't1', event_id: 'ev-1', amount: 600, category_id: null, category: null }),
+      makeTxn({ id: 't2', event_id: 'ev-1', amount: 400, category: makeCat('c1', 'Food', '#F97316') }),
+    ]
+    const summary = computeEventSummary(baseEvent, txns)
+    expect(summary.categoryBreakdown).toEqual([
+      { name: 'General', color: baseEvent.color_hex, amount: 600, pct: 60 },
+      { name: 'Food', color: '#F97316', amount: 400, pct: 40 },
+    ])
+  })
 })
 
 describe('splitMonthlySpend', () => {

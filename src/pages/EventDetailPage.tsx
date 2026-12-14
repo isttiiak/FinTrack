@@ -3,6 +3,7 @@ import { useParams, useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ArrowLeft,
+  ArrowUpRight,
   CalendarDays,
   CheckCircle2,
   Edit2,
@@ -13,9 +14,16 @@ import {
   Tag,
   Trash2,
   Wallet,
+  X,
 } from 'lucide-react'
 import { useEvents, useUpdateEvent, useDeleteEvent } from '@/hooks/useEvents'
 import { useExpenses } from '@/hooks/useExpenses'
+import {
+  useEventCategories,
+  useCreateCategory,
+  useDeleteCategory,
+  usePromoteEventCategory,
+} from '@/hooks/useCategories'
 import { computeEventSummary, formatEventDateRange } from '@/lib/events'
 import { formatCurrency } from '@/lib/utils'
 import { fadeUp, staggerContainer, staggerItem } from '@/lib/animations'
@@ -46,12 +54,19 @@ export default function EventDetailPage() {
 
   const { mutateAsync: updateEvent, isPending: updatingStatus } = useUpdateEvent()
   const { mutateAsync: deleteEvent } = useDeleteEvent()
+  const { data: eventCategories = [] } = useEventCategories(eventId)
+  const { mutateAsync: createCategory, isPending: creatingCat } = useCreateCategory()
+  const { mutate: deleteCategory } = useDeleteCategory()
+  const { mutate: promoteCategory } = usePromoteEventCategory()
   const confirm = useConfirmStore((s) => s.confirm)
 
   const [editOpen, setEditOpen] = useState(false)
   const [addExpenseOpen, setAddExpenseOpen] = useState(false)
   const [editingTxn, setEditingTxn] = useState<Transaction | null>(null)
   const [sort, setSort] = useState<ExpenseSort>('newest')
+  const [catFormOpen, setCatFormOpen] = useState(false)
+  const [newCatName, setNewCatName] = useState('')
+  const [alsoAddToMain, setAlsoAddToMain] = useState(false)
 
   const event = events.find((e) => e.id === eventId)
   const summary = useMemo(
@@ -120,6 +135,22 @@ export default function EventDetailPage() {
     if (!ok) return
     await deleteEvent(event.id)
     navigate({ to: '/events' })
+  }
+
+  async function handleAddEventCategory(e: React.FormEvent) {
+    e.preventDefault()
+    if (!event || !newCatName.trim() || creatingCat) return
+    await createCategory({
+      name: newCatName.trim(),
+      type: 'Expense',
+      event_id: alsoAddToMain ? null : event.id,
+      main_group: alsoAddToMain ? 'Others' : 'Event',
+      color_hex: event.color_hex,
+      is_default: false,
+    })
+    setNewCatName('')
+    setAlsoAddToMain(false)
+    setCatFormOpen(false)
   }
 
   return (
@@ -298,6 +329,103 @@ export default function EventDetailPage() {
           </div>
         </div>
       )}
+
+      {/* Event categories strip */}
+      <div className="edp-cats-card">
+        <div className="edp-cats-header">
+          <div>
+            <h2 className="edp-section-title">Event categories</h2>
+            <p className="edp-cats-sub">
+              Custom categories just for this event — or promote any to your main list
+            </p>
+          </div>
+          {!catFormOpen && (
+            <button
+              type="button"
+              className="edp-action-btn edp-action-edit"
+              onClick={() => setCatFormOpen(true)}
+            >
+              <Plus size={13} /> Add category
+            </button>
+          )}
+        </div>
+
+        {catFormOpen && (
+          <form className="edp-cat-form" onSubmit={handleAddEventCategory}>
+            <div className="edp-cat-form-row">
+              <input
+                type="text"
+                className="edp-cat-input"
+                placeholder="e.g. Stage, Catering, Boat ride"
+                value={newCatName}
+                onChange={(e) => setNewCatName(e.target.value)}
+                autoFocus
+              />
+              <button
+                type="submit"
+                className="btn-primary edp-cat-save"
+                disabled={!newCatName.trim() || creatingCat}
+              >
+                {creatingCat ? 'Saving…' : 'Add'}
+              </button>
+              <button
+                type="button"
+                className="edp-action-btn"
+                onClick={() => { setCatFormOpen(false); setNewCatName(''); setAlsoAddToMain(false) }}
+              >
+                Cancel
+              </button>
+            </div>
+            <label className="edp-cat-check">
+              <input
+                type="checkbox"
+                checked={alsoAddToMain}
+                onChange={(e) => setAlsoAddToMain(e.target.checked)}
+              />
+              <span>Also add to main categories</span>
+            </label>
+          </form>
+        )}
+
+        {eventCategories.length === 0 ? (
+          !catFormOpen && (
+            <div className="edp-cats-empty">
+              No event-only categories yet. Quick-tracked items without a category appear under General.
+            </div>
+          )
+        ) : (
+          <div className="edp-cat-chips">
+            {eventCategories.map((cat) => (
+              <div
+                key={cat.id}
+                className="edp-cat-chip"
+                style={{ borderColor: `${event.color_hex}44` }}
+              >
+                <span className="edp-legend-dot" style={{ backgroundColor: event.color_hex }} />
+                <span className="edp-cat-chip-name">{cat.name}</span>
+                <button
+                  type="button"
+                  className="edp-cat-chip-btn edp-cat-promote"
+                  onClick={() => promoteCategory(cat.id)}
+                  title="Also add to main categories"
+                  aria-label={`Promote ${cat.name} to main categories`}
+                >
+                  <ArrowUpRight size={13} />
+                </button>
+                <button
+                  type="button"
+                  className="edp-cat-chip-btn edp-cat-del"
+                  onClick={() => deleteCategory(cat.id)}
+                  title="Delete event category"
+                  aria-label={`Delete ${cat.name}`}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Transaction history */}
       <div className="edp-history-section">
