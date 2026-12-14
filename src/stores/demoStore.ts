@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Transaction, Category, BudgetLimit } from '@/types/expense.types'
+import type { FinEvent } from '@/types/event.types'
 import type { Person, PersonLedger, LedgerPayment } from '@/types/ledger.types'
 import type { Investment, InvestmentReturn, InvestmentPayment } from '@/types/investment.types'
 import type { RecurringRule } from '@/types/recurring.types'
@@ -13,6 +14,7 @@ interface DemoState {
   isDemo: boolean
   transactions: Transaction[]
   categories: Category[]
+  events: FinEvent[]
   budgets: BudgetLimit[]
   persons: Person[]
   ledgers: PersonLedger[]
@@ -30,6 +32,9 @@ interface DemoState {
   addCategory: (cat: Category) => void
   updateCategory: (id: string, fields: Partial<Category>) => void
   removeCategory: (id: string) => void
+  addEvent: (event: FinEvent) => void
+  updateEvent: (id: string, fields: Partial<FinEvent>) => FinEvent | undefined
+  removeEvent: (id: string) => void
   renameMainGroup: (oldName: string, newName: string) => void
   deleteMainGroup: (groupName: string) => void
   upsertBudget: (data: { category_id: string; monthly_limit: number; rollover?: boolean }) => BudgetLimit
@@ -86,21 +91,53 @@ function buildDemoData() {
     { id: 'c8', user_id: 'demo', name: 'Phone Bill',  main_group: 'Utility',   type: 'Expense', color_hex: '#0EA5E9', is_default: true, created_at: '' },
   ]
 
+  const events: FinEvent[] = [
+    {
+      id: 'ev1',
+      user_id: 'demo',
+      name: "Cox's Bazar Trip",
+      description: 'Weekend trip with friends',
+      color_hex: '#0EA5E9',
+      start_date: daysAgo(3),
+      end_date: null,
+      budget: 15000,
+      status: 'active',
+      created_at: daysAgo(3),
+    },
+    {
+      id: 'ev2',
+      user_id: 'demo',
+      name: "Cousin's Wedding",
+      description: 'Gift, clothes & transport',
+      color_hex: '#A855F7',
+      start_date: daysAgo(12),
+      end_date: daysAgo(10),
+      budget: null,
+      status: 'completed',
+      created_at: daysAgo(12),
+    },
+  ]
+
   const rawTransactions = [
-    { id: 't1',  user_id: 'demo', category_id: 'c4', txn_date: daysAgo(1),  type: 'Income'  as const, amount: 45000, description: 'Monthly salary',      payment_method: 'Bank Transfer' as const, account: 'BRAC Bank Savings' as const, created_at: '' },
-    { id: 't2',  user_id: 'demo', category_id: 'c1', txn_date: daysAgo(1),  type: 'Expense' as const, amount: 280,   description: 'Lunch at office',     payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
-    { id: 't3',  user_id: 'demo', category_id: 'c2', txn_date: daysAgo(1),  type: 'Expense' as const, amount: 120,   description: 'Morning coffee',      payment_method: 'MFS - bKash'   as const, account: 'bKash'              as const, created_at: '' },
-    { id: 't4',  user_id: 'demo', category_id: 'c3', txn_date: daysAgo(2),  type: 'Expense' as const, amount: 40,    description: 'To office',           payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
-    { id: 't5',  user_id: 'demo', category_id: 'c5', txn_date: daysAgo(3),  type: 'Expense' as const, amount: 1800,  description: 'New shirt',           payment_method: 'Card'          as const, account: 'BRAC Bank Savings' as const, created_at: '' },
-    { id: 't6',  user_id: 'demo', category_id: 'c1', txn_date: daysAgo(4),  type: 'Expense' as const, amount: 350,   description: 'Dinner',              payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
-    { id: 't7',  user_id: 'demo', category_id: 'c7', txn_date: daysAgo(5),  type: 'Expense' as const, amount: 180,   description: 'Pathao to Dhanmondi', payment_method: 'MFS - bKash'   as const, account: 'bKash'              as const, created_at: '' },
-    { id: 't8',  user_id: 'demo', category_id: 'c6', txn_date: daysAgo(7),  type: 'Expense' as const, amount: 600,   description: 'Pharmacy',            payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
-    { id: 't9',  user_id: 'demo', category_id: 'c2', txn_date: daysAgo(8),  type: 'Expense' as const, amount: 250,   description: 'Starbucks',           payment_method: 'Card'          as const, account: 'BRAC Bank Savings' as const, created_at: '' },
-    { id: 't10', user_id: 'demo', category_id: 'c1', txn_date: daysAgo(10), type: 'Expense' as const, amount: 480,   description: 'Dinner with friend',  payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
+    { id: 't1',  user_id: 'demo', category_id: 'c4', event_id: null,  txn_date: daysAgo(1),  type: 'Income'  as const, amount: 45000, description: 'Monthly salary',         payment_method: 'Bank Transfer' as const, account: 'BRAC Bank Savings' as const, created_at: '' },
+    { id: 't2',  user_id: 'demo', category_id: 'c1', event_id: null,  txn_date: daysAgo(1),  type: 'Expense' as const, amount: 280,   description: 'Lunch at office',        payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
+    { id: 't3',  user_id: 'demo', category_id: 'c2', event_id: null,  txn_date: daysAgo(1),  type: 'Expense' as const, amount: 120,   description: 'Morning coffee',         payment_method: 'MFS - bKash'   as const, account: 'bKash'              as const, created_at: '' },
+    { id: 't4',  user_id: 'demo', category_id: 'c3', event_id: null,  txn_date: daysAgo(2),  type: 'Expense' as const, amount: 40,    description: 'To office',              payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
+    { id: 't5',  user_id: 'demo', category_id: 'c5', event_id: null,  txn_date: daysAgo(3),  type: 'Expense' as const, amount: 1800,  description: 'New shirt',              payment_method: 'Card'          as const, account: 'BRAC Bank Savings' as const, created_at: '' },
+    { id: 't11', user_id: 'demo', category_id: 'c7', event_id: 'ev1', txn_date: daysAgo(3),  type: 'Expense' as const, amount: 3200,  description: 'Bus tickets to Coxs',    payment_method: 'MFS - bKash'   as const, account: 'bKash'              as const, created_at: '' },
+    { id: 't12', user_id: 'demo', category_id: 'c1', event_id: 'ev1', txn_date: daysAgo(2),  type: 'Expense' as const, amount: 2450,  description: 'Seafood dinner by beach', payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
+    { id: 't6',  user_id: 'demo', category_id: 'c1', event_id: null,  txn_date: daysAgo(4),  type: 'Expense' as const, amount: 350,   description: 'Dinner',                 payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
+    { id: 't7',  user_id: 'demo', category_id: 'c7', event_id: null,  txn_date: daysAgo(5),  type: 'Expense' as const, amount: 180,   description: 'Pathao to Dhanmondi',    payment_method: 'MFS - bKash'   as const, account: 'bKash'              as const, created_at: '' },
+    { id: 't8',  user_id: 'demo', category_id: 'c6', event_id: null,  txn_date: daysAgo(7),  type: 'Expense' as const, amount: 600,   description: 'Pharmacy',               payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
+    { id: 't9',  user_id: 'demo', category_id: 'c2', event_id: null,  txn_date: daysAgo(8),  type: 'Expense' as const, amount: 250,   description: 'Starbucks',              payment_method: 'Card'          as const, account: 'BRAC Bank Savings' as const, created_at: '' },
+    { id: 't10', user_id: 'demo', category_id: 'c1', event_id: null,  txn_date: daysAgo(10), type: 'Expense' as const, amount: 480,   description: 'Dinner with friend',     payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
+    { id: 't13', user_id: 'demo', category_id: 'c5', event_id: 'ev2', txn_date: daysAgo(12), type: 'Expense' as const, amount: 3500,  description: 'Wedding gift & Panjabi', payment_method: 'Card'          as const, account: 'BRAC Bank Savings' as const, created_at: '' },
+    { id: 't14', user_id: 'demo', category_id: 'c7', event_id: 'ev2', txn_date: daysAgo(10), type: 'Expense' as const, amount: 650,   description: 'Ride to convention hall', payment_method: 'MFS - bKash'   as const, account: 'bKash'              as const, created_at: '' },
   ]
   const transactions: Transaction[] = rawTransactions.map((t) => ({
     ...t,
     category: categories.find((c) => c.id === t.category_id) ?? null,
+    event: t.event_id ? (events.find((e) => e.id === t.event_id) ?? null) : null,
   }))
 
   const persons: Person[] = [
@@ -197,13 +234,14 @@ function buildDemoData() {
     [DEMO_HOUSEHOLD.household.id]: structuredClone(DEMO_HOUSEHOLD),
   }
 
-  return { transactions, categories, budgets, persons, ledgers, payments, investments, investmentReturns, investmentPayments, recurringRules, households }
+  return { transactions, categories, events, budgets, persons, ledgers, payments, investments, investmentReturns, investmentPayments, recurringRules, households }
 }
 
 export const useDemoStore = create<DemoState>((set, get) => ({
   isDemo: false,
   transactions: [],
   categories: [],
+  events: [],
   budgets: [],
   persons: [],
   ledgers: [],
@@ -223,6 +261,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     isDemo: false,
     transactions: [],
     categories: [],
+    events: [],
     budgets: [],
     persons: [],
     ledgers: [],
@@ -236,7 +275,15 @@ export const useDemoStore = create<DemoState>((set, get) => ({
 
   // Demo mode mutations operate strictly in memory — session changes remain
   // interactive and reset on exitDemo() or page reload.
-  addTransaction: (txn) => set((s) => ({ transactions: [txn, ...s.transactions] })),
+  addTransaction: (txn) => set((s) => ({
+    transactions: [
+      {
+        ...txn,
+        event: txn.event_id ? (s.events.find((e) => e.id === txn.event_id) ?? txn.event ?? null) : null,
+      },
+      ...s.transactions,
+    ],
+  })),
   updateTransaction: (id, fields) => {
     let updated: Transaction | undefined
     set((s) => ({
@@ -245,7 +292,10 @@ export const useDemoStore = create<DemoState>((set, get) => ({
         const nextCategory = fields.category_id !== undefined
           ? (s.categories.find((c) => c.id === fields.category_id) ?? null)
           : t.category
-        updated = { ...t, ...fields, category: nextCategory }
+        const nextEvent = fields.event_id !== undefined
+          ? (fields.event_id ? (s.events.find((e) => e.id === fields.event_id) ?? null) : null)
+          : t.event
+        updated = { ...t, ...fields, category: nextCategory, event: nextEvent }
         return updated
       }),
     }))
@@ -268,6 +318,30 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     budgets: s.budgets.filter((b) => b.category_id !== id),
     transactions: s.transactions.map((t) => (
       t.category_id === id ? { ...t, category_id: null, category: null } : t
+    )),
+  })),
+  addEvent: (event) => set((s) => ({ events: [event, ...s.events] })),
+  updateEvent: (id, fields) => {
+    let updated: FinEvent | undefined
+    set((s) => {
+      const events = s.events.map((e) => {
+        if (e.id !== id) return e
+        updated = { ...e, ...fields }
+        return updated
+      })
+      const transactions = s.transactions.map((t) => (
+        t.event_id === id && updated
+          ? { ...t, event: updated }
+          : t
+      ))
+      return { events, transactions }
+    })
+    return updated ?? get().events.find((e) => e.id === id)
+  },
+  removeEvent: (id) => set((s) => ({
+    events: s.events.filter((e) => e.id !== id),
+    transactions: s.transactions.map((t) => (
+      t.event_id === id ? { ...t, event_id: null, event: null } : t
     )),
   })),
   renameMainGroup: (oldName, newName) => set((s) => ({

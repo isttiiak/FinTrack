@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard,
   Receipt,
+  CalendarDays,
   Users,
   BarChart3,
   Settings,
@@ -25,6 +26,7 @@ import './Sidebar.css'
 const NAV_ITEMS = [
   { to: '/dashboard',   label: 'Dashboard',   icon: LayoutDashboard },
   { to: '/expenses',    label: 'Expenses',    icon: Receipt },
+  { to: '/events',      label: 'Events',      icon: CalendarDays },
   { to: '/ledger',      label: 'Lent & Debt', icon: Users },
   { to: '/investments', label: 'Investments', icon: TrendingUp },
   { to: '/analytics',   label: 'Analytics',   icon: BarChart3 },

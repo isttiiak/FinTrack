@@ -29,6 +29,8 @@ const ForgotPasswordPage   = lazyRouteComponent(() => import('@/pages/auth/Forgo
 const ResetPasswordPage    = lazyRouteComponent(() => import('@/pages/auth/ResetPasswordPage'))
 const DashboardPage        = lazyRouteComponent(() => import('@/pages/DashboardPage'))
 const ExpensesPage         = lazyRouteComponent(() => import('@/pages/ExpensesPage'))
+const EventsPage           = lazyRouteComponent(() => import('@/pages/EventsPage'))
+const EventDetailPage      = lazyRouteComponent(() => import('@/pages/EventDetailPage'))
 const LedgerPage           = lazyRouteComponent(() => import('@/pages/LedgerPage'))
 const PersonDetailPage     = lazyRouteComponent(() => import('@/pages/PersonDetailPage'))
 const PeoplePage           = lazyRouteComponent(() => import('@/pages/PeoplePage'))
@@ -100,7 +102,7 @@ function Root() {
     }
 
     // Protected-route prefixes used for post-getSession redirect
-    const PROTECTED = ['/dashboard', '/expenses', '/ledger', '/analytics', '/settings', '/profile', '/investments', '/investment', '/household']
+    const PROTECTED = ['/dashboard', '/expenses', '/events', '/ledger', '/analytics', '/settings', '/profile', '/investments', '/investment', '/household']
 
     // Initial session check — await profile so splash hides only when data is ready
     supabase.auth.getSession().then(async ({ data: { session } }) => {
@@ -345,6 +347,8 @@ const appRoute = createRoute({
 
 const dashboardRoute      = createRoute({ getParentRoute: () => appRoute, path: '/dashboard',         component: DashboardPage })
 const expensesRoute       = createRoute({ getParentRoute: () => appRoute, path: '/expenses',          component: ExpensesPage })
+const eventsRoute         = createRoute({ getParentRoute: () => appRoute, path: '/events',            component: EventsPage })
+const eventDetailRoute    = createRoute({ getParentRoute: () => appRoute, path: '/events/$eventId',   component: EventDetailPage })
 const ledgerRoute         = createRoute({ getParentRoute: () => appRoute, path: '/ledger',            component: LedgerPage })
 const peopleRoute         = createRoute({ getParentRoute: () => appRoute, path: '/ledger/people',     component: PeoplePage })
 const personDetailRoute   = createRoute({ getParentRoute: () => appRoute, path: '/ledger/$personId',  component: PersonDetailPage })
@@ -367,6 +371,8 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     dashboardRoute,
     expensesRoute,
+    eventsRoute,
+    eventDetailRoute,
     ledgerRoute,
     peopleRoute,
     personDetailRoute,

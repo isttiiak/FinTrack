@@ -327,3 +327,47 @@
   border-color: var(--accent-primary);
   color: var(--accent-primary);
 }
+
+/* Event chips */
+.ef-event-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ef-event-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  transition:
+    background 0.12s,
+    color 0.12s,
+    border-color 0.12s;
+}
+.ef-event-chip:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.ef-event-chip-active {
+  background: rgba(79, 169, 129, 0.14);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+.ef-event-chip-new {
+  border-style: dashed;
+  color: var(--accent-primary);
+}
+.ef-event-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
