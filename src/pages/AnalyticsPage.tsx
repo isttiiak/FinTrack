@@ -460,7 +460,7 @@ function NoSpendCalendar({
 
           // The shade alone can't carry the meaning, so each level also has a mark.
           let cls = 'nsc-day'
-          let mark = ''
+          let mark: string
           let level = 'no spend'
           if (spend === 0) { cls += ' nsc-no-spend'; mark = '✓' }
           else if (pct < 0.33) { cls += ' nsc-spend-low'; mark = '•'; level = 'low spend' }

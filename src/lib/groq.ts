@@ -80,9 +80,9 @@ async function requestOnce(
     })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error('The AI took too long to respond (30s timeout). Try again.')
+      throw new Error('The AI took too long to respond (30s timeout). Try again.', { cause: err })
     }
-    throw new Error('Could not reach Groq — check your internet connection and try again.')
+    throw new Error('Could not reach Groq — check your internet connection and try again.', { cause: err })
   } finally {
     clearTimeout(timer)
   }
