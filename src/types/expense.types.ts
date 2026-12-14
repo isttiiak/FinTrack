@@ -1,4 +1,5 @@
 import type { PaymentMethod, Account, TxnType } from '@/lib/constants'
+import type { FinEvent } from './event.types'
 
 export interface Category {
   id: string
@@ -21,9 +22,11 @@ export interface Transaction {
   description: string | null
   payment_method: PaymentMethod | null
   account: Account | null
+  event_id?: string | null
   created_at: string
   // joined
   category?: Category | null
+  event?: FinEvent | null
 }
 
 export interface BudgetLimit {
@@ -50,6 +53,7 @@ export interface TransactionFormData {
   type: TxnType
   payment_method?: PaymentMethod
   account?: Account
+  event_id?: string | null
 }
 
 export interface TransactionFilters {
@@ -63,4 +67,5 @@ export interface TransactionFilters {
   min_amount?: number   // inclusive bounds on amount
   max_amount?: number
   search?: string   // free-text match against description
+  event_filter?: 'All' | 'Regular' | 'Events' | string
 }

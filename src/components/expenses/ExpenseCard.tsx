@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Edit2 } from 'lucide-react'
 import DeleteButton from '@/components/common/DeleteButton'
@@ -22,6 +23,7 @@ const CATEGORY_ICON_MAP: Record<string, string> = {
 }
 
 export default function ExpenseCard({ txn, onEdit }: ExpenseCardProps) {
+  const navigate = useNavigate()
   const [showActions, setShowActions] = useState(false)
   const { mutate: deleteExpense } = useDeleteExpense()
 
@@ -54,8 +56,31 @@ export default function ExpenseCard({ txn, onEdit }: ExpenseCardProps) {
             {txn.description && (
               <div className="expense-card-desc">{txn.description}</div>
             )}
-            {txn.payment_method && (
-              <span className="expense-card-method-chip">{formatPaymentMethod(txn.payment_method)}</span>
+            {(txn.payment_method || txn.event) && (
+              <div className="expense-card-chips">
+                {txn.payment_method && (
+                  <span className="expense-card-method-chip">{formatPaymentMethod(txn.payment_method)}</span>
+                )}
+                {txn.event && (
+                  <button
+                    type="button"
+                    className="expense-card-event-chip"
+                    style={{
+                      borderColor: `${txn.event.color_hex}55`,
+                      backgroundColor: `${txn.event.color_hex}18`,
+                      color: txn.event.color_hex,
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      navigate({ to: '/events/$eventId', params: { eventId: txn.event!.id } })
+                    }}
+                    title={`View event: ${txn.event.name}`}
+                  >
+                    <span className="expense-card-event-dot" style={{ backgroundColor: txn.event.color_hex }} />
+                    {txn.event.name}
+                  </button>
+                )}
+              </div>
             )}
           </div>
 

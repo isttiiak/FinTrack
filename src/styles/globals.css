@@ -585,9 +585,15 @@ h3 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.expense-card-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
 .expense-card-method-chip {
   display: inline-block;
-  margin-top: 4px;
   padding: 1px 7px;
   border-radius: 10px;
   font-size: 10px;
@@ -595,6 +601,27 @@ h3 {
   background: var(--bg-elevated);
   color: var(--text-muted);
   border: 1px solid var(--border);
+}
+.expense-card-event-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: opacity 0.12s;
+}
+.expense-card-event-chip:hover {
+  opacity: 0.85;
+}
+.expense-card-event-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .expense-card-right {

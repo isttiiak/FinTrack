@@ -1,10 +1,13 @@
 import { useState, useMemo, useEffect } from 'react'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Receipt, Filter, X, CalendarRange } from 'lucide-react'
+import { Plus, Receipt, Filter, X, CalendarRange, CalendarDays } from 'lucide-react'
 import { useExpenses } from '@/hooks/useExpenses'
+import { useEvents } from '@/hooks/useEvents'
 import { useBudgets } from '@/hooks/useBudgets'
 import { useCategories } from '@/hooks/useCategories'
 import { useNoSpendStreak } from '@/hooks/useNoSpendStreak'
+import { splitMonthlySpend } from '@/lib/events'
 import ExpenseList, { type ExpenseSort } from '@/components/expenses/ExpenseList'
 import ExpenseForm from '@/components/expenses/ExpenseForm'
 import BudgetIndicator from '@/components/expenses/BudgetIndicator'
@@ -40,6 +43,7 @@ function parseAmount(v: string): number | undefined {
 }
 
 export default function ExpensesPage() {
+  const navigate = useNavigate()
   const isExpensesOnly = useIsExpensesOnly()
   const now = new Date()
   const [month, setMonth] = useState(() => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
@@ -47,6 +51,7 @@ export default function ExpensesPage() {
   const [typeFilter, setTypeFilter] = useState<'All' | 'Expense' | 'Income'>('All')
   const [methodFilter, setMethodFilter] = useState<string>('All')
   const [groupFilter, setGroupFilter] = useState<string>('All')
+  const [eventFilter, setEventFilter] = useState<string>('All')
   const [rangeMode, setRangeMode] = useState(false)
   const [rangeFrom, setRangeFrom] = useState('')
   const [rangeTo, setRangeTo] = useState('')
@@ -57,6 +62,7 @@ export default function ExpensesPage() {
   const [sort, setSort] = useState<ExpenseSort>('newest')
   const [editingTxn, setEditingTxn] = useState<Transaction | null>(null)
   const [addOpen, setAddOpen] = useState(false)
+  const [quickEventId, setQuickEventId] = useState<string | null>(null)
 
   // The user's own wallet list (region preset or customised), refreshed when panels/forms open or close
   const methodRefreshKey = `${filterOpen}-${addOpen}-${Boolean(editingTxn)}`
@@ -97,10 +103,12 @@ export default function ExpensesPage() {
     category_ids: categoryIds.length ? categoryIds : undefined,
     min_amount: parseAmount(minAmount),
     max_amount: parseAmount(maxAmount),
+    event_filter: eventFilter === 'All' ? undefined : eventFilter,
   }
 
   const transactionsQ = useExpenses(filters)
   const { data: transactions = [], isLoading } = transactionsQ
+  const { data: events = [] } = useEvents()
   const { data: budgets = [] } = useBudgets(month)
   const { data: allCategories = [] } = useCategories()
 
@@ -121,13 +129,14 @@ export default function ExpensesPage() {
   }, [typeFilter, allCategories])
 
   const hasActiveFilters =
-    typeFilter !== 'All' || methodFilter !== 'All' || groupFilter !== 'All' ||
+    typeFilter !== 'All' || methodFilter !== 'All' || groupFilter !== 'All' || eventFilter !== 'All' ||
     categoryIds.length > 0 || minAmount !== '' || maxAmount !== ''
 
   function clearFilters(includeSearch = false) {
     setTypeFilter('All')
     setMethodFilter('All')
     setGroupFilter('All')
+    setEventFilter('All')
     setCategoryIds([])
     setMinAmount('')
     setMaxAmount('')
@@ -176,20 +185,34 @@ export default function ExpensesPage() {
     return spend
   }, [allTxns, monthFrom, monthTo])
 
-  const { totalExpense, totalIncome } = useMemo(() => {
-    let totalExpense = 0
-    let totalIncome = 0
-
+  const { totalExpense, regularExpense, eventExpense, totalIncome } = useMemo(() => {
+    const split = splitMonthlySpend(displayedTransactions)
+    let income = 0
     for (const t of displayedTransactions) {
-      if (t.type === 'Expense') {
-        totalExpense += t.amount
-      } else {
-        totalIncome += t.amount
+      if (t.type === 'Income') income += t.amount
+    }
+    return {
+      totalExpense: split.totalExpense,
+      regularExpense: split.regularExpense,
+      eventExpense: split.eventExpense,
+      totalIncome: income,
+    }
+  }, [displayedTransactions])
+
+  const activeEvents = useMemo(
+    () => events.filter((ev) => ev.status === 'active'),
+    [events],
+  )
+
+  const eventSpendById = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const t of allTxns) {
+      if (t.type === 'Expense' && t.event_id) {
+        map.set(t.event_id, (map.get(t.event_id) ?? 0) + t.amount)
       }
     }
-
-    return { totalExpense, totalIncome }
-  }, [displayedTransactions])
+    return map
+  }, [allTxns])
 
   const budgetsWithSpend = budgets.map((b) => ({
     ...b,
@@ -236,6 +259,11 @@ export default function ExpensesPage() {
         <motion.div className="summary-card summary-card-expense" variants={staggerItem}>
           <div className="summary-label">Total spent</div>
           <AnimatedNumber value={totalExpense} className="summary-value" />
+          {eventExpense > 0 && (
+            <div className="summary-sub">
+              Regular: {formatCurrency(regularExpense)} · Events: {formatCurrency(eventExpense)}
+            </div>
+          )}
           {isCurrentMonth && streak > 0 && (
             <div className="summary-sub">🔥 {streak}-day no-spend streak</div>
           )}
@@ -249,6 +277,52 @@ export default function ExpensesPage() {
           </motion.div>
         )}
       </motion.div>
+
+      {/* Quick active events strip */}
+      {activeEvents.length > 0 && (
+        <div className="ongoing-events-strip">
+          <div className="ongoing-events-header">
+            <span className="ongoing-events-title">
+              <CalendarDays size={13} /> Ongoing events
+            </span>
+            <Link to="/events" className="ongoing-events-all">
+              View all →
+            </Link>
+          </div>
+          <div className="ongoing-events-chips">
+            {activeEvents.map((ev) => (
+              <div
+                key={ev.id}
+                className="ongoing-event-pill"
+                style={{ borderColor: `${ev.color_hex}55` }}
+              >
+                <button
+                  type="button"
+                  className="ongoing-event-link"
+                  onClick={() => navigate({ to: '/events/$eventId', params: { eventId: ev.id } })}
+                  title={`Open ${ev.name}`}
+                >
+                  <span className="ongoing-event-dot" style={{ backgroundColor: ev.color_hex }} />
+                  <span className="ongoing-event-name">{ev.name}</span>
+                  <span className="ongoing-event-amt">
+                    {formatCurrency(eventSpendById.get(ev.id) ?? 0)}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="ongoing-event-add"
+                  style={{ color: ev.color_hex }}
+                  onClick={() => setQuickEventId(ev.id)}
+                  aria-label={`Add expense to ${ev.name}`}
+                  title={`Quick add expense to ${ev.name}`}
+                >
+                  <Plus size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Budget indicators */}
       <AnimatePresence>
@@ -364,6 +438,43 @@ export default function ExpensesPage() {
                         onClick={() => setGroupFilter(g)}
                       >
                         {g}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Event filter */}
+              {events.length > 0 && (
+                <div className="filter-group">
+                  <div className="filter-group-header">
+                    <label className="filter-label">Event</label>
+                    {eventFilter !== 'All' && (
+                      <button className="filter-group-clear" onClick={() => setEventFilter('All')}>Clear</button>
+                    )}
+                  </div>
+                  <div className="filter-chips filter-chips-wrap">
+                    {([
+                      ['All', 'All'],
+                      ['Regular', 'Regular only'],
+                      ['Events', 'Events only'],
+                    ] as const).map(([val, label]) => (
+                      <button
+                        key={val}
+                        className={cn('filter-chip', eventFilter === val && 'filter-chip-active')}
+                        onClick={() => setEventFilter(val)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    {events.map((ev) => (
+                      <button
+                        key={ev.id}
+                        className={cn('filter-chip filter-chip-event', eventFilter === ev.id && 'filter-chip-active')}
+                        onClick={() => setEventFilter(ev.id)}
+                      >
+                        <span className="filter-chip-dot" style={{ backgroundColor: ev.color_hex }} />
+                        {ev.name}
                       </button>
                     ))}
                   </div>
@@ -506,6 +617,12 @@ export default function ExpensesPage() {
       {/* Add / Edit form modal */}
       <AnimatePresence>
         {addOpen && <ExpenseForm onClose={() => setAddOpen(false)} />}
+        {quickEventId && (
+          <ExpenseForm
+            defaultEventId={quickEventId}
+            onClose={() => setQuickEventId(null)}
+          />
+        )}
         {editingTxn && (
           <ExpenseForm editing={editingTxn} onClose={() => setEditingTxn(null)} />
         )}

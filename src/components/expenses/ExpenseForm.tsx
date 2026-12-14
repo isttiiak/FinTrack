@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Repeat } from 'lucide-react'
+import { X, Repeat, Plus } from 'lucide-react'
 import { useCategories } from '@/hooks/useCategories'
+import { useEvents } from '@/hooks/useEvents'
 import { useCreateExpense, useUpdateExpense } from '@/hooks/useExpenses'
 import { useCreateRecurringRule } from '@/hooks/useRecurring'
 import { useAICategorySuggest } from '@/hooks/useAICategorySuggest'
@@ -12,6 +13,7 @@ import { TXN_TYPES, RECURRING_CADENCES } from '@/lib/constants'
 import type { PaymentMethod, Account, RecurringCadence } from '@/lib/constants'
 import PaymentMethodPicker from '@/components/common/PaymentMethodPicker'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
+import EventForm from '@/components/events/EventForm'
 import { toISODateString, getActiveCurrencySymbol } from '@/lib/utils'
 import { scaleIn } from '@/lib/animations'
 import { cn } from '@/lib/utils'
@@ -30,6 +32,7 @@ const schema = z.object({
   txn_date:       z.string().min(1, 'Select a date'),
   payment_method: z.string().optional(),
   account:        z.string().optional(),
+  event_id:       z.string().nullable().optional(),
 })
 type FormValues = z.infer<typeof schema>
 
@@ -39,16 +42,20 @@ const LS_ACCOUNT_KEY = 'fintrack_last_account'
 interface ExpenseFormProps {
   editing?: Transaction | null
   defaultType?: 'Expense' | 'Income'
+  defaultEventId?: string | null
   onClose: () => void
 }
 
-export default function ExpenseForm({ editing, defaultType = 'Expense', onClose }: ExpenseFormProps) {
+export default function ExpenseForm({ editing, defaultType = 'Expense', defaultEventId = null, onClose }: ExpenseFormProps) {
   const { data: categories = [] } = useCategories()
+  const { data: events = [] } = useEvents()
   const { mutateAsync: create, isPending: creating } = useCreateExpense()
   const { mutateAsync: update, isPending: updating } = useUpdateExpense()
   const { mutateAsync: createRule } = useCreateRecurringRule()
   const isPending = creating || updating
   useModalA11y(onClose)
+
+  const [newEventOpen, setNewEventOpen] = useState(false)
 
   // In Expenses-only mode, don't offer switching a transaction to Income —
   // except an already-Income transaction being edited, so it stays visible
@@ -76,6 +83,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', onClose 
           txn_date:       editing.txn_date,
           payment_method: editing.payment_method ?? '',
           account:        editing.account ?? '',
+          event_id:       editing.event_id ?? null,
         }
       : {
           type:           defaultType,
@@ -83,12 +91,19 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', onClose 
           txn_date:       toISODateString(new Date()),
           payment_method: lastMethod,
           account:        lastAccount,
+          event_id:       defaultEventId ?? null,
         },
   })
 
-  const selectedType  = watch('type')
-  const description   = watch('description') ?? ''
-  const categoryId    = watch('category_id')
+  const selectedType    = watch('type')
+  const description     = watch('description') ?? ''
+  const categoryId      = watch('category_id')
+  const selectedEventId = watch('event_id') ?? null
+
+  const selectableEvents = useMemo(
+    () => events.filter((ev) => ev.status === 'active' || ev.id === selectedEventId || ev.id === editing?.event_id),
+    [events, selectedEventId, editing?.event_id],
+  )
 
   const filteredCategories = categories.filter((c) => c.type === selectedType)
 
@@ -115,6 +130,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', onClose 
       description:    values.description    ?? null,
       payment_method: (values.payment_method || null) as PaymentMethod | null,
       account:        (values.account || null) as Account | null,
+      event_id:       values.event_id || null,
     }
     try {
       if (editing) {
@@ -301,6 +317,60 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', onClose 
             )}
           />
 
+          {/* Optional Event tag */}
+          {(selectedType === 'Expense' || Boolean(selectedEventId)) && (
+            <div className="ef-field">
+              <label className="ef-label">
+                Event <span className="ef-optional">(optional)</span>
+              </label>
+              <Controller
+                control={control}
+                name="event_id"
+                render={({ field }) => (
+                  <div className="ef-event-chips">
+                    <button
+                      type="button"
+                      className={cn('ef-event-chip', !field.value && 'ef-event-chip-active')}
+                      onClick={() => field.onChange(null)}
+                    >
+                      None
+                    </button>
+                    {selectableEvents.map((ev) => {
+                      const active = field.value === ev.id
+                      return (
+                        <button
+                          key={ev.id}
+                          type="button"
+                          className={cn('ef-event-chip', active && 'ef-event-chip-active')}
+                          style={
+                            active
+                              ? {
+                                  borderColor: ev.color_hex,
+                                  backgroundColor: `${ev.color_hex}22`,
+                                  color: 'var(--text-primary)',
+                                }
+                              : undefined
+                          }
+                          onClick={() => field.onChange(active ? null : ev.id)}
+                        >
+                          <span className="ef-event-dot" style={{ backgroundColor: ev.color_hex }} />
+                          {ev.name}
+                        </button>
+                      )
+                    })}
+                    <button
+                      type="button"
+                      className="ef-event-chip ef-event-chip-new"
+                      onClick={() => setNewEventOpen(true)}
+                    >
+                      <Plus size={12} /> New event
+                    </button>
+                  </div>
+                )}
+              />
+            </div>
+          )}
+
           {/* Make recurring — only offered when adding, not editing */}
           {!editing && (
             <div className="ef-field">
@@ -360,6 +430,14 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', onClose 
         </form>
       </motion.div>
 
+      <AnimatePresence>
+        {newEventOpen && (
+          <EventForm
+            onCreated={(ev) => setValue('event_id', ev.id)}
+            onClose={() => setNewEventOpen(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   )
 }

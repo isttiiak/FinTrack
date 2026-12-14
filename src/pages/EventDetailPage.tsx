@@ -1,0 +1,363 @@
+import { useMemo, useState } from 'react'
+import { useParams, useNavigate } from '@tanstack/react-router'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  ArrowLeft,
+  CalendarDays,
+  CheckCircle2,
+  Edit2,
+  Plus,
+  Receipt,
+  RotateCcw,
+  SearchX,
+  Tag,
+  Trash2,
+  Wallet,
+} from 'lucide-react'
+import { useEvents, useUpdateEvent, useDeleteEvent } from '@/hooks/useEvents'
+import { useExpenses } from '@/hooks/useExpenses'
+import { computeEventSummary, formatEventDateRange } from '@/lib/events'
+import { formatCurrency } from '@/lib/utils'
+import { fadeUp, staggerContainer, staggerItem } from '@/lib/animations'
+import { useConfirmStore } from '@/stores/confirmStore'
+import ExpenseList, { type ExpenseSort } from '@/components/expenses/ExpenseList'
+import ExpenseForm from '@/components/expenses/ExpenseForm'
+import EventForm from '@/components/events/EventForm'
+import EmptyState from '@/components/common/EmptyState'
+import ErrorBanner from '@/components/common/ErrorBanner'
+import AnimatedNumber from '@/components/common/AnimatedNumber'
+import type { Transaction } from '@/types/expense.types'
+import './EventDetailPage.css'
+
+const SORT_OPTIONS: Array<[ExpenseSort, string]> = [
+  ['newest', 'Newest'],
+  ['oldest', 'Oldest'],
+  ['highest', 'Highest'],
+  ['lowest', 'Lowest'],
+]
+
+export default function EventDetailPage() {
+  const { eventId } = useParams({ strict: false }) as { eventId: string }
+  const navigate = useNavigate()
+  const eventsQ = useEvents()
+  const txnsQ = useExpenses({ from: null, to: null, event_filter: eventId })
+  const { data: events = [], isLoading: eventsLoading, isError: eventsError, refetch: refetchEvents } = eventsQ
+  const { data: eventTxns = [], isLoading: txnsLoading, isError: txnsError, refetch: refetchTxns } = txnsQ
+
+  const { mutateAsync: updateEvent, isPending: updatingStatus } = useUpdateEvent()
+  const { mutateAsync: deleteEvent } = useDeleteEvent()
+  const confirm = useConfirmStore((s) => s.confirm)
+
+  const [editOpen, setEditOpen] = useState(false)
+  const [addExpenseOpen, setAddExpenseOpen] = useState(false)
+  const [editingTxn, setEditingTxn] = useState<Transaction | null>(null)
+  const [sort, setSort] = useState<ExpenseSort>('newest')
+
+  const event = events.find((e) => e.id === eventId)
+  const summary = useMemo(
+    () => (event ? computeEventSummary(event, eventTxns) : null),
+    [event, eventTxns],
+  )
+
+  if (eventsLoading) {
+    return (
+      <div className="edp-page">
+        <button className="edp-back" onClick={() => navigate({ to: '/events' })}>
+          <ArrowLeft size={15} /> Back to Events
+        </button>
+        <div className="edp-skeleton-hero" />
+      </div>
+    )
+  }
+
+  if (eventsError || txnsError) {
+    return (
+      <div className="edp-page">
+        <button className="edp-back" onClick={() => navigate({ to: '/events' })}>
+          <ArrowLeft size={15} /> Back to Events
+        </button>
+        <ErrorBanner
+          message="Couldn't load this event — your connection or session may have hiccuped."
+          onRetry={() => { refetchEvents(); refetchTxns() }}
+        />
+      </div>
+    )
+  }
+
+  if (!event || !summary) {
+    return (
+      <div className="edp-page">
+        <button className="edp-back" onClick={() => navigate({ to: '/events' })}>
+          <ArrowLeft size={15} /> Back to Events
+        </button>
+        <EmptyState
+          icon={<SearchX size={32} />}
+          title="Event not found"
+          description="It may have been deleted, or the link is incorrect."
+        />
+      </div>
+    )
+  }
+
+  const isOngoing = event.status === 'active'
+  const topCategory = summary.categoryBreakdown[0] ?? null
+
+  async function handleToggleStatus() {
+    if (!event) return
+    await updateEvent({
+      id: event.id,
+      status: isOngoing ? 'completed' : 'active',
+    })
+  }
+
+  async function handleDelete() {
+    if (!event) return
+    const ok = await confirm({
+      title: 'Delete event?',
+      description: 'Transactions linked to this event will stay in your Expenses as regular transactions.',
+      itemName: event.name,
+    })
+    if (!ok) return
+    await deleteEvent(event.id)
+    navigate({ to: '/events' })
+  }
+
+  return (
+    <motion.div className="edp-page" variants={fadeUp} initial="initial" animate="animate">
+      <button className="edp-back" onClick={() => navigate({ to: '/events' })}>
+        <ArrowLeft size={15} /> Back to Events
+      </button>
+
+      {/* Hero */}
+      <div className="edp-hero" style={{ borderLeftColor: event.color_hex }}>
+        <div className="edp-hero-left">
+          <div
+            className="edp-hero-badge"
+            style={{ backgroundColor: `${event.color_hex}1E`, borderColor: `${event.color_hex}55` }}
+          >
+            <span className="edp-hero-dot" style={{ backgroundColor: event.color_hex }} />
+          </div>
+          <div>
+            <div className="edp-hero-title-row">
+              <h1 className="edp-hero-name">{event.name}</h1>
+              <span
+                className={`edp-status-pill ${isOngoing ? 'edp-status-ongoing' : 'edp-status-past'}`}
+                style={
+                  isOngoing
+                    ? { borderColor: `${event.color_hex}55`, color: event.color_hex, backgroundColor: `${event.color_hex}18` }
+                    : undefined
+                }
+              >
+                {isOngoing ? 'Ongoing' : 'Past'}
+              </span>
+            </div>
+            <div className="edp-hero-meta">
+              <span className="edp-hero-date">
+                <CalendarDays size={13} /> {formatEventDateRange(event.start_date, event.end_date)}
+              </span>
+              {event.description && <span className="edp-hero-desc">· {event.description}</span>}
+            </div>
+          </div>
+        </div>
+
+        <div className="edp-hero-actions">
+          <button
+            className="btn-primary edp-add-expense-btn"
+            onClick={() => setAddExpenseOpen(true)}
+          >
+            <Plus size={14} /> Add expense
+          </button>
+          <button
+            className="edp-action-btn edp-action-edit edit-btn-purple"
+            onClick={() => setEditOpen(true)}
+          >
+            <Edit2 size={14} /> Edit
+          </button>
+          <button
+            className="edp-action-btn edp-action-status"
+            onClick={handleToggleStatus}
+            disabled={updatingStatus}
+          >
+            {isOngoing ? <CheckCircle2 size={14} /> : <RotateCcw size={14} />}
+            {isOngoing ? 'Mark Past' : 'Reopen'}
+          </button>
+          <button
+            className="edp-action-btn edp-action-delete"
+            onClick={handleDelete}
+          >
+            <Trash2 size={14} /> Delete
+          </button>
+        </div>
+      </div>
+
+      {/* KPI cards */}
+      <motion.div className="edp-kpis" variants={staggerContainer} initial="initial" animate="animate">
+        <motion.div className="edp-kpi edp-kpi-coral" variants={staggerItem}>
+          <div className="edp-kpi-icon"><Receipt size={16} /></div>
+          <div className="edp-kpi-label">Total Spent</div>
+          <AnimatedNumber value={summary.totalSpent} className="edp-kpi-value" />
+          <div className="edp-kpi-sub">
+            {summary.expenseCount} {summary.expenseCount === 1 ? 'expense' : 'expenses'}
+            {summary.expenseCount > 0 ? ` · avg ${formatCurrency(summary.avgExpense)}` : ''}
+          </div>
+        </motion.div>
+
+        <motion.div
+          className={`edp-kpi ${summary.isOverBudget ? 'edp-kpi-coral' : 'edp-kpi-teal'}`}
+          variants={staggerItem}
+        >
+          <div className="edp-kpi-icon"><Wallet size={16} /></div>
+          <div className="edp-kpi-label">Budget</div>
+          {event.budget != null && event.budget > 0 && summary.budgetRemaining != null ? (
+            <>
+              <div className="edp-kpi-value">{formatCurrency(event.budget)}</div>
+              <div className="edp-kpi-sub" style={{ color: summary.isOverBudget ? 'var(--accent-coral)' : 'var(--accent-teal)' }}>
+                {summary.isOverBudget
+                  ? `${formatCurrency(Math.abs(summary.budgetRemaining))} over budget`
+                  : `${formatCurrency(summary.budgetRemaining)} remaining`}
+              </div>
+              <div className="edp-progress-wrap">
+                <div
+                  className="edp-progress-bar"
+                  style={{
+                    width: `${Math.min(100, summary.budgetUsedPct ?? 0)}%`,
+                    backgroundColor: summary.isOverBudget ? 'var(--accent-coral)' : event.color_hex,
+                  }}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="edp-kpi-value edp-kpi-muted">No budget</div>
+              <button type="button" className="edp-set-budget-btn" onClick={() => setEditOpen(true)}>
+                Set budget
+              </button>
+            </>
+          )}
+        </motion.div>
+
+        <motion.div className="edp-kpi edp-kpi-gold" variants={staggerItem}>
+          <div className="edp-kpi-icon"><CalendarDays size={16} /></div>
+          <div className="edp-kpi-label">Timeline</div>
+          <div className="edp-kpi-value edp-kpi-value-sm">
+            {summary.durationDays != null
+              ? `${summary.durationDays} ${summary.durationDays === 1 ? 'day' : 'days'}`
+              : 'Ongoing'}
+          </div>
+          <div className="edp-kpi-sub">
+            {summary.monthsSpanned.length > 1
+              ? `Spans ${summary.monthsSpanned.length} months`
+              : formatEventDateRange(event.start_date, event.end_date)}
+          </div>
+        </motion.div>
+
+        <motion.div className="edp-kpi edp-kpi-neutral" variants={staggerItem}>
+          <div className="edp-kpi-icon"><Tag size={16} /></div>
+          <div className="edp-kpi-label">Top Category</div>
+          <div className="edp-kpi-value edp-kpi-value-sm">
+            {topCategory ? topCategory.name : '—'}
+          </div>
+          <div className="edp-kpi-sub">
+            {topCategory
+              ? `${formatCurrency(topCategory.amount)} (${topCategory.pct}%)`
+              : 'No expenses logged yet'}
+          </div>
+        </motion.div>
+      </motion.div>
+
+      {/* Category breakdown */}
+      {summary.categoryBreakdown.length > 0 && (
+        <div className="edp-breakdown-card">
+          <div className="edp-breakdown-header">
+            <h2 className="edp-section-title">Spending by category</h2>
+            <span className="edp-breakdown-total">{formatCurrency(summary.totalSpent)}</span>
+          </div>
+          <div className="edp-breakdown-bar" aria-hidden="true">
+            {summary.categoryBreakdown.map((slice) => (
+              <div
+                key={slice.name}
+                className="edp-breakdown-seg"
+                style={{ width: `${Math.max(slice.pct, 2)}%`, backgroundColor: slice.color }}
+                title={`${slice.name}: ${formatCurrency(slice.amount)} (${slice.pct}%)`}
+              />
+            ))}
+          </div>
+          <div className="edp-breakdown-legend">
+            {summary.categoryBreakdown.map((slice) => (
+              <div key={slice.name} className="edp-legend-row">
+                <span className="edp-legend-left">
+                  <span className="edp-legend-dot" style={{ backgroundColor: slice.color }} />
+                  <span className="edp-legend-name">{slice.name}</span>
+                </span>
+                <span className="edp-legend-right">
+                  <strong>{formatCurrency(slice.amount)}</strong>
+                  <span className="edp-legend-pct">{slice.pct}%</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Transaction history */}
+      <div className="edp-history-section">
+        <div className="edp-history-header">
+          <h2 className="edp-section-title">
+            Transaction history ({eventTxns.length})
+          </h2>
+          {eventTxns.length > 1 && (
+            <div className="edp-sort-chips">
+              {SORT_OPTIONS.map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  className={`edp-sort-chip ${sort === val ? 'edp-sort-chip-active' : ''}`}
+                  onClick={() => setSort(val)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {txnsLoading ? (
+          <div className="edp-skeleton-list" />
+        ) : eventTxns.length === 0 ? (
+          <EmptyState
+            icon={<Receipt size={40} />}
+            title="No expenses for this event yet"
+            description="Add your first expense for this event — it will count toward its month and appear right here."
+            action={
+              <button
+                className="btn-primary"
+                onClick={() => setAddExpenseOpen(true)}
+                style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+              >
+                <Plus size={15} /> Add first expense
+              </button>
+            }
+          />
+        ) : (
+          <ExpenseList transactions={eventTxns} onEdit={setEditingTxn} sort={sort} />
+        )}
+      </div>
+
+      <AnimatePresence>
+        {editOpen && <EventForm editing={event} onClose={() => setEditOpen(false)} />}
+        {addExpenseOpen && (
+          <ExpenseForm
+            defaultEventId={event.id}
+            onClose={() => setAddExpenseOpen(false)}
+          />
+        )}
+        {editingTxn && (
+          <ExpenseForm
+            editing={editingTxn}
+            onClose={() => setEditingTxn(null)}
+          />
+        )}
+      </AnimatePresence>
+    </motion.div>
+  )
+}
