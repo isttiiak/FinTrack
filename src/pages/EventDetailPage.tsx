@@ -1,15 +1,21 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
+  ArrowDownLeft,
   ArrowLeft,
   ArrowUpRight,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
+  Download,
   Edit2,
+  FileSpreadsheet,
+  FileText,
   Plus,
   Receipt,
   RotateCcw,
+  Scale,
   SearchX,
   Tag,
   Trash2,
@@ -25,9 +31,11 @@ import {
   usePromoteEventCategory,
 } from '@/hooks/useCategories'
 import { computeEventSummary, formatEventDateRange } from '@/lib/events'
+import { exportEventCsv, exportEventExcel } from '@/lib/export'
 import { formatCurrency } from '@/lib/utils'
 import { fadeUp, staggerContainer, staggerItem } from '@/lib/animations'
 import { useConfirmStore } from '@/stores/confirmStore'
+import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
 import ExpenseList, { type ExpenseSort } from '@/components/expenses/ExpenseList'
 import ExpenseForm from '@/components/expenses/ExpenseForm'
 import EventForm from '@/components/events/EventForm'
@@ -59,14 +67,36 @@ export default function EventDetailPage() {
   const { mutate: deleteCategory } = useDeleteCategory()
   const { mutate: promoteCategory } = usePromoteEventCategory()
   const confirm = useConfirmStore((s) => s.confirm)
+  const isExpensesOnly = useIsExpensesOnly()
 
   const [editOpen, setEditOpen] = useState(false)
-  const [addExpenseOpen, setAddExpenseOpen] = useState(false)
+  const [addTxnType, setAddTxnType] = useState<'Expense' | 'Income' | null>(null)
   const [editingTxn, setEditingTxn] = useState<Transaction | null>(null)
   const [sort, setSort] = useState<ExpenseSort>('newest')
   const [catFormOpen, setCatFormOpen] = useState(false)
   const [newCatName, setNewCatName] = useState('')
   const [alsoAddToMain, setAlsoAddToMain] = useState(false)
+  const [exportMenuOpen, setExportMenuOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const exportMenuRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!exportMenuOpen) return
+    function handleOutside(e: MouseEvent) {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportMenuOpen(false)
+      }
+    }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setExportMenuOpen(false)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [exportMenuOpen])
 
   const event = events.find((e) => e.id === eventId)
   const summary = useMemo(
@@ -116,6 +146,24 @@ export default function EventDetailPage() {
 
   const isOngoing = event.status === 'active'
   const topCategory = summary.categoryBreakdown[0] ?? null
+  const hasContributions = summary.totalIncome > 0
+
+  async function handleExportExcel() {
+    if (!event || !summary || exporting) return
+    setExporting(true)
+    setExportMenuOpen(false)
+    try {
+      await exportEventExcel(event, summary, eventTxns)
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  function handleExportCsv() {
+    if (!event) return
+    setExportMenuOpen(false)
+    exportEventCsv(event, eventTxns)
+  }
 
   async function handleToggleStatus() {
     if (!event) return
@@ -194,10 +242,41 @@ export default function EventDetailPage() {
         <div className="edp-hero-actions">
           <button
             className="btn-primary edp-add-expense-btn"
-            onClick={() => setAddExpenseOpen(true)}
+            onClick={() => setAddTxnType('Expense')}
           >
             <Plus size={14} /> Add expense
           </button>
+          {!isExpensesOnly && (
+            <button
+              type="button"
+              className="edp-action-btn edp-action-contribution"
+              onClick={() => setAddTxnType('Income')}
+            >
+              <ArrowDownLeft size={14} /> Add contribution
+            </button>
+          )}
+          <div className="edp-export-wrap" ref={exportMenuRef}>
+            <button
+              type="button"
+              className="edp-action-btn"
+              onClick={() => setExportMenuOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={exportMenuOpen}
+              disabled={exporting}
+            >
+              <Download size={14} /> {exporting ? 'Exporting…' : 'Export'} <ChevronDown size={13} />
+            </button>
+            {exportMenuOpen && (
+              <div className="edp-export-menu" role="menu">
+                <button type="button" className="edp-export-item" role="menuitem" onClick={handleExportExcel}>
+                  <FileSpreadsheet size={14} /> Excel (.xlsx)
+                </button>
+                <button type="button" className="edp-export-item" role="menuitem" onClick={handleExportCsv}>
+                  <FileText size={14} /> CSV (.csv)
+                </button>
+              </div>
+            )}
+          </div>
           <button
             className="edp-action-btn edp-action-edit edit-btn-purple"
             onClick={() => setEditOpen(true)}
@@ -222,7 +301,12 @@ export default function EventDetailPage() {
       </div>
 
       {/* KPI cards */}
-      <motion.div className="edp-kpis" variants={staggerContainer} initial="initial" animate="animate">
+      <motion.div
+        className={`edp-kpis${hasContributions ? ' edp-kpis-expanded' : ''}`}
+        variants={staggerContainer}
+        initial="initial"
+        animate="animate"
+      >
         <motion.div className="edp-kpi edp-kpi-coral" variants={staggerItem}>
           <div className="edp-kpi-icon"><Receipt size={16} /></div>
           <div className="edp-kpi-label">Total Spent</div>
@@ -233,12 +317,44 @@ export default function EventDetailPage() {
           </div>
         </motion.div>
 
+        {hasContributions && (
+          <>
+            <motion.div className="edp-kpi edp-kpi-teal" variants={staggerItem}>
+              <div className="edp-kpi-icon"><ArrowDownLeft size={16} /></div>
+              <div className="edp-kpi-label">Contributions</div>
+              <AnimatedNumber value={summary.totalIncome} className="edp-kpi-value" />
+              <div className="edp-kpi-sub">
+                {summary.incomeCount} {summary.incomeCount === 1 ? 'contribution' : 'contributions'}
+              </div>
+            </motion.div>
+
+            <motion.div
+              className={`edp-kpi ${summary.netSpent <= 0 ? 'edp-kpi-teal' : 'edp-kpi-coral'}`}
+              variants={staggerItem}
+            >
+              <div className="edp-kpi-icon"><Scale size={16} /></div>
+              <div className="edp-kpi-label">Net Cost</div>
+              {summary.netSpent < 0 ? (
+                <>
+                  <div className="edp-kpi-value">+{formatCurrency(Math.abs(summary.netSpent))}</div>
+                  <div className="edp-kpi-sub">Surplus after costs</div>
+                </>
+              ) : (
+                <>
+                  <AnimatedNumber value={summary.netSpent} className="edp-kpi-value" />
+                  <div className="edp-kpi-sub">After contributions</div>
+                </>
+              )}
+            </motion.div>
+          </>
+        )}
+
         <motion.div
           className={`edp-kpi ${summary.isOverBudget ? 'edp-kpi-coral' : 'edp-kpi-teal'}`}
           variants={staggerItem}
         >
           <div className="edp-kpi-icon"><Wallet size={16} /></div>
-          <div className="edp-kpi-label">Budget</div>
+          <div className="edp-kpi-label">{hasContributions ? 'Budget (Gross)' : 'Budget'}</div>
           {event.budget != null && event.budget > 0 && summary.budgetRemaining != null ? (
             <>
               <div className="edp-kpi-value">{formatCurrency(event.budget)}</div>
@@ -246,8 +362,9 @@ export default function EventDetailPage() {
                 {summary.isOverBudget
                   ? `${formatCurrency(Math.abs(summary.budgetRemaining))} over budget`
                   : `${formatCurrency(summary.budgetRemaining)} remaining`}
+                {hasContributions ? ' · vs gross' : ''}
               </div>
-              <div className="edp-progress-wrap">
+              <div className="edp-progress-wrap" title="Compared against gross spend">
                 <div
                   className="edp-progress-bar"
                   style={{
@@ -459,7 +576,7 @@ export default function EventDetailPage() {
             action={
               <button
                 className="btn-primary"
-                onClick={() => setAddExpenseOpen(true)}
+                onClick={() => setAddTxnType('Expense')}
                 style={{ display: 'flex', alignItems: 'center', gap: 8 }}
               >
                 <Plus size={15} /> Add first expense
@@ -473,10 +590,11 @@ export default function EventDetailPage() {
 
       <AnimatePresence>
         {editOpen && <EventForm editing={event} onClose={() => setEditOpen(false)} />}
-        {addExpenseOpen && (
+        {addTxnType && (
           <ExpenseForm
+            defaultType={addTxnType}
             defaultEventId={event.id}
-            onClose={() => setAddExpenseOpen(false)}
+            onClose={() => setAddTxnType(null)}
           />
         )}
         {editingTxn && (

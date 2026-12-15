@@ -6,7 +6,11 @@ import {
   buildEventExportRows,
   buildBudgetExportRows,
   buildRecurringExportRows,
+  slugifyFilename,
+  buildEventSummarySheetRows,
+  buildEventCategorySheetRows,
 } from '@/lib/export'
+import { computeEventSummary } from '@/lib/events'
 import type { Transaction, BudgetLimit, Category } from '@/types/expense.types'
 import type { FinEvent } from '@/types/event.types'
 import type { RecurringRule } from '@/types/recurring.types'
@@ -175,5 +179,51 @@ describe('buildEventExportRows / buildBudgetExportRows / buildRecurringExportRow
       Account: 'bKash',
       Description: "'-Monthly bill",
     })
+  })
+})
+
+describe('slugifyFilename', () => {
+  it('normalizes event names and falls back when empty or punctuation-only', () => {
+    expect(slugifyFilename("Cox's Bazar Trip")).toBe('cox-s-bazar-trip')
+    expect(slugifyFilename('  ---  ')).toBe('event')
+    expect(slugifyFilename('!!!', 'custom')).toBe('custom')
+    expect(slugifyFilename('Wedding 2026!')).toBe('wedding-2026')
+  })
+})
+
+describe('buildEventSummarySheetRows / buildEventCategorySheetRows', () => {
+  it('builds single-event summary and category breakdown rows with formula sanitization', () => {
+    const evilEvent = makeEvent({
+      name: '=SUM(A1:A2)',
+      description: '@evil',
+      status: 'completed',
+      budget: null,
+    })
+    const txns: Transaction[] = [
+      makeTxn({ id: 't1', event_id: 'ev1', amount: 1500, category: makeCat({ name: '=Food' }) }),
+      makeTxn({ id: 't2', event_id: 'ev1', type: 'Income', amount: 2000, category: null }),
+    ]
+    const summary = computeEventSummary(evilEvent, txns)
+
+    expect(buildEventSummarySheetRows(evilEvent, summary)).toEqual([
+      { Field: 'Event Name', Value: "'=SUM(A1:A2)" },
+      { Field: 'Status', Value: 'Past' },
+      { Field: 'Date Range', Value: '28 Nov – 02 Dec 2026' },
+      { Field: 'Description', Value: "'@evil" },
+      { Field: 'Budget', Value: '' },
+      { Field: 'Total Spent', Value: 1500 },
+      { Field: 'Contributions/Income', Value: 2000 },
+      { Field: 'Net Cost', Value: -500 },
+      { Field: 'Transaction Count', Value: 2 },
+    ])
+
+    expect(buildEventCategorySheetRows(summary)).toEqual([
+      { Category: "'=Food", Amount: 1500, 'Share %': 100 },
+    ])
+  })
+
+  it('returns an empty array when an event has no expense categories yet', () => {
+    const emptySummary = computeEventSummary(makeEvent(), [])
+    expect(buildEventCategorySheetRows(emptySummary)).toEqual([])
   })
 })

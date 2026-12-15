@@ -54,8 +54,10 @@ describe('computeEventSummary', () => {
     expect(summary).toEqual({
       totalSpent: 0,
       totalIncome: 0,
+      netSpent: 0,
       transactionCount: 0,
       expenseCount: 0,
+      incomeCount: 0,
       avgExpense: 0,
       categoryBreakdown: [],
       budgetUsedPct: 0,
@@ -79,8 +81,10 @@ describe('computeEventSummary', () => {
     const summary = computeEventSummary(baseEvent, txns)
     expect(summary.totalSpent).toBe(5000)
     expect(summary.totalIncome).toBe(1000)
+    expect(summary.netSpent).toBe(4000)
     expect(summary.transactionCount).toBe(4)
     expect(summary.expenseCount).toBe(3)
+    expect(summary.incomeCount).toBe(1)
     expect(summary.avgExpense).toBe(1666.67)
     expect(summary.budgetUsedPct).toBe(50)
     expect(summary.budgetRemaining).toBe(5000)
@@ -116,6 +120,26 @@ describe('computeEventSummary', () => {
       { name: 'General', color: baseEvent.color_hex, amount: 600, pct: 60 },
       { name: 'Food', color: '#F97316', amount: 400, pct: 40 },
     ])
+  })
+
+  it('tracks multiple contributions, round2 precision, surplus netSpent, and gross-spend budget metrics', () => {
+    const txns: Transaction[] = [
+      makeTxn({ id: 'e1', event_id: 'ev-1', type: 'Expense', amount: 1200.1 }),
+      makeTxn({ id: 'e2', event_id: 'ev-1', type: 'Expense', amount: 799.9 }),
+      makeTxn({ id: 'i1', event_id: 'ev-1', type: 'Income', amount: 1500.25, category: null }),
+      makeTxn({ id: 'i2', event_id: 'ev-1', type: 'Income', amount: 999.75, category: null }),
+    ]
+    const summary = computeEventSummary({ ...baseEvent, budget: 1500 }, txns)
+    expect(summary.totalSpent).toBe(2000)
+    expect(summary.totalIncome).toBe(2500)
+    expect(summary.netSpent).toBe(-500)
+    expect(summary.expenseCount).toBe(2)
+    expect(summary.incomeCount).toBe(2)
+    expect(summary.transactionCount).toBe(4)
+    // Budget comparison stays based on gross spend
+    expect(summary.isOverBudget).toBe(true)
+    expect(summary.budgetRemaining).toBe(-500)
+    expect(summary.budgetUsedPct).toBeCloseTo(133.3333, 3)
   })
 })
 

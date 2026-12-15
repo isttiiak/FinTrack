@@ -147,6 +147,13 @@ export default function EventsPage() {
         <div className="ev-card-bottom">
           <div>
             <div className="ev-card-amount">{formatCurrency(totalSpent)}</div>
+            {summary && summary.totalIncome > 0 && (
+              <div className="ev-card-net">
+                {summary.netSpent < 0
+                  ? `Net: +${formatCurrency(Math.abs(summary.netSpent))} surplus`
+                  : `Net: ${formatCurrency(summary.netSpent)}`}
+              </div>
+            )}
             <div className="ev-card-count">
               {txnCount} {txnCount === 1 ? 'transaction' : 'transactions'}
             </div>
