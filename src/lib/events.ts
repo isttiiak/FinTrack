@@ -23,8 +23,10 @@ export interface EventCategorySlice {
 export interface EventSummary {
   totalSpent: number
   totalIncome: number
+  netSpent: number
   transactionCount: number
   expenseCount: number
+  incomeCount: number
   avgExpense: number
   categoryBreakdown: EventCategorySlice[]
   budgetUsedPct: number | null
@@ -51,6 +53,7 @@ export function computeEventSummary(event: FinEvent, transactions: Transaction[]
   let totalSpent = 0
   let totalIncome = 0
   let expenseCount = 0
+  let incomeCount = 0
 
   const catMap = new Map<string, { color: string; amount: number }>()
   const months = new Set<string>()
@@ -70,6 +73,7 @@ export function computeEventSummary(event: FinEvent, transactions: Transaction[]
       }
     } else {
       totalIncome = round2(totalIncome + t.amount)
+      incomeCount += 1
     }
   }
 
@@ -92,11 +96,15 @@ export function computeEventSummary(event: FinEvent, transactions: Transaction[]
     durationDays = utcDayNumber(event.end_date) - utcDayNumber(event.start_date) + 1
   }
 
+  const netSpent = round2(totalSpent - totalIncome)
+
   return {
     totalSpent,
     totalIncome,
+    netSpent,
     transactionCount: eventTxns.length,
     expenseCount,
+    incomeCount,
     avgExpense: expenseCount > 0 ? round2(totalSpent / expenseCount) : 0,
     categoryBreakdown,
     budgetUsedPct,

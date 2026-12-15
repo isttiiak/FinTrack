@@ -90,7 +90,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
           event_id:       editing.event_id ?? null,
         }
       : {
-          type:           defaultType,
+          type:           isExpensesOnly ? 'Expense' : defaultType,
           category_id:    '',
           txn_date:       toISODateString(new Date()),
           payment_method: lastMethod,
@@ -288,7 +288,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
             <input
               {...register('description')}
               type="text"
-              placeholder="e.g. Lunch at office"
+              placeholder={selectedType === 'Income' && selectedEvent ? 'e.g. Friend split share, reimbursement' : 'e.g. Lunch at office'}
               className="ef-input"
             />
             <AnimatePresence>
@@ -352,58 +352,56 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
           />
 
           {/* Optional Event tag */}
-          {(selectedType === 'Expense' || Boolean(selectedEventId)) && (
-            <div className="ef-field">
-              <label className="ef-label">
-                Event <span className="ef-optional">(optional)</span>
-              </label>
-              <Controller
-                control={control}
-                name="event_id"
-                render={({ field }) => (
-                  <div className="ef-event-chips">
-                    <button
-                      type="button"
-                      className={cn('ef-event-chip', !field.value && 'ef-event-chip-active')}
-                      onClick={() => field.onChange(null)}
-                    >
-                      None
-                    </button>
-                    {selectableEvents.map((ev) => {
-                      const active = field.value === ev.id
-                      return (
-                        <button
-                          key={ev.id}
-                          type="button"
-                          className={cn('ef-event-chip', active && 'ef-event-chip-active')}
-                          style={
-                            active
-                              ? {
-                                  borderColor: ev.color_hex,
-                                  backgroundColor: `${ev.color_hex}22`,
-                                  color: 'var(--text-primary)',
-                                }
-                              : undefined
-                          }
-                          onClick={() => field.onChange(active ? null : ev.id)}
-                        >
-                          <span className="ef-event-dot" style={{ backgroundColor: ev.color_hex }} />
-                          {ev.name}
-                        </button>
-                      )
-                    })}
-                    <button
-                      type="button"
-                      className="ef-event-chip ef-event-chip-new"
-                      onClick={() => setNewEventOpen(true)}
-                    >
-                      <Plus size={12} /> New event
-                    </button>
-                  </div>
-                )}
-              />
-            </div>
-          )}
+          <div className="ef-field">
+            <label className="ef-label">
+              Event <span className="ef-optional">(optional)</span>
+            </label>
+            <Controller
+              control={control}
+              name="event_id"
+              render={({ field }) => (
+                <div className="ef-event-chips">
+                  <button
+                    type="button"
+                    className={cn('ef-event-chip', !field.value && 'ef-event-chip-active')}
+                    onClick={() => field.onChange(null)}
+                  >
+                    None
+                  </button>
+                  {selectableEvents.map((ev) => {
+                    const active = field.value === ev.id
+                    return (
+                      <button
+                        key={ev.id}
+                        type="button"
+                        className={cn('ef-event-chip', active && 'ef-event-chip-active')}
+                        style={
+                          active
+                            ? {
+                                borderColor: ev.color_hex,
+                                backgroundColor: `${ev.color_hex}22`,
+                                color: 'var(--text-primary)',
+                              }
+                            : undefined
+                        }
+                        onClick={() => field.onChange(active ? null : ev.id)}
+                      >
+                        <span className="ef-event-dot" style={{ backgroundColor: ev.color_hex }} />
+                        {ev.name}
+                      </button>
+                    )
+                  })}
+                  <button
+                    type="button"
+                    className="ef-event-chip ef-event-chip-new"
+                    onClick={() => setNewEventOpen(true)}
+                  >
+                    <Plus size={12} /> New event
+                  </button>
+                </div>
+              )}
+            />
+          </div>
 
           {/* Make recurring — only offered when adding a non-event transaction */}
           {!editing && !selectedEventId && (

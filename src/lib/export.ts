@@ -3,6 +3,7 @@ import type { PersonLedger, LedgerPayment, Person } from '@/types/ledger.types'
 import type { Investment } from '@/types/investment.types'
 import type { FinEvent } from '@/types/event.types'
 import type { RecurringRule } from '@/types/recurring.types'
+import { formatEventDateRange, type EventSummary } from '@/lib/events'
 
 // xlsx (~400 KB) is dynamically imported inside each function that needs it,
 // not at module scope — this file is imported from SettingsPage, so a
@@ -92,6 +93,74 @@ export function buildRecurringExportRows(recurringRules: RecurringRule[]) {
     Account:             r.account ?? '',
     Description:         r.description ?? '',
   }))
+}
+
+export function slugifyFilename(name: string, fallback = 'event'): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return slug || fallback
+}
+
+export function buildEventSummarySheetRows(event: FinEvent, summary: EventSummary) {
+  return [
+    sanitizeRow({ Field: 'Event Name', Value: event.name }),
+    sanitizeRow({ Field: 'Status', Value: event.status === 'active' ? 'Ongoing' : 'Past' }),
+    sanitizeRow({ Field: 'Date Range', Value: formatEventDateRange(event.start_date, event.end_date) }),
+    sanitizeRow({ Field: 'Description', Value: event.description ?? '' }),
+    sanitizeRow({ Field: 'Budget', Value: event.budget ?? '' }),
+    sanitizeRow({ Field: 'Total Spent', Value: summary.totalSpent }),
+    sanitizeRow({ Field: 'Contributions/Income', Value: summary.totalIncome }),
+    sanitizeRow({ Field: 'Net Cost', Value: summary.netSpent }),
+    sanitizeRow({ Field: 'Transaction Count', Value: summary.transactionCount }),
+  ]
+}
+
+export function buildEventCategorySheetRows(summary: EventSummary) {
+  return summary.categoryBreakdown.map((slice) => sanitizeRow({
+    Category: slice.name,
+    Amount: slice.amount,
+    'Share %': slice.pct,
+  }))
+}
+
+export async function exportEventExcel(
+  event: FinEvent,
+  summary: EventSummary,
+  transactions: Transaction[],
+) {
+  const XLSX = await import('xlsx')
+  const wb = XLSX.utils.book_new()
+  const hydratedTxns = transactions.map((t) => (t.event ? t : { ...t, event }))
+
+  // Sheet 1: Summary
+  const summaryRows = buildEventSummarySheetRows(event, summary)
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'Summary')
+
+  // Sheet 2: Category Breakdown
+  const catRows = buildEventCategorySheetRows(summary)
+  const catSheet = catRows.length > 0
+    ? XLSX.utils.json_to_sheet(catRows)
+    : XLSX.utils.json_to_sheet([], { header: ['Category', 'Amount', 'Share %'] })
+  XLSX.utils.book_append_sheet(wb, catSheet, 'Category Breakdown')
+
+  // Sheet 3: Transactions
+  const txnRows = buildTransactionExportRows(hydratedTxns)
+  const txnSheet = txnRows.length > 0
+    ? XLSX.utils.json_to_sheet(txnRows)
+    : XLSX.utils.json_to_sheet([], {
+        header: ['Date', 'Type', 'Category', 'Main Group', 'Amount', 'Description', 'Payment Method', 'Account', 'Event'],
+      })
+  XLSX.utils.book_append_sheet(wb, txnSheet, 'Transactions')
+
+  XLSX.writeFile(wb, `fintrack-event-${slugifyFilename(event.name)}.xlsx`)
+}
+
+export function exportEventCsv(event: FinEvent, transactions: Transaction[]) {
+  const hydratedTxns = transactions.map((t) => (t.event ? t : { ...t, event }))
+  const csv = buildTransactionCsvText(hydratedTxns)
+  downloadText(csv, `fintrack-event-${slugifyFilename(event.name)}.csv`, 'text/csv')
 }
 
 export async function exportTransactionsExcel(transactions: Transaction[], filename = 'fintrack-expenses') {
