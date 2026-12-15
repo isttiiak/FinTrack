@@ -63,7 +63,7 @@ interface DemoState {
   createHousehold: (v: { name: string; currency: string; myName?: string }) => string
   saveSharedExpense: (v: SharedExpenseInput) => string
   deleteSharedExpense: (v: { id: string; householdId: string }) => void
-  saveSettlement: (v: Omit<HouseholdSettlement, 'id' | 'created_by' | 'created_at'> & { id?: string }) => void
+  saveSettlement: (v: Omit<HouseholdSettlement, 'id' | 'created_by' | 'created_at'> & { id?: string }) => string
   deleteSettlement: (v: { id: string; householdId: string }) => void
   addHouseholdMember: (v: { householdId: string; name: string }) => void
   removeHouseholdMember: (v: { id: string; householdId: string }) => void
@@ -283,6 +283,8 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     transactions: [
       {
         ...txn,
+        shared_expense_id: txn.shared_expense_id ?? null,
+        settlement_id: txn.settlement_id ?? null,
         event: txn.event_id ? (s.events.find((e) => e.id === txn.event_id) ?? txn.event ?? null) : null,
       },
       ...s.transactions,
@@ -608,36 +610,43 @@ export const useDemoStore = create<DemoState>((set, get) => ({
           expenses: target.expenses.filter((e) => e.id !== id),
         },
       },
+      transactions: s.transactions.map((t) => (
+        t.shared_expense_id === id ? { ...t, shared_expense_id: null } : t
+      )),
     }
   }),
 
-  saveSettlement: (v) => set((s) => {
-    const target = s.households[v.household_id]
-    if (!target) return s
-    const now = new Date().toISOString()
-    const existing = v.id ? target.settlements.find((st) => st.id === v.id) : undefined
-    const saved: HouseholdSettlement = {
-      id: v.id ?? `demo-s-${crypto.randomUUID().slice(0, 8)}`,
-      household_id: v.household_id,
-      from_member: v.from_member,
-      to_member: v.to_member,
-      amount: v.amount,
-      settled_on: v.settled_on,
-      note: v.note,
-      created_by: existing?.created_by ?? 'demo',
-      created_at: existing?.created_at ?? now,
-    }
-    const nextSettlements = existing
-      ? target.settlements.map((st) => (st.id === v.id ? saved : st))
-      : [saved, ...target.settlements]
-    nextSettlements.sort((a, b) => b.settled_on.localeCompare(a.settled_on))
-    return {
-      households: {
-        ...s.households,
-        [v.household_id]: { ...target, settlements: nextSettlements },
-      },
-    }
-  }),
+  saveSettlement: (v) => {
+    const id = v.id ?? `demo-s-${crypto.randomUUID().slice(0, 8)}`
+    set((s) => {
+      const target = s.households[v.household_id]
+      if (!target) return s
+      const now = new Date().toISOString()
+      const existing = v.id ? target.settlements.find((st) => st.id === v.id) : undefined
+      const saved: HouseholdSettlement = {
+        id,
+        household_id: v.household_id,
+        from_member: v.from_member,
+        to_member: v.to_member,
+        amount: v.amount,
+        settled_on: v.settled_on,
+        note: v.note,
+        created_by: existing?.created_by ?? 'demo',
+        created_at: existing?.created_at ?? now,
+      }
+      const nextSettlements = existing
+        ? target.settlements.map((st) => (st.id === v.id ? saved : st))
+        : [saved, ...target.settlements]
+      nextSettlements.sort((a, b) => b.settled_on.localeCompare(a.settled_on))
+      return {
+        households: {
+          ...s.households,
+          [v.household_id]: { ...target, settlements: nextSettlements },
+        },
+      }
+    })
+    return id
+  },
 
   deleteSettlement: ({ id, householdId }) => set((s) => {
     const target = s.households[householdId]
@@ -650,6 +659,9 @@ export const useDemoStore = create<DemoState>((set, get) => ({
           settlements: target.settlements.filter((st) => st.id !== id),
         },
       },
+      transactions: s.transactions.map((t) => (
+        t.settlement_id === id ? { ...t, settlement_id: null } : t
+      )),
     }
   }),
 
@@ -715,8 +727,24 @@ export const useDemoStore = create<DemoState>((set, get) => ({
   },
 
   deleteHousehold: (householdId) => set((s) => {
+    const target = s.households[householdId]
     const next = { ...s.households }
     delete next[householdId]
-    return { households: next }
+    if (!target) return { households: next }
+    const expenseIds = new Set(target.expenses.map((e) => e.id))
+    const settlementIds = new Set(target.settlements.map((st) => st.id))
+    return {
+      households: next,
+      transactions: s.transactions.map((t) => {
+        const clearExpense = t.shared_expense_id && expenseIds.has(t.shared_expense_id)
+        const clearSettlement = t.settlement_id && settlementIds.has(t.settlement_id)
+        if (!clearExpense && !clearSettlement) return t
+        return {
+          ...t,
+          ...(clearExpense ? { shared_expense_id: null } : {}),
+          ...(clearSettlement ? { settlement_id: null } : {}),
+        }
+      }),
+    }
   }),
 }))

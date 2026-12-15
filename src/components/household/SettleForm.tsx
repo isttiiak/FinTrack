@@ -1,11 +1,21 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { X } from 'lucide-react'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { scaleIn } from '@/lib/animations'
-import { round2, toISODateString } from '@/lib/utils'
+import { round2, toISODateString, getActiveCurrency } from '@/lib/utils'
 import { formatMoney } from '@/lib/household'
+import {
+  buildPersonalTxnFromSettlement,
+  getSettlementDirection,
+  isCurrencyCompatible,
+  matchPersonalCategoryId,
+} from '@/lib/householdBridge'
 import { useAddSettlement } from '@/hooks/useHousehold'
+import { useCategories } from '@/hooks/useCategories'
+import { useLinkedPersonalTransaction, useUpsertLinkedExpense } from '@/hooks/useExpenses'
+import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
+import { useAuthStore } from '@/stores/authStore'
 import { useModalA11y } from '@/hooks/useModalA11y'
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
 import type { Household, HouseholdMember, HouseholdSettlement } from '@/types/household.types'
@@ -25,6 +35,11 @@ interface SettleFormProps {
 export default function SettleForm({ household, members, meId, initial, editing, onClose }: SettleFormProps) {
   useModalA11y(onClose)
   const { mutateAsync: add, isPending } = useAddSettlement()
+  const { mutateAsync: upsertLinked, isPending: isSyncingPersonal } = useUpsertLinkedExpense()
+  const isExpensesOnly = useIsExpensesOnly()
+  const profileCurrency = useAuthStore((s) => s.profile?.currency)
+  const activeCurrency = profileCurrency ?? getActiveCurrency()
+  const { data: linkedTxn } = useLinkedPersonalTransaction(editing ? { settlementId: editing.id } : null)
   const defaultFrom = editing?.from_member ?? initial?.from ?? meId ?? members[0]?.id ?? ''
   const [from, setFrom] = useState(defaultFrom)
   const [to, setTo] = useState(
@@ -34,6 +49,25 @@ export default function SettleForm({ household, members, meId, initial, editing,
   const [date, setDate] = useState(editing?.settled_on ?? toISODateString(new Date()))
   const [note, setNote] = useState(editing?.note ?? '')
   const [submitted, setSubmitted] = useState(false)
+  const [logOverride, setLogOverride] = useState<boolean | null>(null)
+  const [categoryOverrideByType, setCategoryOverrideByType] = useState<
+    Partial<Record<'Expense' | 'Income', string | null>>
+  >({})
+
+  const direction = getSettlementDirection(from, to, meId)
+  const showBridge = direction !== null && !(direction === 'received' && isExpensesOnly)
+  const txnType: 'Expense' | 'Income' = direction === 'received' ? 'Income' : 'Expense'
+  const { data: categories = [] } = useCategories(txnType)
+  const currencyOk = isCurrencyCompatible(household.currency, activeCurrency)
+  const logToPersonal = logOverride ?? Boolean(linkedTxn)
+  const defaultCatId = useMemo(
+    () => (txnType === 'Expense' ? matchPersonalCategoryId(null, categories) : null),
+    [txnType, categories],
+  )
+  const selectedCategoryId =
+    categoryOverrideByType[txnType] !== undefined
+      ? categoryOverrideByType[txnType]!
+      : (linkedTxn && linkedTxn.type === txnType ? linkedTxn.category_id : defaultCatId)
 
   const amountNaN = typeof amount === 'number' && Number.isNaN(amount)
   const amountNum = typeof amount === 'number' && !Number.isNaN(amount) ? round2(amount) : 0
@@ -50,7 +84,7 @@ export default function SettleForm({ household, members, meId, initial, editing,
     setSubmitted(true)
     if (error) return
     try {
-      await add({
+      const savedId = await add({
         id: editing?.id,
         household_id: household.id,
         from_member: from,
@@ -59,6 +93,25 @@ export default function SettleForm({ household, members, meId, initial, editing,
         settled_on: date,
         note: note.trim() || null,
       })
+      if (logToPersonal && showBridge && currencyOk && savedId && direction) {
+        const counterpartyId = direction === 'paid' ? to : from
+        const counterpartyName = members.find((m) => m.id === counterpartyId)?.name ?? 'Household member'
+        const payload = buildPersonalTxnFromSettlement({
+          settlementId: savedId,
+          householdName: household.name,
+          counterpartyName,
+          direction,
+          amount: amountNum,
+          date,
+          categoryId: selectedCategoryId ?? null,
+          note: note.trim() || null,
+        })
+        try {
+          await upsertLinked(payload)
+        } catch {
+          /* toast handled by useUpsertLinkedExpense */
+        }
+      }
       onClose()
     } catch (err) {
       if (err instanceof DemoBlockedError) onClose()
@@ -111,6 +164,55 @@ export default function SettleForm({ household, members, meId, initial, editing,
             <label className="hh-label" htmlFor="hs-note">Note <span style={{ color: 'var(--text-muted)' }}>(optional)</span></label>
             <input id="hs-note" className="hh-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Bank transfer" />
           </div>
+          {showBridge && (
+            currencyOk ? (
+              <div className="hh-bridge">
+                <label className="hh-bridge-check">
+                  <input
+                    type="checkbox"
+                    checked={logToPersonal}
+                    onChange={(e) => setLogOverride(e.target.checked)}
+                  />
+                  <span>
+                    Also record in Personal Expenses ({txnType}
+                    {amountNum > 0 ? `: ${formatMoney(amountNum, household.currency)}` : ''})
+                  </span>
+                </label>
+                {linkedTxn && (
+                  <span className="hh-bridge-hint">
+                    {logToPersonal
+                      ? 'Updates your existing linked personal transaction.'
+                      : 'Already linked — unchecking leaves your existing personal transaction as-is.'}
+                  </span>
+                )}
+                {logToPersonal && (
+                  <div className="hh-field">
+                    <label className="hh-label" htmlFor="hs-personal-cat">Personal category</label>
+                    <select
+                      id="hs-personal-cat"
+                      className="hh-input"
+                      value={selectedCategoryId ?? ''}
+                      onChange={(e) =>
+                        setCategoryOverrideByType((prev) => ({
+                          ...prev,
+                          [txnType]: e.target.value || null,
+                        }))
+                      }
+                    >
+                      <option value="">Uncategorised</option>
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="hh-bridge-note">
+                Personal expense sync is unavailable because this household uses {household.currency}, while your personal currency is {activeCurrency}.
+              </div>
+            )
+          )}
           {submitted && error && <p className="hh-error">{error}</p>}
           {amountNum > 0 && from !== to && (
             <p className="hh-note">
@@ -119,7 +221,9 @@ export default function SettleForm({ household, members, meId, initial, editing,
           )}
           <div className="hh-actions">
             <button type="button" className="hh-ghost-btn" onClick={onClose}>Cancel</button>
-            <button className="btn-primary" disabled={isPending}>{isPending ? 'Saving…' : editing ? 'Save changes' : 'Record payment'}</button>
+            <button className="btn-primary" disabled={isPending || isSyncingPersonal}>
+              {isPending || isSyncingPersonal ? 'Saving…' : editing ? 'Save changes' : 'Record payment'}
+            </button>
           </div>
         </form>
       </motion.div>

@@ -3,9 +3,18 @@ import { motion } from 'framer-motion'
 import { X } from 'lucide-react'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { scaleIn } from '@/lib/animations'
-import { round2, toISODateString } from '@/lib/utils'
+import { round2, toISODateString, getActiveCurrency } from '@/lib/utils'
 import { formatMoney, splitEqual } from '@/lib/household'
+import {
+  buildPersonalTxnFromSharedExpense,
+  getMyShare,
+  isCurrencyCompatible,
+  matchPersonalCategoryId,
+} from '@/lib/householdBridge'
 import { useSaveSharedExpense } from '@/hooks/useHousehold'
+import { useCategories } from '@/hooks/useCategories'
+import { useLinkedPersonalTransaction, useUpsertLinkedExpense } from '@/hooks/useExpenses'
+import { useAuthStore } from '@/stores/authStore'
 import { useModalA11y } from '@/hooks/useModalA11y'
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
 import type { Household, HouseholdMember, SharedExpense } from '@/types/household.types'
@@ -30,6 +39,11 @@ function wasEqual(e: SharedExpense): boolean {
 export default function SharedExpenseForm({ household, members, meId, editing, onClose }: SharedExpenseFormProps) {
   useModalA11y(onClose)
   const { mutateAsync: save, isPending } = useSaveSharedExpense()
+  const { mutateAsync: upsertLinked, isPending: isSyncingPersonal } = useUpsertLinkedExpense()
+  const { data: expenseCategories = [] } = useCategories('Expense')
+  const { data: linkedTxn } = useLinkedPersonalTransaction(editing ? { sharedExpenseId: editing.id } : null)
+  const profileCurrency = useAuthStore((s) => s.profile?.currency)
+  const activeCurrency = profileCurrency ?? getActiveCurrency()
   const fmt = (n: number) => formatMoney(n, household.currency)
 
   const [description, setDescription] = useState(editing?.description ?? '')
@@ -46,6 +60,8 @@ export default function SharedExpenseForm({ household, members, meId, editing, o
     () => Object.fromEntries((editing?.splits ?? []).map((s) => [s.member_id, String(s.share)])),
   )
   const [submitted, setSubmitted] = useState(false)
+  const [logOverride, setLogOverride] = useState<boolean | null>(null)
+  const [categoryOverride, setCategoryOverride] = useState<string | null | undefined>(undefined)
 
   const amountNaN = typeof amount === 'number' && Number.isNaN(amount)
   const amountNum = typeof amount === 'number' && !Number.isNaN(amount) ? round2(amount) : 0
@@ -68,6 +84,15 @@ export default function SharedExpenseForm({ household, members, meId, editing, o
 
   const assigned = round2(splits.reduce((sum, s) => sum + s.share, 0))
   const remaining = round2(amountNum - assigned)
+  const myShare = getMyShare(splits, meId)
+  const currencyOk = isCurrencyCompatible(household.currency, activeCurrency)
+  const logToPersonal = logOverride ?? Boolean(linkedTxn)
+  const autoCategoryId = useMemo(
+    () => matchPersonalCategoryId(category, expenseCategories),
+    [category, expenseCategories],
+  )
+  const selectedCategoryId =
+    categoryOverride !== undefined ? categoryOverride : (linkedTxn?.category_id ?? autoCategoryId)
 
   let error = ''
   if (!description.trim()) error = 'Add a description'
@@ -105,7 +130,7 @@ export default function SharedExpenseForm({ household, members, meId, editing, o
     setSubmitted(true)
     if (error) return
     try {
-      await save({
+      const savedId = await save({
         id: editing?.id,
         household_id: household.id,
         paid_by: paidBy,
@@ -116,6 +141,23 @@ export default function SharedExpenseForm({ household, members, meId, editing, o
         notes: notes.trim() || null,
         splits,
       })
+      if (logToPersonal && meId && myShare > 0 && currencyOk && savedId) {
+        const payload = buildPersonalTxnFromSharedExpense({
+          sharedExpenseId: savedId,
+          householdName: household.name,
+          description: description.trim(),
+          category: category || null,
+          date,
+          myShare,
+          categories: expenseCategories,
+          overrideCategoryId: selectedCategoryId ?? null,
+        })
+        try {
+          await upsertLinked(payload)
+        } catch {
+          /* toast handled by useUpsertLinkedExpense */
+        }
+      }
       onClose()
     } catch (err) {
       if (err instanceof DemoBlockedError) onClose()
@@ -215,10 +257,54 @@ export default function SharedExpenseForm({ household, members, meId, editing, o
             <input id="hx-notes" className="hh-input" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
 
+          {meId && myShare > 0 && (
+            currencyOk ? (
+              <div className="hh-bridge">
+                <label className="hh-bridge-check">
+                  <input
+                    type="checkbox"
+                    checked={logToPersonal}
+                    onChange={(e) => setLogOverride(e.target.checked)}
+                  />
+                  <span>Also log my share ({fmt(myShare)}) to Personal Expenses</span>
+                </label>
+                {linkedTxn && (
+                  <span className="hh-bridge-hint">
+                    {logToPersonal
+                      ? 'Updates your existing linked personal transaction.'
+                      : 'Already linked — unchecking leaves your existing personal transaction as-is.'}
+                  </span>
+                )}
+                {logToPersonal && (
+                  <div className="hh-field">
+                    <label className="hh-label" htmlFor="hx-personal-cat">Personal category</label>
+                    <select
+                      id="hx-personal-cat"
+                      className="hh-input"
+                      value={selectedCategoryId ?? ''}
+                      onChange={(e) => setCategoryOverride(e.target.value || null)}
+                    >
+                      <option value="">Uncategorised</option>
+                      {expenseCategories.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="hh-bridge-note">
+                Personal expense sync is unavailable because this household uses {household.currency}, while your personal currency is {activeCurrency}.
+              </div>
+            )
+          )}
+
           {submitted && error && <p className="hh-error">{error}</p>}
           <div className="hh-actions">
             <button type="button" className="hh-ghost-btn" onClick={onClose}>Cancel</button>
-            <button className="btn-primary" disabled={isPending}>{isPending ? 'Saving…' : editing ? 'Save changes' : 'Add expense'}</button>
+            <button className="btn-primary" disabled={isPending || isSyncingPersonal}>
+              {isPending || isSyncingPersonal ? 'Saving…' : editing ? 'Save changes' : 'Add expense'}
+            </button>
           </div>
         </form>
       </motion.div>
