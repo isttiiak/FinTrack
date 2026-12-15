@@ -22,6 +22,7 @@ export interface PersonLedger {
   account: Account | null
   settled_date: string | null   // optional, user-set only — not used in any computed status
   doc_link: string | null
+  receipt_path?: string | null
   notes: string | null
   created_at: string
   // joined
@@ -65,6 +66,7 @@ export interface LedgerFormData {
   payment_method?: PaymentMethod
   account?: Account
   doc_link?: string
+  receipt_path?: string | null
   notes?: string
 }
 

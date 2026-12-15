@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, Plus, Pause, Play, Pencil, X, Repeat } from 'lucide-react'
+import { ArrowLeft, Plus, Pause, Play, Pencil, X, Repeat, Sparkles } from 'lucide-react'
 import {
   useRecurringRules, useCreateRecurringRule, useUpdateRecurringRule, useDeleteRecurringRule,
 } from '@/hooks/useRecurring'
+import { useExpenses } from '@/hooks/useExpenses'
 import { useCategories } from '@/hooks/useCategories'
-import { getNextOccurrence } from '@/lib/recurring'
+import { getNextOccurrence, detectRecurringCandidates, type DetectedRecurringCandidate } from '@/lib/recurring'
 import { RECURRING_CADENCES } from '@/lib/constants'
 import type { PaymentMethod, Account } from '@/lib/constants'
 import CategoryCombobox from '@/components/expenses/CategoryCombobox'
@@ -17,13 +18,13 @@ import PaymentMethodPicker from '@/components/common/PaymentMethodPicker'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import DeleteButton from '@/components/common/DeleteButton'
 import ErrorBanner from '@/components/common/ErrorBanner'
-import { formatCurrency, getActiveCurrencySymbol, toISODateString } from '@/lib/utils'
+import { formatCurrency, formatDateShort, getActiveCurrencySymbol, toISODateString } from '@/lib/utils'
 import { fadeUp, staggerContainer, staggerItem, modalIn } from '@/lib/animations'
 import { cn } from '@/lib/utils'
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
 import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
 import { useModalA11y } from '@/hooks/useModalA11y'
-import type { RecurringRule } from '@/types/recurring.types'
+import type { RecurringRule, RecurringRuleFormData } from '@/types/recurring.types'
 import './RecurringPage.css'
 
 const schema = z.object({
@@ -43,7 +44,15 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>
 
 // ── Rule form (add / edit) ──────────────────────────────────────────────────
-function RecurringRuleForm({ editing, onClose }: { editing?: RecurringRule | null; onClose: () => void }) {
+function RecurringRuleForm({
+  editing,
+  prefill,
+  onClose,
+}: {
+  editing?: RecurringRule | null
+  prefill?: Partial<RecurringRuleFormData> | null
+  onClose: () => void
+}) {
   const { data: categories = [] } = useCategories()
   const { mutateAsync: create, isPending: creating } = useCreateRecurringRule()
   const { mutateAsync: update, isPending: updating } = useUpdateRecurringRule()
@@ -65,11 +74,15 @@ function RecurringRuleForm({ editing, onClose }: { editing?: RecurringRule | nul
           account:        editing.account ?? '',
         }
       : {
-          type:           'Expense',
-          cadence:        'Monthly',
-          start_date:     toISODateString(new Date()),
-          payment_method: 'Cash',
-          account:        'Cash',
+          type:           prefill?.type ?? 'Expense',
+          amount:         prefill?.amount,
+          category_id:    prefill?.category_id ?? '',
+          description:    prefill?.description ?? '',
+          cadence:        prefill?.cadence ?? 'Monthly',
+          start_date:     prefill?.start_date ?? toISODateString(new Date()),
+          end_date:       '',
+          payment_method: prefill?.payment_method ?? 'Cash',
+          account:        prefill?.account ?? 'Cash',
         },
   })
 
@@ -264,6 +277,18 @@ function RecurringRuleForm({ editing, onClose }: { editing?: RecurringRule | nul
   )
 }
 
+const DISMISSED_KEY = 'fintrack_dismissed_recurring_candidates'
+
+function readDismissedCandidates(): string[] {
+  try {
+    const raw = localStorage.getItem(DISMISSED_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
 // ── Root ─────────────────────────────────────────────────────────────────────
 export default function RecurringPage() {
   const navigate = useNavigate()
@@ -271,15 +296,84 @@ export default function RecurringPage() {
   const { data: rules = [], isLoading } = rulesQ
   const { mutate: update } = useUpdateRecurringRule()
   const { mutate: deleteRule } = useDeleteRecurringRule()
+  const isExpensesOnly = useIsExpensesOnly()
+
+  const today = useMemo(() => new Date(), [])
+  const sixMonthsAgoIso = useMemo(() => {
+    const d = new Date(today.getFullYear(), today.getMonth() - 6, today.getDate())
+    return toISODateString(d)
+  }, [today])
+  const todayIso = useMemo(() => toISODateString(today), [today])
+  const { data: historyTxns = [] } = useExpenses({ from: sixMonthsAgoIso, to: todayIso })
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<RecurringRule | null>(null)
+  const [prefill, setPrefill] = useState<Partial<RecurringRuleFormData> | null>(null)
+  const [prefillKey, setPrefillKey] = useState<string | null>(null)
+  const [dismissedIds, setDismissedIds] = useState<string[]>(() => readDismissedCandidates())
 
-  const today = new Date()
+  const candidates = useMemo(() => {
+    const all = detectRecurringCandidates(historyTxns, rules, today)
+    return isExpensesOnly ? all.filter((c) => c.type === 'Expense') : all
+  }, [historyTxns, rules, today, isExpensesOnly])
 
-  function openAdd() { setEditing(null); setFormOpen(true) }
-  function openEdit(rule: RecurringRule) { setEditing(rule); setFormOpen(true) }
-  function closeForm() { setFormOpen(false); setEditing(null) }
+  const visibleCandidates = useMemo(() => {
+    const dismissed = new Set(dismissedIds)
+    return candidates.filter((c) => !dismissed.has(c.id))
+  }, [candidates, dismissedIds])
+
+  function persistDismissed(next: string[]) {
+    setDismissedIds(next)
+    try {
+      localStorage.setItem(DISMISSED_KEY, JSON.stringify(next))
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  function dismissCandidate(id: string) {
+    if (dismissedIds.includes(id)) return
+    persistDismissed([...dismissedIds, id])
+  }
+
+  function dismissAllCandidates() {
+    const next = Array.from(new Set([...dismissedIds, ...visibleCandidates.map((c) => c.id)]))
+    persistDismissed(next)
+  }
+
+  function openAdd() {
+    setEditing(null)
+    setPrefill(null)
+    setPrefillKey(null)
+    setFormOpen(true)
+  }
+  function openEdit(rule: RecurringRule) {
+    setEditing(rule)
+    setPrefill(null)
+    setPrefillKey(null)
+    setFormOpen(true)
+  }
+  function openFromCandidate(c: DetectedRecurringCandidate) {
+    setEditing(null)
+    setPrefill({
+      type: c.type,
+      amount: c.amount,
+      category_id: c.category_id,
+      description: c.description ?? '',
+      cadence: c.cadence,
+      start_date: c.next_start_date,
+      payment_method: c.payment_method ?? undefined,
+      account: c.account ?? undefined,
+    })
+    setPrefillKey(c.id)
+    setFormOpen(true)
+  }
+  function closeForm() {
+    setFormOpen(false)
+    setEditing(null)
+    setPrefill(null)
+    setPrefillKey(null)
+  }
 
   return (
     <motion.div className="rp-page" variants={fadeUp} initial="initial" animate="animate">
@@ -298,6 +392,76 @@ export default function RecurringPage() {
       </div>
 
       {rulesQ.isError && <ErrorBanner onRetry={() => rulesQ.refetch()} />}
+
+      <AnimatePresence>
+        {visibleCandidates.length > 0 && (
+          <motion.section
+            className="rp-detected-card"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+          >
+            <div className="rp-detected-header">
+              <div className="rp-detected-title-wrap">
+                <Sparkles size={15} className="rp-detected-icon" />
+                <div>
+                  <h2 className="rp-detected-title">Detected recurring patterns</h2>
+                  <p className="rp-detected-sub">Repeated transactions from the last 6 months without an active rule.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="rp-detected-dismiss-all"
+                onClick={dismissAllCandidates}
+              >
+                Dismiss all
+              </button>
+            </div>
+
+            <div className="rp-detected-list">
+              {visibleCandidates.map((c) => (
+                <div key={c.id} className="rp-detected-row">
+                  <div className="rp-detected-main">
+                    <div className="rp-detected-row-top">
+                      <span className="rp-row-desc">{c.description || c.category_name || 'Recurring pattern'}</span>
+                      <span className={cn('rp-row-amount', c.type === 'Income' ? 'rp-amount-income' : 'rp-amount-expense')}>
+                        {c.type === 'Income' ? '+' : '−'}{formatCurrency(c.amount)}
+                      </span>
+                    </div>
+                    <div className="rp-row-meta">
+                      <span>{c.category_name ?? 'Uncategorised'}</span>
+                      <span className="rp-dot">·</span>
+                      <span>{c.cadence}</span>
+                      <span className="rp-dot">·</span>
+                      <span>{c.occurrences} matches</span>
+                      <span className="rp-dot">·</span>
+                      <span>Next: {formatDateShort(c.next_start_date)}</span>
+                    </div>
+                  </div>
+                  <div className="rp-detected-actions">
+                    <button
+                      type="button"
+                      className="rp-detected-create-btn"
+                      onClick={() => openFromCandidate(c)}
+                    >
+                      Create rule
+                    </button>
+                    <button
+                      type="button"
+                      className="rp-icon-btn"
+                      title="Dismiss suggestion"
+                      aria-label={`Dismiss ${c.description || c.category_name || 'pattern'}`}
+                      onClick={() => dismissCandidate(c.id)}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
 
       {isLoading ? (
         <div className="rp-empty">Loading…</div>
@@ -359,7 +523,14 @@ export default function RecurringPage() {
       )}
 
       <AnimatePresence>
-        {formOpen && <RecurringRuleForm editing={editing} onClose={closeForm} />}
+        {formOpen && (
+          <RecurringRuleForm
+            key={editing?.id ?? prefillKey ?? 'new'}
+            editing={editing}
+            prefill={prefill}
+            onClose={closeForm}
+          />
+        )}
       </AnimatePresence>
 
     </motion.div>

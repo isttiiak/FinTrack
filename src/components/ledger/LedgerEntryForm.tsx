@@ -9,7 +9,10 @@ import { cn, isSafeHttpUrl, toISODateString, getActiveCurrencySymbol } from '@/l
 import { LEDGER_TYPES } from '@/lib/constants'
 import type { PaymentMethod, Account } from '@/lib/constants'
 import PaymentMethodPicker from '@/components/common/PaymentMethodPicker'
+import ReceiptUploader from '@/components/common/ReceiptUploader'
+import { deleteReceipt } from '@/lib/receipts'
 import { useCreateLedgerEntry, useUpdateLedgerEntry } from '@/hooks/useLedger'
+import { useDemoStore } from '@/stores/demoStore'
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
 import { useModalA11y } from '@/hooks/useModalA11y'
 import type { PersonLedger } from '@/types/ledger.types'
@@ -23,6 +26,7 @@ const schema = z.object({
   payment_method: z.string().optional(),
   account:        z.string().optional(),
   doc_link:       z.string().optional().refine((v) => !v || isSafeHttpUrl(v), 'Enter a valid http(s) URL'),
+  receipt_path:   z.string().nullable().optional(),
   notes:          z.string().optional(),
 })
 type FormValues = z.infer<typeof schema>
@@ -51,6 +55,7 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
           payment_method: editing.payment_method ?? '',
           account:        editing.account ?? '',
           doc_link:       editing.doc_link ?? '',
+          receipt_path:   editing.receipt_path ?? null,
           notes:          editing.notes ?? '',
         }
       : {
@@ -58,6 +63,7 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
           start_date:     toISODateString(new Date()),
           payment_method: 'Cash',
           account:        'Cash',
+          receipt_path:   null,
         },
   })
 
@@ -66,6 +72,8 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
   const accountValue   = watch('account')
 
   async function onSubmit(values: FormValues) {
+    const nextReceipt = values.receipt_path || null
+    const includeReceipt = Boolean(nextReceipt) || Boolean(editing?.receipt_path)
     const payload = {
       person_id:      personId,
       ledger_type:    values.ledger_type,
@@ -77,10 +85,14 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
       doc_link:       values.doc_link || null,
       notes:          values.notes || null,
       settled_date:   editing?.settled_date ?? null,
+      ...(includeReceipt && { receipt_path: nextReceipt }),
     }
     try {
       if (editing) {
         await update({ id: editing.id, ...payload })
+        if (editing.receipt_path && editing.receipt_path !== nextReceipt && !useDemoStore.getState().isDemo) {
+          deleteReceipt(editing.receipt_path).catch(() => {})
+        }
       } else {
         await create(payload)
       }
@@ -186,6 +198,20 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
             />
             {errors.doc_link && <p className="lef-error">{errors.doc_link.message}</p>}
           </div>
+
+          {/* Receipt upload */}
+          <Controller
+            control={control}
+            name="receipt_path"
+            render={({ field }) => (
+              <ReceiptUploader
+                entity="ledger"
+                value={field.value}
+                onChange={field.onChange}
+                disabled={isPending}
+              />
+            )}
+          />
 
           {/* Notes */}
           <div className="lef-field">

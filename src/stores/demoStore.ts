@@ -79,6 +79,13 @@ function buildDemoData() {
     d.setDate(d.getDate() - n)
     return toISODateString(d)
   }
+  const monthsAgoDay = (monthsBack: number, day: number) => {
+    const targetMonth = now.getMonth() - monthsBack
+    const y = now.getFullYear() + Math.floor(targetMonth / 12)
+    const m = ((targetMonth % 12) + 12) % 12
+    const maxDay = new Date(y, m + 1, 0).getDate()
+    return toISODateString(new Date(y, m, Math.min(day, maxDay)))
+  }
 
   const categories: Category[] = [
     { id: 'c1', user_id: 'demo', name: 'Food',             main_group: 'Food',      type: 'Expense', color_hex: '#F97316', is_default: true,  event_id: null, created_at: '' },
@@ -137,6 +144,25 @@ function buildDemoData() {
     { id: 't10', user_id: 'demo', category_id: 'c1', event_id: null,  txn_date: daysAgo(10), type: 'Expense' as const, amount: 480,   description: 'Dinner with friend',     payment_method: 'Cash'          as const, account: 'Cash'               as const, created_at: '' },
     { id: 't13', user_id: 'demo', category_id: 'c5', event_id: 'ev2', txn_date: daysAgo(12), type: 'Expense' as const, amount: 3500,  description: 'Wedding gift & Panjabi', payment_method: 'Card'          as const, account: 'BRAC Bank Savings' as const, created_at: '' },
     { id: 't14', user_id: 'demo', category_id: 'c7', event_id: 'ev2', txn_date: daysAgo(10), type: 'Expense' as const, amount: 650,   description: 'Ride to convention hall', payment_method: 'MFS - bKash'   as const, account: 'bKash'              as const, created_at: '' },
+    // Prior-month history for Smart Budget Suggestions & Recurring Auto-Detection
+    { id: 't16', user_id: 'demo', category_id: 'c8', event_id: null, txn_date: monthsAgoDay(3, 10), type: 'Expense' as const, amount: 1200, description: 'Home Fiber Internet', payment_method: 'MFS - bKash' as const, account: 'bKash' as const, created_at: '' },
+    { id: 't17', user_id: 'demo', category_id: 'c8', event_id: null, txn_date: monthsAgoDay(2, 10), type: 'Expense' as const, amount: 1200, description: 'Home Fiber Internet', payment_method: 'MFS - bKash' as const, account: 'bKash' as const, created_at: '' },
+    { id: 't18', user_id: 'demo', category_id: 'c8', event_id: null, txn_date: monthsAgoDay(1, 10), type: 'Expense' as const, amount: 1200, description: 'Home Fiber Internet', payment_method: 'MFS - bKash' as const, account: 'bKash' as const, created_at: '' },
+    { id: 't19', user_id: 'demo', category_id: 'c1', event_id: null, txn_date: daysAgo(28), type: 'Expense' as const, amount: 450, description: 'Fresh fruit box', payment_method: 'Cash' as const, account: 'Cash' as const, created_at: '' },
+    { id: 't20', user_id: 'demo', category_id: 'c1', event_id: null, txn_date: daysAgo(21), type: 'Expense' as const, amount: 450, description: 'Fresh fruit box', payment_method: 'Cash' as const, account: 'Cash' as const, created_at: '' },
+    { id: 't21', user_id: 'demo', category_id: 'c1', event_id: null, txn_date: daysAgo(14), type: 'Expense' as const, amount: 450, description: 'Fresh fruit box', payment_method: 'Cash' as const, account: 'Cash' as const, created_at: '' },
+    { id: 't22', user_id: 'demo', category_id: 'c1', event_id: null, txn_date: daysAgo(7),  type: 'Expense' as const, amount: 450, description: 'Fresh fruit box', payment_method: 'Cash' as const, account: 'Cash' as const, created_at: '' },
+    { id: 't23', user_id: 'demo', category_id: 'c7', event_id: null, txn_date: monthsAgoDay(3, 18), type: 'Expense' as const, amount: 950,  description: 'Uber & Pathao rides', payment_method: 'MFS - bKash' as const, account: 'bKash' as const, created_at: '' },
+    { id: 't24', user_id: 'demo', category_id: 'c7', event_id: null, txn_date: monthsAgoDay(2, 16), type: 'Expense' as const, amount: 1100, description: 'Uber & Pathao rides', payment_method: 'MFS - bKash' as const, account: 'bKash' as const, created_at: '' },
+    { id: 't25', user_id: 'demo', category_id: 'c7', event_id: null, txn_date: monthsAgoDay(1, 14), type: 'Expense' as const, amount: 1050, description: 'Uber & Pathao rides', payment_method: 'MFS - bKash' as const, account: 'bKash' as const, created_at: '' },
+    { id: 't26', user_id: 'demo', category_id: 'c6', event_id: null, txn_date: monthsAgoDay(2, 22), type: 'Expense' as const, amount: 800,  description: 'Clinic checkup',      payment_method: 'Cash'        as const, account: 'Cash'  as const, created_at: '' },
+    { id: 't27', user_id: 'demo', category_id: 'c6', event_id: null, txn_date: monthsAgoDay(1, 20), type: 'Expense' as const, amount: 700,  description: 'Vitamins & pharmacy', payment_method: 'Cash'        as const, account: 'Cash'  as const, created_at: '' },
+    { id: 't28', user_id: 'demo', category_id: 'c3', event_id: null, txn_date: monthsAgoDay(3, 6),  type: 'Expense' as const, amount: 320,  description: 'Commute rickshaw',    payment_method: 'Cash'        as const, account: 'Cash'  as const, created_at: '' },
+    { id: 't29', user_id: 'demo', category_id: 'c3', event_id: null, txn_date: monthsAgoDay(2, 8),  type: 'Expense' as const, amount: 360,  description: 'Commute rickshaw',    payment_method: 'Cash'        as const, account: 'Cash'  as const, created_at: '' },
+    { id: 't30', user_id: 'demo', category_id: 'c3', event_id: null, txn_date: monthsAgoDay(1, 7),  type: 'Expense' as const, amount: 340,  description: 'Commute rickshaw',    payment_method: 'Cash'        as const, account: 'Cash'  as const, created_at: '' },
+    { id: 't31', user_id: 'demo', category_id: 'c1', event_id: null, txn_date: monthsAgoDay(3, 12), type: 'Expense' as const, amount: 4200, description: 'Monthly groceries',   payment_method: 'Card'        as const, account: 'BRAC Bank Savings' as const, created_at: '' },
+    { id: 't32', user_id: 'demo', category_id: 'c1', event_id: null, txn_date: monthsAgoDay(2, 12), type: 'Expense' as const, amount: 4600, description: 'Monthly groceries',   payment_method: 'Card'        as const, account: 'BRAC Bank Savings' as const, created_at: '' },
+    { id: 't33', user_id: 'demo', category_id: 'c1', event_id: null, txn_date: monthsAgoDay(1, 12), type: 'Expense' as const, amount: 4400, description: 'Monthly groceries',   payment_method: 'Card'        as const, account: 'BRAC Bank Savings' as const, created_at: '' },
   ]
   const transactions: Transaction[] = rawTransactions.map((t) => ({
     ...t,

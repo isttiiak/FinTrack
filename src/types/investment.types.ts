@@ -18,6 +18,7 @@ export interface Investment {
   end_date: string | null
   market_value: number | null
   doc_link: string | null
+  receipt_path?: string | null
   notes: string | null
   created_at: string
   // joined
