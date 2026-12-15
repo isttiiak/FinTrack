@@ -371,3 +371,70 @@
   border-radius: 50%;
   flex-shrink: 0;
 }
+
+/* AI natural-language Quick Fill */
+.ef-quickfill {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(79, 169, 129, 0.06);
+  border: 1px dashed rgba(79, 169, 129, 0.28);
+}
+.ef-quickfill-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.ef-quickfill-input {
+  font-size: 13px;
+  padding: 8px 11px;
+}
+.ef-quickfill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  min-width: 66px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  background: rgba(79, 169, 129, 0.14);
+  border: 1px solid rgba(79, 169, 129, 0.35);
+  color: var(--accent-primary);
+  transition:
+    background 0.12s,
+    opacity 0.12s;
+}
+.ef-quickfill-btn:hover:not(:disabled) {
+  background: rgba(79, 169, 129, 0.22);
+}
+.ef-quickfill-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ef-quickfill-spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(79, 169, 129, 0.25);
+  border-top-color: var(--accent-primary);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+.ef-quickfill-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--accent-primary);
+  font-weight: 500;
+}
+.ef-quickfill-error {
+  margin: 0;
+  font-size: 11px;
+  color: #fca5a5;
+}

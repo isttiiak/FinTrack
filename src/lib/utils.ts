@@ -5,13 +5,29 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+function clearMatchingStorageKeys(storage: Storage | undefined, prefix: string): void {
+  if (!storage) return
+  const keysToRemove: string[] = []
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i)
+    if (key && key.startsWith(prefix)) keysToRemove.push(key)
+  }
+  for (const key of keysToRemove) {
+    storage.removeItem(key)
+  }
+}
+
 // Clears device-local data that could otherwise leak between accounts on a
-// shared browser — the billable Groq key plus every fintrack_-prefixed
-// preference (last-used payment method/account, custom account lists, etc).
+// shared browser — the billable Groq key, every fintrack_-prefixed
+// preference (last-used payment method/account, custom account lists, etc),
+// and session-persisted AI chat transcripts.
 export function clearLocalUserData(): void {
-  localStorage.removeItem('groq_api_key')
-  for (const key of Object.keys(localStorage)) {
-    if (key.startsWith('fintrack_')) localStorage.removeItem(key)
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem('groq_api_key')
+    clearMatchingStorageKeys(localStorage, 'fintrack_')
+  }
+  if (typeof sessionStorage !== 'undefined') {
+    clearMatchingStorageKeys(sessionStorage, 'fintrack_ai_chat_')
   }
 }
 

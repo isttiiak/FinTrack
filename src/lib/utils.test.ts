@@ -1,7 +1,7 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   round2, parseDate, getCurrentMonthRange, toISODateString, resolveDateRange, isSafeHttpUrl,
-  formatCurrency, getActiveCurrencySymbol, setActiveCurrency,
+  formatCurrency, getActiveCurrencySymbol, setActiveCurrency, clearLocalUserData,
 } from '@/lib/utils'
 import { sanitizeSpreadsheetCell } from '@/lib/export'
 
@@ -130,5 +130,50 @@ describe('formatCurrency & active currency', () => {
     }
     expect(formatCurrency(1250)).toBe('৳1,250')
     expect(getActiveCurrencySymbol()).toBe('৳')
+  })
+})
+
+function makeStorageMock(): Storage {
+  const store = new Map<string, string>()
+  return {
+    get length() { return store.size },
+    clear: () => store.clear(),
+    getItem: (k: string) => store.get(k) ?? null,
+    key: (i: number) => Array.from(store.keys())[i] ?? null,
+    removeItem: (k: string) => { store.delete(k) },
+    setItem: (k: string, v: string) => { store.set(k, String(v)) },
+  }
+}
+
+describe('clearLocalUserData', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', makeStorageMock())
+    vi.stubGlobal('sessionStorage', makeStorageMock())
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('removes groq_api_key, fintrack_* localStorage keys, and fintrack_ai_chat_* sessionStorage keys', () => {
+    localStorage.setItem('groq_api_key', 'secret')
+    localStorage.setItem('fintrack_last_method', 'Cash')
+    localStorage.setItem('fintrack_theme', 'dark')
+    localStorage.setItem('unrelated_key', 'keep')
+
+    sessionStorage.setItem('fintrack_ai_chat_2026-11', '[{"role":"user","text":"hi"}]')
+    sessionStorage.setItem('fintrack_ai_chat_2026-12', '[]')
+    sessionStorage.setItem('other_session_key', 'keep')
+
+    clearLocalUserData()
+
+    expect(localStorage.getItem('groq_api_key')).toBeNull()
+    expect(localStorage.getItem('fintrack_last_method')).toBeNull()
+    expect(localStorage.getItem('fintrack_theme')).toBeNull()
+    expect(localStorage.getItem('unrelated_key')).toBe('keep')
+
+    expect(sessionStorage.getItem('fintrack_ai_chat_2026-11')).toBeNull()
+    expect(sessionStorage.getItem('fintrack_ai_chat_2026-12')).toBeNull()
+    expect(sessionStorage.getItem('other_session_key')).toBe('keep')
   })
 })
