@@ -26,6 +26,7 @@ export interface Transaction {
   event_id?: string | null
   shared_expense_id?: string | null
   settlement_id?: string | null
+  receipt_path?: string | null
   created_at: string
   // joined
   category?: Category | null
@@ -59,6 +60,7 @@ export interface TransactionFormData {
   event_id?: string | null
   shared_expense_id?: string | null
   settlement_id?: string | null
+  receipt_path?: string | null
 }
 
 export interface TransactionFilters {

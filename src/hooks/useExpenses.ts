@@ -177,6 +177,7 @@ export function useUpdateExpense() {
           event_id: prev.event_id ?? null,
           ...(prev.shared_expense_id ? { shared_expense_id: prev.shared_expense_id } : {}),
           ...(prev.settlement_id ? { settlement_id: prev.settlement_id } : {}),
+          ...(prev.receipt_path ? { receipt_path: prev.receipt_path } : {}),
         }
         if (useDemoStore.getState().isDemo) {
           useDemoStore.getState().updateTransaction(prev.id, rollback)
@@ -251,6 +252,7 @@ export function useDeleteExpense() {
             event_id: prev.event_id ?? null,
             ...(prev.shared_expense_id ? { shared_expense_id: prev.shared_expense_id } : {}),
             ...(prev.settlement_id ? { settlement_id: prev.settlement_id } : {}),
+            ...(prev.receipt_path ? { receipt_path: prev.receipt_path } : {}),
           })
           if (error) throw error
         }

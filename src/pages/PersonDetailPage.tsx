@@ -7,6 +7,7 @@ import {
   CreditCard, HandCoins,
 } from 'lucide-react'
 import DeleteButton from '@/components/common/DeleteButton'
+import { ReceiptBadge } from '@/components/common/ReceiptUploader'
 import { fadeUp, staggerContainer, staggerItem } from '@/lib/animations'
 import { formatCurrency, formatDate, isSafeHttpUrl } from '@/lib/utils'
 import { usePerson, useDeleteLedgerEntry, useDeletePerson } from '@/hooks/useLedger'
@@ -281,6 +282,7 @@ export default function PersonDetailPage() {
                           <ExternalLink size={12} /> Doc
                         </a>
                       )}
+                      {entry.receipt_path && <ReceiptBadge path={entry.receipt_path} />}
                     </div>
                   </div>
 

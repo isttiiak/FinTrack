@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useMemo } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useForm, Controller } from 'react-hook-form'
@@ -9,7 +9,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   DollarSign, Plus, Download, AlertTriangle,
   ChevronDown, Check, X, Upload, Sparkles, Eye, EyeOff,
-  Power, Trash2, Lock, Unlock, Bell, Edit2,
+  Power, Trash2, Lock, Unlock, Bell, Edit2, TrendingUp,
 } from 'lucide-react'
 import DeleteButton from '@/components/common/DeleteButton'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
@@ -26,6 +26,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useDemoStore } from '@/stores/demoStore'
 import { supabase } from '@/lib/supabase'
 import { exportTransactionsExcel, exportTransactionsCSV, exportFullExcel } from '@/lib/export'
+import { suggestBudgetsFromHistory } from '@/lib/budgetSuggestions'
 import { clearLocalUserData, getCurrentMonthRange, toISODateString } from '@/lib/utils'
 import ErrorBanner from '@/components/common/ErrorBanner'
 import { formatCurrency, getActiveCurrencySymbol } from '@/lib/utils'
@@ -48,12 +49,20 @@ function BudgetSection() {
   const { data: categories = [] } = useCategories('Expense')
   const budgetsQ = useBudgets()
   const { data: budgets = [], isLoading } = budgetsQ
-  const { mutate: upsert, isPending: upserting } = useUpsertBudget()
+  const { data: allTxns = [] } = useExpenses({ from: '2000-01-01', to: toISODateString(new Date()) })
+  const addToast = useUIStore((s) => s.addToast)
+  const { mutate: upsert, mutateAsync: upsertAsync, isPending: upserting } = useUpsertBudget()
   const { mutate: deleteBudget } = useDeleteBudget()
   const [addOpen, setAddOpen] = useState(false)
   // Editing an existing limit reuses the add form with its category fixed —
   // there was previously no way to change a budget's amount at all
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [suggestOpen, setSuggestOpen] = useState(false)
+  const [excludeEvents, setExcludeEvents] = useState(true)
+  const [includeExisting, setIncludeExisting] = useState(false)
+  const [cushionPct, setCushionPct] = useState(10)
+  const [applyingCatId, setApplyingCatId] = useState<string | null>(null)
+  const [applyingAll, setApplyingAll] = useState(false)
 
   const { register, control, handleSubmit, reset, formState: { errors } } = useForm<BudgetForm>({
     resolver: zodResolver(budgetSchema),
@@ -63,6 +72,48 @@ function BudgetSection() {
   const existingCatIds = new Set(budgets.map((b) => b.category_id))
   const editing = budgets.find((b) => b.id === editingId) ?? null
   const availableCategories = categories.filter((c) => !existingCatIds.has(c.id) || c.id === editing?.category_id)
+
+  const suggestions = useMemo(
+    () =>
+      suggestBudgetsFromHistory(allTxns, budgets, {
+        months: 3,
+        cushionPct,
+        excludeEvents,
+        includeExisting,
+        categories,
+      }),
+    [allTxns, budgets, cushionPct, excludeEvents, includeExisting, categories],
+  )
+  const missingSuggestions = useMemo(
+    () => suggestions.filter((s) => s.existingLimit === null),
+    [suggestions],
+  )
+
+  async function applySuggestion(categoryId: string, categoryName: string, limit: number) {
+    setApplyingCatId(categoryId)
+    try {
+      await upsertAsync({ category_id: categoryId, monthly_limit: limit })
+      addToast({ type: 'success', message: `Budget set for ${categoryName}` })
+    } finally {
+      setApplyingCatId(null)
+    }
+  }
+
+  async function applyAllMissing() {
+    if (missingSuggestions.length === 0) return
+    setApplyingAll(true)
+    try {
+      for (const s of missingSuggestions) {
+        await upsertAsync({ category_id: s.category_id, monthly_limit: s.suggestedLimit })
+      }
+      addToast({
+        type: 'success',
+        message: `Applied ${missingSuggestions.length} budget limit${missingSuggestions.length === 1 ? '' : 's'}`,
+      })
+    } finally {
+      setApplyingAll(false)
+    }
+  }
 
   function closeForm() {
     reset({ category_id: '', rollover: false })
@@ -99,12 +150,121 @@ function BudgetSection() {
           <h2 className="settings-section-title"><DollarSign size={16} /> Budget Limits</h2>
           <p className="settings-section-desc">Set monthly spending caps per category. A warning shows at 80%, alert at 100%.</p>
         </div>
-        <button className="settings-add-btn" onClick={() => (addOpen ? closeForm() : setAddOpen(true))}>
-          <Plus size={14} /> Add limit
-        </button>
+        <div className="budget-header-actions">
+          <button
+            type="button"
+            className={cn('settings-add-btn budget-suggest-toggle', suggestOpen && 'budget-suggest-toggle-active')}
+            onClick={() => setSuggestOpen((v) => !v)}
+            aria-expanded={suggestOpen}
+          >
+            <TrendingUp size={14} /> Suggest from history
+          </button>
+          <button className="settings-add-btn" onClick={() => (addOpen ? closeForm() : setAddOpen(true))}>
+            <Plus size={14} /> Add limit
+          </button>
+        </div>
       </div>
 
       {budgetsQ.isError && <ErrorBanner onRetry={() => budgetsQ.refetch()} />}
+
+      <AnimatePresence>
+        {suggestOpen && (
+          <motion.div
+            className="budget-suggest-panel"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+          >
+            <div className="budget-suggest-inner">
+              <div className="budget-suggest-controls">
+                <label className="budget-suggest-check">
+                  <input
+                    type="checkbox"
+                    checked={excludeEvents}
+                    onChange={(e) => setExcludeEvents(e.target.checked)}
+                  />
+                  Exclude event expenses
+                </label>
+                <label className="budget-suggest-check">
+                  <input
+                    type="checkbox"
+                    checked={includeExisting}
+                    onChange={(e) => setIncludeExisting(e.target.checked)}
+                  />
+                  Include already budgeted
+                </label>
+                <label className="budget-suggest-cushion">
+                  <span>Cushion</span>
+                  <select
+                    aria-label="Budget cushion percentage"
+                    className="budget-suggest-select"
+                    value={cushionPct}
+                    onChange={(e) => setCushionPct(Number(e.target.value))}
+                  >
+                    <option value={0}>0% (exact avg)</option>
+                    <option value={10}>+10%</option>
+                    <option value={15}>+15%</option>
+                    <option value={20}>+20%</option>
+                  </select>
+                </label>
+                {missingSuggestions.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn-primary budget-suggest-apply-all"
+                    onClick={applyAllMissing}
+                    disabled={applyingAll || applyingCatId !== null}
+                  >
+                    {applyingAll ? 'Applying…' : `Apply all missing (${missingSuggestions.length})`}
+                  </button>
+                )}
+              </div>
+
+              {suggestions.length === 0 ? (
+                <p className="budget-suggest-empty">
+                  {allTxns.length === 0
+                    ? 'Not enough completed-month spending history yet.'
+                    : 'All active categories from the last 3 completed months already have budget limits.'}
+                </p>
+              ) : (
+                <div className="budget-suggest-list">
+                  {suggestions.map((s) => {
+                    const isApplying = applyingCatId === s.category_id || applyingAll
+                    return (
+                      <div key={s.category_id} className="budget-suggest-row">
+                        <div className="budget-suggest-info">
+                          <div className="budget-suggest-title">
+                            <span className="budget-row-name">{s.category_name}</span>
+                            <span className="budget-row-group">{s.main_group}</span>
+                          </div>
+                          <div className="budget-suggest-meta">
+                            Avg {formatCurrency(s.averageMonthly)}/mo · {s.monthsConsidered} mo
+                            {s.existingLimit !== null && ` · Current: ${formatCurrency(s.existingLimit)}/mo`}
+                          </div>
+                        </div>
+                        <div className="budget-suggest-right">
+                          <span className="budget-row-amount">{formatCurrency(s.suggestedLimit)}/mo</span>
+                          <button
+                            type="button"
+                            className="budget-suggest-apply-btn"
+                            onClick={() => applySuggestion(s.category_id, s.category_name, s.suggestedLimit)}
+                            disabled={isApplying}
+                          >
+                            {applyingCatId === s.category_id
+                              ? 'Saving…'
+                              : s.existingLimit !== null
+                                ? 'Update'
+                                : 'Apply'}
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {addOpen && (

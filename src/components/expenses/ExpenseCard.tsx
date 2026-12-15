@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Edit2, CalendarDays } from 'lucide-react'
 import DeleteButton from '@/components/common/DeleteButton'
+import { ReceiptBadge } from '@/components/common/ReceiptUploader'
 import type { Transaction } from '@/types/expense.types'
 import { formatCurrency } from '@/lib/utils'
 import { useDeleteExpense } from '@/hooks/useExpenses'
@@ -66,7 +67,7 @@ export default function ExpenseCard({ txn, onEdit }: ExpenseCardProps) {
             {txn.description && (
               <div className="expense-card-desc">{txn.description}</div>
             )}
-            {(txn.payment_method || txn.event) && (
+            {(txn.payment_method || txn.event || txn.receipt_path) && (
               <div className="expense-card-chips">
                 {txn.payment_method && (
                   <span className="expense-card-method-chip">{formatPaymentMethod(txn.payment_method)}</span>
@@ -90,6 +91,7 @@ export default function ExpenseCard({ txn, onEdit }: ExpenseCardProps) {
                     {txn.event.name}
                   </button>
                 )}
+                {txn.receipt_path && <ReceiptBadge path={txn.receipt_path} />}
               </div>
             )}
           </div>

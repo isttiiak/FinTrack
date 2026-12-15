@@ -8,6 +8,9 @@ import { scaleIn } from '@/lib/animations'
 import { cn, isSafeHttpUrl, toISODateString, getActiveCurrencySymbol } from '@/lib/utils'
 import { INVESTMENT_CATEGORIES } from '@/types/investment.types'
 import { useCreateInvestment, useUpdateInvestment } from '@/hooks/useInvestments'
+import ReceiptUploader from '@/components/common/ReceiptUploader'
+import { deleteReceipt } from '@/lib/receipts'
+import { useDemoStore } from '@/stores/demoStore'
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
 import { useModalA11y } from '@/hooks/useModalA11y'
 import type { Investment } from '@/types/investment.types'
@@ -22,6 +25,7 @@ const schema = z.object({
   end_date:         z.string().optional(),
   market_value:     z.number({ error: 'Enter a valid amount' }).nonnegative('Market value cannot be negative').max(9999999999.99, 'Amount exceeds maximum limit').nullable().optional(),
   doc_link:         z.string().optional().refine((v) => !v || isSafeHttpUrl(v), 'Enter a valid http(s) URL'),
+  receipt_path:     z.string().nullable().optional(),
   notes:            z.string().optional(),
 }).refine(
   (d) => !d.start_date || !d.end_date || d.end_date >= d.start_date,
@@ -57,13 +61,17 @@ export default function InvestmentForm({ editing, onClose }: InvestmentFormProps
       end_date:         editing.end_date ?? '',
       market_value:     editing.market_value ?? undefined,
       doc_link:         editing.doc_link ?? '',
+      receipt_path:     editing.receipt_path ?? null,
       notes:            editing.notes ?? '',
     } : {
       start_date: toISODateString(new Date()),
+      receipt_path: null,
     },
   })
 
   async function onSubmit(values: FormValues) {
+    const nextReceipt = values.receipt_path || null
+    const includeReceipt = Boolean(nextReceipt) || Boolean(editing?.receipt_path)
     const payload = {
       name:             values.name,
       category:         values.category ?? null,
@@ -74,10 +82,14 @@ export default function InvestmentForm({ editing, onClose }: InvestmentFormProps
       market_value:     values.market_value ?? null,
       doc_link:         values.doc_link || null,
       notes:            values.notes || null,
+      ...(includeReceipt && { receipt_path: nextReceipt }),
     }
     try {
       if (editing) {
         await update({ id: editing.id, ...payload })
+        if (editing.receipt_path && editing.receipt_path !== nextReceipt && !useDemoStore.getState().isDemo) {
+          deleteReceipt(editing.receipt_path).catch(() => {})
+        }
       } else {
         await create(payload)
       }
@@ -195,6 +207,20 @@ export default function InvestmentForm({ editing, onClose }: InvestmentFormProps
             />
             {errors.doc_link && <p className="invf-error">{errors.doc_link.message}</p>}
           </div>
+
+          <Controller
+            control={control}
+            name="receipt_path"
+            render={({ field }) => (
+              <ReceiptUploader
+                entity="investments"
+                value={field.value}
+                onChange={field.onChange}
+                disabled={isPending}
+                label="Agreement / receipt"
+              />
+            )}
+          />
 
           <div className="invf-field">
             <label className="invf-label">Notes <span className="invf-optional">(optional)</span></label>

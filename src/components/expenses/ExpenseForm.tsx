@@ -14,13 +14,16 @@ import { parseNaturalLanguageTxn } from '@/lib/aiParseTransaction'
 import { TXN_TYPES, RECURRING_CADENCES } from '@/lib/constants'
 import type { PaymentMethod, Account, RecurringCadence } from '@/lib/constants'
 import PaymentMethodPicker from '@/components/common/PaymentMethodPicker'
+import ReceiptUploader from '@/components/common/ReceiptUploader'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import EventForm from '@/components/events/EventForm'
+import { deleteReceipt } from '@/lib/receipts'
 import { toISODateString, getActiveCurrencySymbol } from '@/lib/utils'
 import { scaleIn } from '@/lib/animations'
 import { cn } from '@/lib/utils'
 import type { Transaction } from '@/types/expense.types'
 import CategoryCombobox from '@/components/expenses/CategoryCombobox'
+import { useDemoStore } from '@/stores/demoStore'
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
 import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
 import { useModalA11y } from '@/hooks/useModalA11y'
@@ -35,6 +38,7 @@ const schema = z.object({
   payment_method: z.string().optional(),
   account:        z.string().optional(),
   event_id:       z.string().nullable().optional(),
+  receipt_path:   z.string().nullable().optional(),
 }).superRefine((data, ctx) => {
   if (!data.event_id && !data.category_id?.trim()) {
     ctx.addIssue({ code: 'custom', path: ['category_id'], message: 'Select a category' })
@@ -96,6 +100,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
           payment_method: editing.payment_method ?? '',
           account:        editing.account ?? '',
           event_id:       editing.event_id ?? null,
+          receipt_path:   editing.receipt_path ?? null,
         }
       : {
           type:           isExpensesOnly ? 'Expense' : defaultType,
@@ -104,6 +109,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
           payment_method: lastMethod,
           account:        lastAccount,
           event_id:       defaultEventId ?? null,
+          receipt_path:   null,
         },
   })
 
@@ -205,17 +211,25 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
     if (values.payment_method) localStorage.setItem(LS_METHOD_KEY, values.payment_method)
     if (values.account) localStorage.setItem(LS_ACCOUNT_KEY, values.account)
 
+    const nextReceipt = values.receipt_path || null
+    const includeReceipt = Boolean(nextReceipt) || Boolean(editing?.receipt_path)
     const payload = {
-      ...values,
+      type:           values.type,
+      amount:         values.amount,
+      txn_date:       values.txn_date,
       category_id:    values.category_id ? values.category_id : null,
       description:    values.description    ?? null,
       payment_method: (values.payment_method || null) as PaymentMethod | null,
       account:        (values.account || null) as Account | null,
       event_id:       values.event_id || null,
+      ...(includeReceipt && { receipt_path: nextReceipt }),
     }
     try {
       if (editing) {
         await update({ id: editing.id, ...payload })
+        if (editing.receipt_path && editing.receipt_path !== nextReceipt && !useDemoStore.getState().isDemo) {
+          deleteReceipt(editing.receipt_path).catch(() => {})
+        }
       } else {
         await create(payload)
         if (makeRecurring && payload.category_id) {
@@ -497,6 +511,20 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
               )}
             />
           </div>
+
+          {/* Optional Receipt Upload */}
+          <Controller
+            control={control}
+            name="receipt_path"
+            render={({ field }) => (
+              <ReceiptUploader
+                entity="transactions"
+                value={field.value}
+                onChange={field.onChange}
+                disabled={isPending}
+              />
+            )}
+          />
 
           {/* Make recurring — only offered when adding a non-event transaction */}
           {!editing && !selectedEventId && (

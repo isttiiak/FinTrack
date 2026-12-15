@@ -8,6 +8,7 @@ import {
   Trash2, SearchX,
 } from 'lucide-react'
 import DeleteButton from '@/components/common/DeleteButton'
+import { ReceiptBadge } from '@/components/common/ReceiptUploader'
 import EmptyState from '@/components/common/EmptyState'
 import ErrorBanner from '@/components/common/ErrorBanner'
 import { fadeUp, staggerContainer, staggerItem } from '@/lib/animations'
@@ -128,6 +129,7 @@ export default function InvestmentDetailPage() {
                   <ExternalLink size={12} /> Document
                 </a>
               )}
+              {inv.receipt_path && <ReceiptBadge path={inv.receipt_path} />}
             </div>
           </div>
         </div>
