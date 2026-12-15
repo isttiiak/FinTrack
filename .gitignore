@@ -43,6 +43,7 @@ Thumbs.db
 # Un-ignore once TODO.md section 2 (Security) is resolved.
 TODO.md
 ROADMAP_TODO.md
+HOUSEHOLD_V2_TODO.md
 
 # Supabase CLI scratch files — leak project ref + pooler connection string
 supabase/.temp/
@@ -52,3 +53,9 @@ supabase/.temp/
 # locally on this machine; carry them over by hand if you ever work from another one.
 .claude/
 docs/
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
