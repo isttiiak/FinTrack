@@ -62,6 +62,47 @@ jobs:
             exit "$status"
           done
 
+  e2e:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      - name: Build for Demo-Mode E2E
+        env:
+          VITE_SUPABASE_URL: https://demo-placeholder.supabase.co
+          VITE_SUPABASE_ANON_KEY: demo-anon-key-placeholder
+        run: pnpm build
+
+      - name: Run Playwright Demo-Mode E2E suite
+        env:
+          PLAYWRIGHT_SKIP_BUILD: '1'
+        run: pnpm test:e2e
+
   audit:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest

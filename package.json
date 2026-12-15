@@ -12,6 +12,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "prepare": "husky"
   },
   "dependencies": {
@@ -47,7 +48,11 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^26.6.12",
     "@types/papaparse": "^5.5.2",
@@ -60,6 +65,7 @@
     "eslint-plugin-react-refresh": "^0.5.7",
     "globals": "^17.15.0",
     "husky": "^9.1.7",
+    "jsdom": "^31.3.0",
     "lint-staged": "^17.7.0",
     "prettier": "^3.10.2",
     "tailwindcss": "^4.3.5",
