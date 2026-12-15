@@ -49,9 +49,46 @@ function isModelUnavailable(status: number, body: unknown): boolean {
   )
 }
 
-interface GroqRequestOpts {
+export interface GroqRequestOpts {
   maxTokens?: number
   temperature?: number
+  signal?: AbortSignal
+}
+
+interface RequestController {
+  controller: AbortController
+  didTimeout: () => boolean
+  cleanup: () => void
+}
+
+function createRequestController(externalSignal?: AbortSignal): RequestController {
+  const controller = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, REQUEST_TIMEOUT_MS)
+
+  const onExternalAbort = () => {
+    controller.abort(externalSignal?.reason)
+  }
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      onExternalAbort()
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true })
+    }
+  }
+
+  return {
+    controller,
+    didTimeout: () => timedOut,
+    cleanup: () => {
+      clearTimeout(timer)
+      externalSignal?.removeEventListener('abort', onExternalAbort)
+    },
+  }
 }
 
 async function requestOnce(
@@ -60,14 +97,14 @@ async function requestOnce(
   system: string,
   user: string,
   opts?: GroqRequestOpts,
-): Promise<Response> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  stream = false,
+): Promise<{ res: Response; reqCtrl: RequestController }> {
+  const reqCtrl = createRequestController(opts?.signal)
   try {
-    return await fetch(GROQ_URL, {
+    const res = await fetch(GROQ_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      signal: controller.signal,
+      signal: reqCtrl.controller.signal,
       body: JSON.stringify({
         model,
         messages: [
@@ -76,16 +113,63 @@ async function requestOnce(
         ],
         temperature: opts?.temperature ?? 0.35,
         max_tokens: opts?.maxTokens ?? 700,
+        ...(stream ? { stream: true } : {}),
       }),
     })
+    return { res, reqCtrl }
   } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
+    reqCtrl.cleanup()
+    if (opts?.signal?.aborted) {
+      throw err instanceof Error ? err : new DOMException('Aborted', 'AbortError')
+    }
+    if (reqCtrl.didTimeout() || (err instanceof DOMException && err.name === 'AbortError')) {
       throw new Error('The AI took too long to respond (30s timeout). Try again.', { cause: err })
     }
     throw new Error('Could not reach Groq — check your internet connection and try again.', { cause: err })
-  } finally {
-    clearTimeout(timer)
   }
+}
+
+async function fetchWithRetry(
+  key: string,
+  model: string,
+  system: string,
+  user: string,
+  opts?: GroqRequestOpts,
+  stream = false,
+): Promise<{ res: Response; reqCtrl: RequestController }> {
+  let attempt = await requestOnce(key, model, system, user, opts, stream)
+
+  // One retry on rate-limit / transient overload, honoring Retry-After when Groq sends it.
+  if (RETRYABLE_STATUSES.has(attempt.res.status)) {
+    const retryAfterHeader = attempt.res.headers.get('retry-after')
+    const retryAfterMs = retryAfterHeader ? Number(retryAfterHeader) * 1000 : NaN
+    const delay = Number.isFinite(retryAfterMs)
+      ? Math.min(Math.max(retryAfterMs, 0), MAX_RETRY_DELAY_MS)
+      : DEFAULT_RETRY_DELAY_MS
+    attempt.reqCtrl.cleanup()
+    await sleep(delay)
+    if (opts?.signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError')
+    }
+    attempt = await requestOnce(key, model, system, user, opts, stream)
+  }
+
+  return attempt
+}
+
+async function handleErrorResponse(res: Response): Promise<never> {
+  const body = await res.json().catch(() => undefined)
+  if (isModelUnavailable(res.status, body)) {
+    throw new Error('This AI model is no longer available — pick a different one in Settings → AI Insights.')
+  }
+  if (res.status === 429) {
+    throw new Error('Free-tier rate limit hit — try again in a minute.')
+  }
+  if (res.status === 503) {
+    throw new Error('Groq is temporarily overloaded — try again shortly.')
+  }
+  const message = (body as { error?: { message?: string } } | undefined)?.error?.message
+  throw new Error(message ?? `Groq error (HTTP ${res.status})`)
 }
 
 // Extracts the answer text from a successful (res.ok) response. Returns
@@ -108,35 +192,16 @@ export async function groqChat(
   if (!key) throw new Error('No Groq API key. Go to Settings → AI Insights → add your free Groq key.')
   const model = getGroqModel()
 
-  let res = await requestOnce(key, model, system, user, opts)
-
-  // One retry on rate-limit / transient overload, honoring Retry-After when Groq sends it.
-  if (RETRYABLE_STATUSES.has(res.status)) {
-    const retryAfterHeader = res.headers.get('retry-after')
-    const retryAfterMs = retryAfterHeader ? Number(retryAfterHeader) * 1000 : NaN
-    const delay = Number.isFinite(retryAfterMs)
-      ? Math.min(retryAfterMs, MAX_RETRY_DELAY_MS)
-      : DEFAULT_RETRY_DELAY_MS
-    await sleep(delay)
-    res = await requestOnce(key, model, system, user, opts)
+  let { res, reqCtrl } = await fetchWithRetry(key, model, system, user, opts, false)
+  let result: { content: string } | { emptyReason: 'length' | 'other' }
+  try {
+    if (!res.ok) {
+      await handleErrorResponse(res)
+    }
+    result = await extractContent(res)
+  } finally {
+    reqCtrl.cleanup()
   }
-
-  if (!res.ok) {
-    const body = await res.json().catch(() => undefined)
-    if (isModelUnavailable(res.status, body)) {
-      throw new Error('This AI model is no longer available — pick a different one in Settings → AI Insights.')
-    }
-    if (res.status === 429) {
-      throw new Error('Free-tier rate limit hit — try again in a minute.')
-    }
-    if (res.status === 503) {
-      throw new Error('Groq is temporarily overloaded — try again shortly.')
-    }
-    const message = (body as { error?: { message?: string } } | undefined)?.error?.message
-    throw new Error(message ?? `Groq error (HTTP ${res.status})`)
-  }
-
-  let result = await extractContent(res)
   if ('content' in result) return result.content
 
   // GPT-OSS's reasoning models (the current default/only Groq models — see
@@ -152,10 +217,16 @@ export async function groqChat(
   // the "ran out of room" case — an actually-empty answer with a normal
   // finish_reason is a different, probably-not-transient problem.
   if (result.emptyReason === 'length') {
-    res = await requestOnce(key, model, system, user, { ...opts, maxTokens: (opts?.maxTokens ?? 700) + 400 })
-    if (res.ok) {
-      result = await extractContent(res)
-      if ('content' in result) return result.content
+    const retry = await requestOnce(key, model, system, user, { ...opts, maxTokens: (opts?.maxTokens ?? 700) + 400 }, false)
+    res = retry.res
+    reqCtrl = retry.reqCtrl
+    try {
+      if (res.ok) {
+        result = await extractContent(res)
+        if ('content' in result) return result.content
+      }
+    } finally {
+      reqCtrl.cleanup()
     }
   }
 
@@ -164,6 +235,131 @@ export async function groqChat(
   // button would just go back to idle with no error and no result, the
   // worst possible outcome. Thrown as a real error instead so it surfaces
   // through the same error UI every feature already has.
+  throw new Error(
+    result.emptyReason === 'length'
+      ? 'The AI ran out of room "thinking" before finishing an answer, even after a retry — try again, or switch to a smaller/simpler question.'
+      : 'No response received from Groq — try again.',
+  )
+}
+
+type ChatExtractResult = { content: string } | { emptyReason: 'length' | 'other' }
+
+async function readSseStream(
+  res: Response,
+  reqCtrl: RequestController,
+  onDelta: (chunk: string) => void,
+  externalSignal?: AbortSignal,
+): Promise<ChatExtractResult> {
+  if (!res.body) {
+    return extractContent(res)
+  }
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let accumulated = ''
+  let finishReason: string | null | undefined
+
+  const processLine = (rawLine: string): boolean => {
+    const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine
+    if (!line.startsWith('data:')) return false
+    const payload = line.slice(5).trim()
+    if (!payload) return false
+    if (payload === '[DONE]') return true
+
+    try {
+      const parsed = JSON.parse(payload) as {
+        choices?: Array<{ delta?: { content?: string | null }; finish_reason?: string | null }>
+      }
+      const choice = parsed.choices?.[0]
+      if (choice?.finish_reason) finishReason = choice.finish_reason
+      const delta = choice?.delta?.content
+      if (typeof delta === 'string' && delta.length > 0) {
+        accumulated += delta
+        onDelta(delta)
+      }
+    } catch {
+      // Ignore malformed SSE JSON chunks rather than aborting the stream
+    }
+    return false
+  }
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+
+      let nlIdx: number
+      while ((nlIdx = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, nlIdx)
+        buffer = buffer.slice(nlIdx + 1)
+        if (processLine(line)) {
+          await reader.cancel().catch(() => {})
+          buffer = ''
+          break
+        }
+      }
+    }
+    buffer += decoder.decode()
+    if (buffer) {
+      for (const line of buffer.split('\n')) {
+        if (processLine(line)) break
+      }
+    }
+  } catch (err) {
+    if (externalSignal?.aborted) {
+      throw err instanceof Error ? err : new DOMException('Aborted', 'AbortError')
+    }
+    if (reqCtrl.didTimeout() || (err instanceof DOMException && err.name === 'AbortError')) {
+      throw new Error('The AI took too long to respond (30s timeout). Try again.', { cause: err })
+    }
+    throw new Error('Could not reach Groq — check your internet connection and try again.', { cause: err })
+  } finally {
+    reader.releaseLock()
+  }
+
+  const trimmed = accumulated.trim()
+  if (trimmed) return { content: trimmed }
+  return { emptyReason: finishReason === 'length' ? 'length' : 'other' }
+}
+
+export async function groqChatStream(
+  system: string,
+  user: string,
+  onDelta: (chunk: string) => void,
+  opts?: GroqRequestOpts,
+): Promise<string> {
+  const key = getGroqKey()
+  if (!key) throw new Error('No Groq API key. Go to Settings → AI Insights → add your free Groq key.')
+  const model = getGroqModel()
+
+  let { res, reqCtrl } = await fetchWithRetry(key, model, system, user, opts, true)
+  let result: ChatExtractResult
+  try {
+    if (!res.ok) {
+      await handleErrorResponse(res)
+    }
+    result = await readSseStream(res, reqCtrl, onDelta, opts?.signal)
+  } finally {
+    reqCtrl.cleanup()
+  }
+  if ('content' in result) return result.content
+
+  if (result.emptyReason === 'length') {
+    const retry = await requestOnce(key, model, system, user, { ...opts, maxTokens: (opts?.maxTokens ?? 700) + 400 }, true)
+    res = retry.res
+    reqCtrl = retry.reqCtrl
+    try {
+      if (res.ok) {
+        const retryResult = await readSseStream(res, reqCtrl, onDelta, opts?.signal)
+        if ('content' in retryResult) return retryResult.content
+      }
+    } finally {
+      reqCtrl.cleanup()
+    }
+  }
+
   throw new Error(
     result.emptyReason === 'length'
       ? 'The AI ran out of room "thinking" before finishing an answer, even after a retry — try again, or switch to a smaller/simpler question.'

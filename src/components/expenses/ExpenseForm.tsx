@@ -3,12 +3,14 @@ import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Repeat, Plus } from 'lucide-react'
+import { X, Repeat, Plus, Sparkles } from 'lucide-react'
 import { useCategories, useEventCategories } from '@/hooks/useCategories'
 import { useEvents } from '@/hooks/useEvents'
 import { useCreateExpense, useUpdateExpense } from '@/hooks/useExpenses'
 import { useCreateRecurringRule } from '@/hooks/useRecurring'
 import { useAICategorySuggest } from '@/hooks/useAICategorySuggest'
+import { isGroqConfigured } from '@/lib/groq'
+import { parseNaturalLanguageTxn } from '@/lib/aiParseTransaction'
 import { TXN_TYPES, RECURRING_CADENCES } from '@/lib/constants'
 import type { PaymentMethod, Account, RecurringCadence } from '@/lib/constants'
 import PaymentMethodPicker from '@/components/common/PaymentMethodPicker'
@@ -72,6 +74,12 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
   // doesn't retroactively make sense as "the start of a recurring rule".
   const [makeRecurring, setMakeRecurring] = useState(false)
   const [recurringCadence, setRecurringCadence] = useState<RecurringCadence>('Monthly')
+
+  const showQuickFill = !editing && isGroqConfigured()
+  const [quickText, setQuickText] = useState('')
+  const [quickLoading, setQuickLoading] = useState(false)
+  const [quickError, setQuickError] = useState<string | null>(null)
+  const [quickFilled, setQuickFilled] = useState(false)
 
   const lastMethod = (localStorage.getItem(LS_METHOD_KEY) ?? 'Cash') as FormValues['payment_method']
   const lastAccount = (localStorage.getItem(LS_ACCOUNT_KEY) ?? 'Cash') as FormValues['account']
@@ -144,6 +152,55 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
     }
   }, [selectedEventId, categoryId, categories, setValue])
 
+  async function handleQuickFill() {
+    const text = quickText.trim()
+    if (!text || quickLoading) return
+    setQuickLoading(true)
+    setQuickError(null)
+    setQuickFilled(false)
+    try {
+      const parsed = await parseNaturalLanguageTxn(text, {
+        categories,
+        events: selectableEvents,
+        today: toISODateString(new Date()),
+        allowIncome: !isExpensesOnly,
+      })
+      if (!parsed) {
+        setQuickError("Couldn't parse that — try including an amount and what it was for.")
+        return
+      }
+      if (!isExpensesOnly && parsed.type) {
+        typeOnOpen.current = parsed.type
+        setValue('type', parsed.type, { shouldValidate: true, shouldDirty: true })
+      }
+      if (parsed.amount !== undefined) {
+        setValue('amount', parsed.amount, { shouldValidate: true, shouldDirty: true })
+      }
+      if (parsed.txn_date) {
+        setValue('txn_date', parsed.txn_date, { shouldValidate: true, shouldDirty: true })
+      }
+      if (parsed.description !== undefined) {
+        setValue('description', parsed.description, { shouldValidate: true, shouldDirty: true })
+      }
+      if (parsed.category_id !== undefined) {
+        setValue('category_id', parsed.category_id, { shouldValidate: true, shouldDirty: true })
+        dismissSuggest()
+      }
+      if (parsed.payment_method !== undefined) {
+        setValue('payment_method', parsed.payment_method, { shouldValidate: true, shouldDirty: true })
+        setValue('account', parsed.account ?? '', { shouldValidate: true, shouldDirty: true })
+      }
+      if (parsed.event_id !== undefined) {
+        setValue('event_id', parsed.event_id, { shouldValidate: true, shouldDirty: true })
+      }
+      setQuickFilled(true)
+    } catch (e: unknown) {
+      setQuickError(e instanceof Error ? e.message : 'Quick fill failed — try again.')
+    } finally {
+      setQuickLoading(false)
+    }
+  }
+
   async function onSubmit(values: FormValues) {
     if (values.payment_method) localStorage.setItem(LS_METHOD_KEY, values.payment_method)
     if (values.account) localStorage.setItem(LS_ACCOUNT_KEY, values.account)
@@ -207,6 +264,44 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="ef-form">
+          {showQuickFill && (
+            <div className="ef-quickfill">
+              <div className="ef-quickfill-row">
+                <input
+                  type="text"
+                  className="ef-input ef-quickfill-input"
+                  placeholder="✨ Quick fill: e.g. Spent 450 on Uber via bKash"
+                  aria-label="Quick fill transaction from natural language"
+                  value={quickText}
+                  onChange={(e) => {
+                    setQuickText(e.target.value)
+                    if (quickError) setQuickError(null)
+                    if (quickFilled) setQuickFilled(false)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleQuickFill()
+                    }
+                  }}
+                  disabled={quickLoading}
+                />
+                <button
+                  type="button"
+                  className="ef-quickfill-btn"
+                  onClick={handleQuickFill}
+                  disabled={quickLoading || !quickText.trim()}
+                >
+                  {quickLoading ? <span className="ef-quickfill-spinner" /> : <><Sparkles size={13} /> Fill</>}
+                </button>
+              </div>
+              {quickError && <p className="ef-quickfill-error">{quickError}</p>}
+              {quickFilled && !quickError && (
+                <p className="ef-quickfill-hint">Filled — review &amp; save below</p>
+              )}
+            </div>
+          )}
+
           {/* Type toggle — hidden in Expenses-only mode, see showTypeToggle above */}
           {showTypeToggle && (
             <div className="ef-type-toggle">
