@@ -24,6 +24,8 @@ export interface Transaction {
   payment_method: PaymentMethod | null
   account: Account | null
   event_id?: string | null
+  shared_expense_id?: string | null
+  settlement_id?: string | null
   created_at: string
   // joined
   category?: Category | null
@@ -55,6 +57,8 @@ export interface TransactionFormData {
   payment_method?: PaymentMethod
   account?: Account
   event_id?: string | null
+  shared_expense_id?: string | null
+  settlement_id?: string | null
 }
 
 export interface TransactionFilters {

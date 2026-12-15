@@ -175,6 +175,8 @@ export function useUpdateExpense() {
           type: prev.type, amount: prev.amount, category_id: prev.category_id, description: prev.description,
           txn_date: prev.txn_date, payment_method: prev.payment_method, account: prev.account,
           event_id: prev.event_id ?? null,
+          ...(prev.shared_expense_id ? { shared_expense_id: prev.shared_expense_id } : {}),
+          ...(prev.settlement_id ? { settlement_id: prev.settlement_id } : {}),
         }
         if (useDemoStore.getState().isDemo) {
           useDemoStore.getState().updateTransaction(prev.id, rollback)
@@ -247,6 +249,8 @@ export function useDeleteExpense() {
             payment_method: prev.payment_method,
             account: prev.account,
             event_id: prev.event_id ?? null,
+            ...(prev.shared_expense_id ? { shared_expense_id: prev.shared_expense_id } : {}),
+            ...(prev.settlement_id ? { settlement_id: prev.settlement_id } : {}),
           })
           if (error) throw error
         }
@@ -256,6 +260,157 @@ export function useDeleteExpense() {
     },
     onError: (err: Error) => {
       addToast({ type: 'error', message: err.message })
+    },
+  })
+}
+
+function isLinkSchemaMissing(error: unknown): boolean {
+  const msg = (error as { message?: string } | null)?.message ?? ''
+  return /shared_expense_id|settlement_id/i.test(msg) && /does not exist|schema cache|could not find/i.test(msg)
+}
+
+export function useLinkedPersonalTransaction(link: { sharedExpenseId?: string; settlementId?: string } | null) {
+  const userId = useAuthStore((s) => s.user?.id)
+  const isDemo = useDemoStore((s) => s.isDemo)
+  const sharedExpenseId = link?.sharedExpenseId ?? null
+  const settlementId = link?.settlementId ?? null
+
+  return useQuery({
+    queryKey: ['expenses', 'linked', userId, isDemo, sharedExpenseId, settlementId],
+    enabled: (isDemo || !!userId) && Boolean(sharedExpenseId || settlementId),
+    queryFn: async (): Promise<Transaction | null> => {
+      if (isDemo) {
+        const txns = useDemoStore.getState().transactions
+        if (sharedExpenseId) return txns.find((t) => t.shared_expense_id === sharedExpenseId) ?? null
+        if (settlementId) return txns.find((t) => t.settlement_id === settlementId) ?? null
+        return null
+      }
+
+      const col = sharedExpenseId ? 'shared_expense_id' : 'settlement_id'
+      const val = (sharedExpenseId ?? settlementId)!
+      const { data, error } = await supabase
+        .from('transactions')
+        .select('*, category:categories(*), event:events(*)')
+        .eq('user_id', userId!)
+        .eq(col, val)
+        .maybeSingle()
+
+      if (error) {
+        if (isLinkSchemaMissing(error)) return null
+        throw error
+      }
+      return (data as Transaction | null) ?? null
+    },
+  })
+}
+
+export function useUpsertLinkedExpense() {
+  const qc = useQueryClient()
+  const userId = useAuthStore((s) => s.user?.id)
+  const addToast = useUIStore((s) => s.addToast)
+
+  return useMutation({
+    mutationFn: async (
+      txn: Omit<Transaction, 'id' | 'user_id' | 'created_at' | 'category' | 'event'>,
+    ): Promise<{ action: 'created' | 'updated'; transaction: Transaction }> => {
+      const linkCol = txn.shared_expense_id
+        ? 'shared_expense_id'
+        : txn.settlement_id
+          ? 'settlement_id'
+          : null
+      const linkId = txn.shared_expense_id ?? txn.settlement_id ?? null
+      if (!linkCol || !linkId) {
+        throw new Error('Linked transaction requires shared_expense_id or settlement_id')
+      }
+
+      if (useDemoStore.getState().isDemo) {
+        const state = useDemoStore.getState()
+        const existing = state.transactions.find((t) => t[linkCol] === linkId)
+        if (existing) {
+          const updated = state.updateTransaction(existing.id, txn)
+          return { action: 'updated', transaction: updated ?? existing }
+        }
+        const created: Transaction = {
+          ...txn,
+          id: `demo-${crypto.randomUUID().slice(0, 8)}`,
+          user_id: 'demo',
+          created_at: new Date().toISOString(),
+          category: state.categories.find((c) => c.id === txn.category_id) ?? null,
+          event: txn.event_id ? (state.events.find((e) => e.id === txn.event_id) ?? null) : null,
+        }
+        state.addTransaction(created)
+        return { action: 'created', transaction: created }
+      }
+
+      const { data: existing, error: lookupError } = await supabase
+        .from('transactions')
+        .select('id')
+        .eq('user_id', userId!)
+        .eq(linkCol, linkId)
+        .maybeSingle()
+
+      if (lookupError) throw lookupError
+
+      if (existing?.id) {
+        const { data, error } = await supabase
+          .from('transactions')
+          .update(txn)
+          .eq('id', existing.id)
+          .eq('user_id', userId!)
+          .select('*, category:categories(*), event:events(*)')
+          .single()
+        if (error) throw error
+        return { action: 'updated', transaction: data as Transaction }
+      }
+
+      const { data, error } = await supabase
+        .from('transactions')
+        .insert({ ...txn, user_id: userId! })
+        .select('*, category:categories(*), event:events(*)')
+        .single()
+
+      if (error) {
+        // Concurrent insert hit partial unique index — update the existing row in place
+        if ((error as { code?: string }).code === '23505') {
+          const { data: retryExisting, error: retryLookupError } = await supabase
+            .from('transactions')
+            .select('id')
+            .eq('user_id', userId!)
+            .eq(linkCol, linkId)
+            .maybeSingle()
+          if (retryLookupError) throw retryLookupError
+          if (retryExisting?.id) {
+            const { data: updated, error: updateError } = await supabase
+              .from('transactions')
+              .update(txn)
+              .eq('id', retryExisting.id)
+              .eq('user_id', userId!)
+              .select('*, category:categories(*), event:events(*)')
+              .single()
+            if (updateError) throw updateError
+            return { action: 'updated', transaction: updated as Transaction }
+          }
+        }
+        throw error
+      }
+
+      return { action: 'created', transaction: data as Transaction }
+    },
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['expenses'] })
+      qc.invalidateQueries({ queryKey: ['events'] })
+      addToast({
+        type: 'success',
+        message: res.action === 'updated' ? 'Updated linked personal transaction' : 'Logged to Personal Expenses',
+      })
+    },
+    onError: (err: Error) => {
+      addToast({
+        type: 'error',
+        message: isLinkSchemaMissing(err)
+          ? 'Run migration 022_household_personal_link.sql to enable personal expense sync'
+          : err.message,
+      })
     },
   })
 }

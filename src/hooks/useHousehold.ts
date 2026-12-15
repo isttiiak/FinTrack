@@ -210,10 +210,15 @@ export function useAddSettlement() {
         const { id, ...fields } = v
         const { error } = await supabase.from('household_settlements').update(fields).eq('id', id)
         if (error) throw error
-        return
+        return id
       }
-      const { error } = await supabase.from('household_settlements').insert({ ...v, created_by: userId })
+      const { data, error } = await supabase
+        .from('household_settlements')
+        .insert({ ...v, created_by: userId })
+        .select('id')
+        .single()
       if (error) throw error
+      return (data as { id: string }).id
     },
     'Payment saved',
     (v) => useDemoStore.getState().saveSettlement(v),
