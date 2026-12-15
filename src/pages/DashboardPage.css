@@ -391,6 +391,26 @@
   margin: 0 0 12px;
 }
 
+/* Ongoing events */
+.dash-event-row {
+  text-decoration: none;
+}
+.dash-event-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  flex-shrink: 0;
+}
+.dash-event-budget-pct {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.dash-event-over {
+  color: var(--accent-coral);
+  font-weight: 600;
+}
+
 @keyframes dashboardpage-shimmer {
   to {
     background-position: -200% 0;

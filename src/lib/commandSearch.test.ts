@@ -3,6 +3,7 @@ import { searchEntities, type SearchSources } from '@/lib/commandSearch'
 import type { Transaction } from '@/types/expense.types'
 import type { Person } from '@/types/ledger.types'
 import type { Investment } from '@/types/investment.types'
+import type { FinEvent } from '@/types/event.types'
 
 const txn = (over: Partial<Transaction>): Transaction => ({
   id: 'x', user_id: 'u', category_id: null, txn_date: '2026-09-01', type: 'Expense', amount: 100,
@@ -21,6 +22,12 @@ const inv = (over: Partial<Investment>): Investment => ({
   ...over,
 })
 
+const ev = (over: Partial<FinEvent>): FinEvent => ({
+  id: 'e', user_id: 'u', name: 'Trip', description: null, color_hex: '#0EA5E9',
+  start_date: '2026-09-01', end_date: null, budget: null, status: 'active', created_at: '',
+  ...over,
+})
+
 const sources: SearchSources = {
   transactions: [
     txn({ id: 't1', description: 'Uber to office', amount: 350, txn_date: '2026-09-02' }),
@@ -29,6 +36,12 @@ const sources: SearchSources = {
   ],
   persons: [person({ id: 'p1', name: 'Rafiq Bhai', relationship: 'Friend' }), person({ id: 'p2', name: 'Mama', phone: '01711' })],
   investments: [inv({ id: 'i1', name: 'DSE Stock Portfolio', category: 'Stocks' }), inv({ id: 'i2', name: 'Land Plot', company_name: 'Bashundhara' })],
+  events: [
+    ev({ id: 'ev1', name: "Cox's Bazar Trip", description: 'Weekend trip with friends', status: 'active', start_date: '2026-09-12' }),
+    ev({ id: 'ev2', name: "Cousin's Wedding", description: 'Gift, clothes & transport', status: 'completed', start_date: '2026-09-01' }),
+    ev({ id: 'ev3', name: 'Trip to Sylhet', description: 'Tea garden retreat', status: 'completed', start_date: '2026-08-15' }),
+    ev({ id: 'ev4', name: 'Office Retreat Trip', description: 'Annual offsite', status: 'active', start_date: '2026-09-20' }),
+  ],
 }
 
 describe('searchEntities', () => {
@@ -37,6 +50,7 @@ describe('searchEntities', () => {
     expect(r.transactions).toHaveLength(0)
     expect(r.persons).toHaveLength(0)
     expect(r.investments).toHaveLength(0)
+    expect(r.events).toHaveLength(0)
   })
 
   it('is case-insensitive and ranks label-prefix matches first, then by recency', () => {
@@ -61,8 +75,26 @@ describe('searchEntities', () => {
     expect(searchEntities('bashundhara', sources).investments.map((i) => i.id)).toEqual(['i2'])
   })
 
+  it('searches events by name, description and status with prefix ranking and start_date sort', () => {
+    expect(searchEntities('cox', sources).events.map((e) => e.id)).toEqual(['ev1'])
+    expect(searchEntities('clothes', sources).events.map((e) => e.id)).toEqual(['ev2'])
+    expect(searchEntities('active', sources).events.map((e) => e.id)).toEqual(['ev4', 'ev1'])
+    expect(searchEntities('trip', sources).events.map((e) => e.id)).toEqual(['ev3', 'ev4', 'ev1'])
+  })
+
+  it('handles omitted or empty events safely', () => {
+    const { events: _omitted, ...withoutEvents } = sources
+    expect(searchEntities('trip', withoutEvents).events).toEqual([])
+    expect(searchEntities('trip', { ...withoutEvents, events: [] }).events).toEqual([])
+  })
+
   it('caps each group at the limit', () => {
-    const many = { ...sources, transactions: Array.from({ length: 20 }, (_, n) => txn({ id: `m${n}`, description: 'coffee' })) }
+    const many = {
+      ...sources,
+      transactions: Array.from({ length: 20 }, (_, n) => txn({ id: `m${n}`, description: 'coffee' })),
+      events: Array.from({ length: 12 }, (_, n) => ev({ id: `e${n}`, name: `Event ${n}` })),
+    }
     expect(searchEntities('coffee', many, 5).transactions).toHaveLength(5)
+    expect(searchEntities('event', many, 4).events).toHaveLength(4)
   })
 })

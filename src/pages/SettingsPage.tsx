@@ -16,6 +16,8 @@ import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { useCategories } from '@/hooks/useCategories'
 import { useBudgets, useUpsertBudget, useDeleteBudget } from '@/hooks/useBudgets'
 import { useExpenses } from '@/hooks/useExpenses'
+import { useEvents } from '@/hooks/useEvents'
+import { useRecurringRules } from '@/hooks/useRecurring'
 import { usePersons } from '@/hooks/useLedger'
 import { useInvestments } from '@/hooks/useInvestments'
 import { useConfirmStore } from '@/stores/confirmStore'
@@ -236,8 +238,21 @@ function ExportSection() {
   // Investments with nested returns + payments
   const investmentsQ = useInvestments()
   const { data: investments = [] } = investmentsQ
-  const hasError = transactionsQ.isError || personsQ.isError || investmentsQ.isError
-  const retryAll = () => { transactionsQ.refetch(); personsQ.refetch(); investmentsQ.refetch() }
+  const eventsQ = useEvents()
+  const { data: events = [] } = eventsQ
+  const budgetsQ = useBudgets()
+  const { data: budgets = [] } = budgetsQ
+  const recurringRulesQ = useRecurringRules()
+  const { data: recurringRules = [] } = recurringRulesQ
+  const hasError = transactionsQ.isError || personsQ.isError || investmentsQ.isError || eventsQ.isError || budgetsQ.isError || recurringRulesQ.isError
+  const retryAll = () => {
+    transactionsQ.refetch()
+    personsQ.refetch()
+    investmentsQ.refetch()
+    eventsQ.refetch()
+    budgetsQ.refetch()
+    recurringRulesQ.refetch()
+  }
 
   // Reuses the same range useExpenses() already defaults to internally above —
   // was previously hand-rolled here via `.toISOString().split('T')[0]`, which
@@ -291,7 +306,7 @@ function ExportSection() {
 
         <div className="export-card export-card-full">
           <div className="export-card-title">Full export</div>
-          <div className="export-card-sub">Transactions + Ledger + Persons + Investments — all sheets in one Excel file</div>
+          <div className="export-card-sub">Transactions + Events + Budgets + Recurring Rules + Ledger + Persons + Investments — all sheets in one Excel file</div>
           <div className="export-card-actions">
             <button
               className="export-btn"
@@ -302,6 +317,9 @@ function ExportSection() {
                 exportPayments,
                 investments,
                 'fintrack-full-export',
+                events,
+                budgets,
+                recurringRules,
               )}
             >
               Download Full Excel
@@ -926,6 +944,9 @@ function DangerSection() {
   const { data: transactions = [] } = useExpenses({ from: '2000-01-01', to: toISODateString(new Date()) })   // all-time for export count
   const { data: persons = [] } = usePersons()
   const { data: investments = [] } = useInvestments()
+  const { data: events = [] } = useEvents()
+  const { data: budgets = [] } = useBudgets()
+  const { data: recurringRules = [] } = useRecurringRules()
   const confirm                     = useConfirmStore((s) => s.confirm)
   const addToast                    = useUIStore((s) => s.addToast)
   const qc                          = useQueryClient()
@@ -1082,6 +1103,10 @@ function DangerSection() {
                   persons.flatMap((p) => p.ledgers ?? []),
                   persons.flatMap((p) => p.payments ?? []),
                   investments,
+                  'fintrack-full-export',
+                  events,
+                  budgets,
+                  recurringRules,
                 )}
               >
                 <Download size={13} /> Export Full Backup (Excel)

@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import { motion } from 'framer-motion'
+import { CalendarDays } from 'lucide-react'
 import {
   ResponsiveContainer,
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
@@ -43,6 +44,7 @@ type Tab = 'overview' | 'habits' | 'ai'
 export default function AnalyticsPage() {
   const isExpensesOnly = useIsExpensesOnly()
   const [tab, setTab] = useState<Tab>('overview')
+  const [excludeEvents, setExcludeEvents] = useState(false)
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const n = new Date()
     return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`
@@ -64,18 +66,26 @@ export default function AnalyticsPage() {
   const thisTxnsQ = useExpenses(selectedMonthRange)
   const { data: allTxns = [] }  = allTxnsQ
   const { data: thisTxns = [] } = thisTxnsQ
+  const scopedAllTxns = useMemo(
+    () => (excludeEvents ? allTxns.filter((t) => !t.event_id) : allTxns),
+    [allTxns, excludeEvents],
+  )
+  const scopedThisTxns = useMemo(
+    () => (excludeEvents ? thisTxns.filter((t) => !t.event_id) : thisTxns),
+    [thisTxns, excludeEvents],
+  )
   const hasError = allTxnsQ.isError || thisTxnsQ.isError
   const retryAll = () => { allTxnsQ.refetch(); thisTxnsQ.refetch() }
   const { data: budgetRows = [] }  = useBudgets(selectedMonth)
   // The forecast and charts compare against this month's limit, rollover included
   const budgets = useMemo(() => budgetRows.map((b) => ({ ...b, monthly_limit: b.effective_limit })), [budgetRows])
-  const streak = useNoSpendStreak(allTxns)
+  const streak = useNoSpendStreak(scopedAllTxns)
   const isCurrentMonth = selectedMonth === toISODateString(new Date()).slice(0, 7)
 
   // Monthly trend
   const trendData = useMemo(() => {
     const map: Record<string, { month: string; Expense: number; Income: number }> = {}
-    for (const t of allTxns) {
+    for (const t of scopedAllTxns) {
       const m = t.txn_date.slice(0, 7)
       if (!map[m]) map[m] = { month: m, Expense: 0, Income: 0 }
       if (t.type === 'Expense') map[m].Expense += t.amount
@@ -84,23 +94,23 @@ export default function AnalyticsPage() {
     return Object.values(map)
       .sort((a, b) => a.month.localeCompare(b.month))
       .map((d) => ({ ...d, month: fmtMonth(d.month) }))
-  }, [allTxns])
+  }, [scopedAllTxns])
 
   // Category breakdown for selected month
   const categoryData = useMemo(() => {
     const map: Record<string, { name: string; value: number }> = {}
-    thisTxns.filter((t) => t.type === 'Expense').forEach((t) => {
+    scopedThisTxns.filter((t) => t.type === 'Expense').forEach((t) => {
       const key = t.category?.name ?? 'Other'
       if (!map[key]) map[key] = { name: key, value: 0 }
       map[key].value += t.amount
     })
     return Object.values(map).sort((a, b) => b.value - a.value).slice(0, 10)
-  }, [thisTxns])
+  }, [scopedThisTxns])
 
   // Daily spend for selected month
   const dailyData = useMemo(() => {
     const map: Record<string, number> = {}
-    thisTxns.filter((t) => t.type === 'Expense').forEach((t) => {
+    scopedThisTxns.filter((t) => t.type === 'Expense').forEach((t) => {
       const d = t.txn_date.slice(8) // DD
       map[d] = (map[d] ?? 0) + t.amount
     })
@@ -110,22 +120,22 @@ export default function AnalyticsPage() {
       const day = String(i + 1).padStart(2, '0')
       return { day: String(i + 1), amount: map[day] ?? 0 }
     })
-  }, [thisTxns, selectedMonth])
+  }, [scopedThisTxns, selectedMonth])
 
   // Payment method split
   const methodData = useMemo(() => {
     const map: Record<string, number> = {}
-    thisTxns.filter((t) => t.type === 'Expense').forEach((t) => {
+    scopedThisTxns.filter((t) => t.type === 'Expense').forEach((t) => {
       const key = t.payment_method ? formatPaymentMethod(t.payment_method) : 'Unknown'
       map[key] = (map[key] ?? 0) + t.amount
     })
     return Object.entries(map).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
-  }, [thisTxns])
+  }, [scopedThisTxns])
 
   // Budget vs actual
   const budgetData = useMemo(() => {
     const spendMap: Record<string, number> = {}
-    thisTxns.filter((t) => t.type === 'Expense').forEach((t) => {
+    scopedThisTxns.filter((t) => t.type === 'Expense').forEach((t) => {
       if (t.category_id) spendMap[t.category_id] = (spendMap[t.category_id] ?? 0) + t.amount
     })
     return budgets
@@ -136,7 +146,7 @@ export default function AnalyticsPage() {
         Actual: spendMap[b.category_id] ?? 0,
       }))
       .sort((a, b) => b.Actual - a.Actual)
-  }, [thisTxns, budgets])
+  }, [scopedThisTxns, budgets])
 
   // No-spend calendar
   const calendarData = useMemo(() => {
@@ -144,7 +154,7 @@ export default function AnalyticsPage() {
     const daysInMonth = new Date(y, m, 0).getDate()
     const firstDow = new Date(y, m - 1, 1).getDay() // 0=Sun
     const spendMap: Record<string, number> = {}
-    allTxns.filter((t) => {
+    scopedAllTxns.filter((t) => {
       const [ty, tm] = t.txn_date.split('-').map(Number)
       return ty === y && tm === m && t.type === 'Expense'
     }).forEach((t) => {
@@ -153,10 +163,10 @@ export default function AnalyticsPage() {
     })
     const maxSpend = Math.max(...Object.values(spendMap), 1)
     return { daysInMonth, firstDow, spendMap, maxSpend, y, m }
-  }, [allTxns, selectedMonth])
+  }, [scopedAllTxns, selectedMonth])
 
-  const thisExpense = useMemo(() => thisTxns.filter((t) => t.type === 'Expense').reduce((s, t) => s + t.amount, 0), [thisTxns])
-  const thisIncome  = useMemo(() => thisTxns.filter((t) => t.type === 'Income').reduce((s, t) => s + t.amount, 0), [thisTxns])
+  const thisExpense = useMemo(() => scopedThisTxns.filter((t) => t.type === 'Expense').reduce((s, t) => s + t.amount, 0), [scopedThisTxns])
+  const thisIncome  = useMemo(() => scopedThisTxns.filter((t) => t.type === 'Income').reduce((s, t) => s + t.amount, 0), [scopedThisTxns])
   const avgDaily    = useMemo(() => {
     if (isCurrentMonth) return thisExpense / Math.max(1, new Date().getDate())
     const [y, m] = selectedMonth.split('-').map(Number)
@@ -164,8 +174,8 @@ export default function AnalyticsPage() {
   }, [thisExpense, selectedMonth, isCurrentMonth])
   const yearlyExpense = useMemo(() => {
     const year = selectedMonth.slice(0, 4)
-    return allTxns.filter((t) => t.type === 'Expense' && t.txn_date.startsWith(year)).reduce((s, t) => s + t.amount, 0)
-  }, [allTxns, selectedMonth])
+    return scopedAllTxns.filter((t) => t.type === 'Expense' && t.txn_date.startsWith(year)).reduce((s, t) => s + t.amount, 0)
+  }, [scopedAllTxns, selectedMonth])
 
   return (
     <motion.div className="analytics-page" variants={staggerContainer} initial="initial" animate="animate">
@@ -175,13 +185,24 @@ export default function AnalyticsPage() {
           <h1 className="page-title">Analytics</h1>
           <p className="page-subtitle">Spending trends, breakdowns and habits</p>
         </div>
-        <input
-          type="month"
-          className="analytics-month-picker"
-          aria-label="Month"
-          value={selectedMonth}
-          onChange={(e) => setSelectedMonth(e.target.value)}
-        />
+        <div className="analytics-header-controls">
+          <button
+            type="button"
+            className={`analytics-event-toggle${excludeEvents ? ' analytics-event-toggle-active' : ''}`}
+            aria-pressed={excludeEvents}
+            onClick={() => setExcludeEvents((v) => !v)}
+          >
+            <CalendarDays size={14} />
+            <span>Exclude event expenses</span>
+          </button>
+          <input
+            type="month"
+            className="analytics-month-picker"
+            aria-label="Month"
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+          />
+        </div>
       </motion.div>
 
       {hasError && <ErrorBanner onRetry={retryAll} />}
@@ -225,7 +246,7 @@ export default function AnalyticsPage() {
         <motion.div className="analytics-grid" variants={staggerContainer} initial="initial" animate="animate">
 
           {/* Month-end forecast — only meaningful while the month is still in progress */}
-          {isCurrentMonth && <SpendingForecast transactions={allTxns} budgets={budgets} />}
+          {isCurrentMonth && <SpendingForecast transactions={scopedAllTxns} budgets={budgets} />}
 
           {/* Monthly trend */}
           <motion.div className="analytics-card analytics-card-wide" variants={staggerItem}>
@@ -419,7 +440,7 @@ export default function AnalyticsPage() {
             AI Insights is turned off. Enable it in <strong style={{ color: 'var(--accent-primary)' }}>Settings → AI Insights</strong>.
           </div>
         ) : (
-          <AIHub selectedMonth={selectedMonth} />
+          <AIHub selectedMonth={selectedMonth} excludeEvents={excludeEvents} />
         )
       )}
 
