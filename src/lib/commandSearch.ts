@@ -1,20 +1,23 @@
 import type { Transaction } from '@/types/expense.types'
 import type { Person } from '@/types/ledger.types'
 import type { Investment } from '@/types/investment.types'
+import type { FinEvent } from '@/types/event.types'
 
 export interface SearchSources {
   transactions: Transaction[]
   persons: Person[]
   investments: Investment[]
+  events?: FinEvent[]
 }
 
 export interface SearchResults {
   transactions: Transaction[]
   persons: Person[]
   investments: Investment[]
+  events: FinEvent[]
 }
 
-const EMPTY: SearchResults = { transactions: [], persons: [], investments: [] }
+const EMPTY: SearchResults = { transactions: [], persons: [], investments: [], events: [] }
 
 function tokenize(query: string): string[] {
   return query.toLowerCase().split(/\s+/).filter(Boolean)
@@ -61,5 +64,10 @@ export function searchEntities(query: string, sources: SearchSources, limit = 6)
     .sort((a, b) => primaryRank(a.name, tokens) - primaryRank(b.name, tokens) || a.name.localeCompare(b.name))
     .slice(0, limit)
 
-  return { transactions, persons, investments }
+  const events = (sources.events ?? [])
+    .filter((e) => matches([e.name, e.description, e.status].filter(Boolean).join(' '), tokens))
+    .sort((a, b) => primaryRank(a.name, tokens) - primaryRank(b.name, tokens) || b.start_date.localeCompare(a.start_date))
+    .slice(0, limit)
+
+  return { transactions, persons, investments, events }
 }

@@ -3,15 +3,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { motion } from 'framer-motion'
 import {
-  Wallet, TrendingUp, Zap, Repeat,
+  Wallet, TrendingUp, Zap, Repeat, CalendarDays,
   ArrowUpRight, ArrowDownRight, Users, ArrowRightLeft, ChevronRight,
 } from 'lucide-react'
 import { staggerContainer, staggerItem } from '@/lib/animations'
 import { formatCurrency, toISODateString } from '@/lib/utils'
 import { useExpenses } from '@/hooks/useExpenses'
+import { useEvents } from '@/hooks/useEvents'
 import { usePersons } from '@/hooks/useLedger'
 import { useNoSpendStreak } from '@/hooks/useNoSpendStreak'
 import { useRecurringRules, useMaterializeRecurring } from '@/hooks/useRecurring'
+import { computeEventSummary, formatEventDateRange } from '@/lib/events'
 import { generateOccurrences } from '@/lib/recurring'
 import { useAuthStore } from '@/stores/authStore'
 import { useUIStore } from '@/stores/uiStore'
@@ -54,6 +56,7 @@ export default function DashboardPage() {
   const yearTxnsQ = useExpenses({ from: yearFrom, to: yearTo })
   const personsQ = usePersons()
   const recurringRulesQ = useRecurringRules()
+  const eventsQ = useEvents()
 
   const { data: allTxns = [] } = allTxnsQ
   const { data: thisTxns = [], isLoading: loadingThis } = thisTxnsQ
@@ -61,11 +64,12 @@ export default function DashboardPage() {
   const { data: yearTxns = [] } = yearTxnsQ
   const { data: persons = [] } = personsQ
   const { data: recurringRules = [] } = recurringRulesQ
+  const { data: events = [] } = eventsQ
 
   // A failed fetch renders pixel-identical to "genuinely zero transactions"
-  // otherwise — this dashboard alone fires 5 concurrent queries, so it's the
+  // otherwise — this dashboard alone fires concurrent queries, so it's the
   // page most exposed to a single transient failure looking like missing data.
-  const queries = [allTxnsQ, thisTxnsQ, lastTxnsQ, yearTxnsQ, personsQ, recurringRulesQ]
+  const queries = [allTxnsQ, thisTxnsQ, lastTxnsQ, yearTxnsQ, personsQ, recurringRulesQ, eventsQ]
   const hasError = queries.some((q) => q.isError)
   const retryAll = () => queries.forEach((q) => q.refetch())
 
@@ -147,6 +151,18 @@ export default function DashboardPage() {
     items.sort((a, b) => a.date.localeCompare(b.date))
     return { total, items }
   }, [recurringRules, isCurrentMonth, now])
+
+  const ongoingEvents = useMemo(
+    () =>
+      events
+        .filter((e) => e.status === 'active')
+        .map((ev) => ({
+          event: ev,
+          summary: computeEventSummary(ev, allTxns),
+          dateRange: formatEventDateRange(ev.start_date, ev.end_date),
+        })),
+    [events, allTxns],
+  )
 
   return (
     <motion.div variants={staggerContainer} initial="initial" animate="animate" className="dash-page">
@@ -381,6 +397,40 @@ export default function DashboardPage() {
                   </div>
                   <div className="dash-recent-amount dash-amount-expense">−{formatCurrency(rule.amount)}</div>
                 </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        {/* Ongoing events */}
+        {ongoingEvents.length > 0 && (
+          <motion.div className="dash-card" variants={staggerItem}>
+            <div className="dash-card-header">
+              <h2 className="dash-card-title">Ongoing events</h2>
+              <Link to="/events" className="dash-card-link"><CalendarDays size={13} /> View all</Link>
+            </div>
+            <div className="dash-recent-list">
+              {ongoingEvents.slice(0, 4).map(({ event: ev, summary, dateRange }) => (
+                <Link
+                  key={ev.id}
+                  to="/events/$eventId"
+                  params={{ eventId: ev.id }}
+                  className="dash-recent-row dash-event-row"
+                >
+                  <div className="dash-recent-cat-dot" style={{ background: ev.color_hex }} />
+                  <div className="dash-recent-info">
+                    <span className="dash-recent-desc">{ev.name}</span>
+                    <span className="dash-recent-cat">{dateRange}</span>
+                  </div>
+                  <div className="dash-event-right">
+                    <span className="dash-recent-amount dash-amount-expense">{formatCurrency(summary.totalSpent)}</span>
+                    {summary.budgetUsedPct !== null && (
+                      <span className={`dash-event-budget-pct${summary.isOverBudget ? ' dash-event-over' : ''}`}>
+                        {Math.round(summary.budgetUsedPct)}% of budget
+                      </span>
+                    )}
+                  </div>
+                </Link>
               ))}
             </div>
           </motion.div>

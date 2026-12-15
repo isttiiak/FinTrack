@@ -1,6 +1,8 @@
-import type { Transaction } from '@/types/expense.types'
+import type { Transaction, BudgetLimit } from '@/types/expense.types'
 import type { PersonLedger, LedgerPayment, Person } from '@/types/ledger.types'
 import type { Investment } from '@/types/investment.types'
+import type { FinEvent } from '@/types/event.types'
+import type { RecurringRule } from '@/types/recurring.types'
 
 // xlsx (~400 KB) is dynamically imported inside each function that needs it,
 // not at module scope — this file is imported from SettingsPage, so a
@@ -25,18 +27,76 @@ function sanitizeRow<T extends Record<string, string | number>>(row: T): T {
   return out as T
 }
 
+export function buildTransactionExportRows(transactions: Transaction[]) {
+  return transactions.map((t) => sanitizeRow({
+    Date:             t.txn_date,
+    Type:             t.type,
+    Category:         t.category?.name ?? '',
+    'Main Group':     t.category?.main_group ?? '',
+    Amount:           t.amount,
+    Description:      t.description ?? '',
+    'Payment Method': t.payment_method ?? '',
+    Account:          t.account ?? '',
+    Event:            t.event?.name ?? '',
+  }))
+}
+
+export function buildTransactionCsvText(transactions: Transaction[]): string {
+  const headers = ['Date', 'Type', 'Category', 'Main Group', 'Amount', 'Description', 'Payment Method', 'Account', 'Event']
+  const rows = transactions.map((t) => [
+    t.txn_date, t.type,
+    t.category?.name ?? '', t.category?.main_group ?? '',
+    t.amount, t.description ?? '',
+    t.payment_method ?? '', t.account ?? '',
+    t.event?.name ?? '',
+  ])
+
+  return [headers, ...rows]
+    .map((row) => row.map((cell) => `"${sanitizeSpreadsheetCell(String(cell)).replace(/"/g, '""')}"`).join(','))
+    .join('\n')
+}
+
+export function buildEventExportRows(events: FinEvent[]) {
+  return events.map((e) => sanitizeRow({
+    Name:         e.name,
+    Status:       e.status,
+    'Start Date': e.start_date,
+    'End Date':   e.end_date ?? '',
+    Budget:       e.budget ?? '',
+    Description:  e.description ?? '',
+  }))
+}
+
+export function buildBudgetExportRows(budgets: BudgetLimit[]) {
+  return budgets.map((b) => sanitizeRow({
+    Category:          b.category?.name ?? '',
+    'Main Group':      b.category?.main_group ?? '',
+    'Monthly Limit':   b.monthly_limit,
+    Rollover:          b.rollover ? 'Yes' : 'No',
+    Carryover:         b.carryover ?? 0,
+    'Effective Limit': b.effective_limit ?? b.monthly_limit,
+  }))
+}
+
+export function buildRecurringExportRows(recurringRules: RecurringRule[]) {
+  return recurringRules.map((r) => sanitizeRow({
+    Type:                r.type,
+    Category:            r.category?.name ?? '',
+    Amount:              r.amount,
+    Cadence:             r.cadence,
+    'Start Date':        r.start_date,
+    'End Date':          r.end_date ?? '',
+    'Last Materialized': r.last_materialized_date ?? '',
+    Active:              r.is_active ? 'Yes' : 'No',
+    'Payment Method':    r.payment_method ?? '',
+    Account:             r.account ?? '',
+    Description:         r.description ?? '',
+  }))
+}
+
 export async function exportTransactionsExcel(transactions: Transaction[], filename = 'fintrack-expenses') {
   const XLSX = await import('xlsx')
-  const rows = transactions.map((t) => sanitizeRow({
-    Date:           t.txn_date,
-    Type:           t.type,
-    Category:       t.category?.name ?? '',
-    'Main Group':   t.category?.main_group ?? '',
-    Amount:         t.amount,
-    Description:    t.description ?? '',
-    'Payment Method': t.payment_method ?? '',
-    Account:        t.account ?? '',
-  }))
+  const rows = buildTransactionExportRows(transactions)
 
   const wb = XLSX.utils.book_new()
   const ws = XLSX.utils.json_to_sheet(rows)
@@ -45,18 +105,7 @@ export async function exportTransactionsExcel(transactions: Transaction[], filen
 }
 
 export function exportTransactionsCSV(transactions: Transaction[], filename = 'fintrack-expenses') {
-  const headers = ['Date', 'Type', 'Category', 'Main Group', 'Amount', 'Description', 'Payment Method', 'Account']
-  const rows = transactions.map((t) => [
-    t.txn_date, t.type,
-    t.category?.name ?? '', t.category?.main_group ?? '',
-    t.amount, t.description ?? '',
-    t.payment_method ?? '', t.account ?? '',
-  ])
-
-  const csv = [headers, ...rows]
-    .map((row) => row.map((cell) => `"${sanitizeSpreadsheetCell(String(cell)).replace(/"/g, '""')}"`).join(','))
-    .join('\n')
-
+  const csv = buildTransactionCsvText(transactions)
   downloadText(csv, `${filename}.csv`, 'text/csv')
 }
 
@@ -67,21 +116,15 @@ export async function exportFullExcel(
   payments: LedgerPayment[],
   investments: Investment[],
   filename = 'fintrack-full-export',
+  events: FinEvent[] = [],
+  budgets: BudgetLimit[] = [],
+  recurringRules: RecurringRule[] = [],
 ) {
   const XLSX = await import('xlsx')
   const wb = XLSX.utils.book_new()
 
   // Sheet 1: Transactions
-  const txnRows = transactions.map((t) => sanitizeRow({
-    Date:             t.txn_date,
-    Type:             t.type,
-    Category:         t.category?.name ?? '',
-    'Main Group':     t.category?.main_group ?? '',
-    Amount:           t.amount,
-    Description:      t.description ?? '',
-    'Payment Method': t.payment_method ?? '',
-    Account:          t.account ?? '',
-  }))
+  const txnRows = buildTransactionExportRows(transactions)
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txnRows), 'Transactions')
 
   // Sheet 2: Monthly Summary
@@ -173,6 +216,15 @@ export async function exportFullExcel(
     Notes:            p.notes ?? '',
   }))
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(investmentPaymentRows), 'Investment Payments')
+
+  // Sheet 9: Events
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildEventExportRows(events)), 'Events')
+
+  // Sheet 10: Budgets
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildBudgetExportRows(budgets)), 'Budgets')
+
+  // Sheet 11: Recurring Rules
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildRecurringExportRows(recurringRules)), 'Recurring Rules')
 
   XLSX.writeFile(wb, `${filename}.xlsx`)
 }

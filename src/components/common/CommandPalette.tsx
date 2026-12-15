@@ -2,24 +2,26 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Search, Plus, Calculator, LayoutDashboard, Receipt, Users, TrendingUp, BarChart3, Repeat,
+  Search, Plus, Calculator, LayoutDashboard, Receipt, CalendarDays, Users, TrendingUp, BarChart3, Repeat,
   Database, Settings, User, ArrowUpRight, ArrowDownLeft, Home,
 } from 'lucide-react'
 import { useUIStore } from '@/stores/uiStore'
 import { useExpenses } from '@/hooks/useExpenses'
+import { useEvents } from '@/hooks/useEvents'
 import { usePersons } from '@/hooks/useLedger'
 import { useInvestments } from '@/hooks/useInvestments'
 import { searchEntities } from '@/lib/commandSearch'
+import { formatEventDateRange } from '@/lib/events'
 import { formatCurrency, formatDate, toISODateString } from '@/lib/utils'
 import './CommandPalette.css'
 
 type StaticRoute =
-  | '/dashboard' | '/expenses' | '/ledger' | '/ledger/people' | '/investments' | '/analytics' | '/household'
+  | '/dashboard' | '/expenses' | '/events' | '/ledger' | '/ledger/people' | '/investments' | '/analytics' | '/household'
   | '/settings/recurring' | '/settings/data' | '/settings' | '/profile'
 
 interface PaletteItem {
   id: string
-  group: 'Actions' | 'Transactions' | 'People' | 'Investments'
+  group: 'Actions' | 'Transactions' | 'Events' | 'People' | 'Investments'
   label: string
   hint?: string
   icon: ReactNode
@@ -58,6 +60,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
 
   // Same key as the other pages' all-time fetch, so this is normally a cache hit.
   const { data: transactions = [] } = useExpenses({ from: '2000-01-01', to: toISODateString(new Date()) })
+  const { data: events = [] } = useEvents()
   const { data: persons = [] } = usePersons()
   const { data: investments = [] } = useInvestments()
 
@@ -71,6 +74,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
         run: () => { setCalculatorOpen(true); onClose() } },
       { id: 'g-dash', group: 'Actions', label: 'Go to Dashboard', icon: <LayoutDashboard size={15} />, run: go('/dashboard') },
       { id: 'g-exp', group: 'Actions', label: 'Go to Expenses', icon: <Receipt size={15} />, run: go('/expenses') },
+      { id: 'g-events', group: 'Actions', label: 'Go to Events', icon: <CalendarDays size={15} />, run: go('/events') },
       { id: 'g-ledger', group: 'Actions', label: 'Go to Lent & Debt', icon: <Users size={15} />, run: go('/ledger') },
       { id: 'g-people', group: 'Actions', label: 'Go to People', icon: <Users size={15} />, run: go('/ledger/people') },
       { id: 'g-inv', group: 'Actions', label: 'Go to Investments', icon: <TrendingUp size={15} />, run: go('/investments') },
@@ -85,7 +89,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
     const q = query.trim().toLowerCase()
     if (!q) return actions
 
-    const found = searchEntities(query, { transactions, persons, investments })
+    const found = searchEntities(query, { transactions, persons, investments, events })
     const tokens = q.split(/\s+/)
 
     const out: PaletteItem[] = []
@@ -103,6 +107,14 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
         },
       })
     }
+    for (const e of found.events) {
+      out.push({
+        id: `e-${e.id}`, group: 'Events', label: e.name,
+        hint: formatEventDateRange(e.start_date, e.end_date),
+        icon: <CalendarDays size={15} />,
+        run: () => { navigate({ to: '/events/$eventId', params: { eventId: e.id } }); onClose() },
+      })
+    }
     for (const p of found.persons) {
       out.push({
         id: `p-${p.id}`, group: 'People', label: p.name, hint: p.relationship ?? undefined, icon: <Users size={15} />,
@@ -117,7 +129,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
       })
     }
     return [...out, ...actions.filter((a) => tokens.every((t) => a.label.toLowerCase().includes(t)))]
-  }, [query, transactions, persons, investments, navigate, onClose, setQuickAddOpen, setCalculatorOpen, setExpenseJump])
+  }, [query, transactions, events, persons, investments, navigate, onClose, setQuickAddOpen, setCalculatorOpen, setExpenseJump])
 
   // Keep the highlighted row valid as the result list changes under it.
   useEffect(() => { setActive(0) }, [query])
@@ -183,7 +195,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
           <input
             autoFocus
             className="cp-input"
-            placeholder="Search transactions, people, investments, or run a command…"
+            placeholder="Search transactions, events, people, investments, or run a command…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             role="combobox"

@@ -2,12 +2,12 @@
   <img src="public/brand/readme-header.svg" alt="FinTrack" width="340" />
 </p>
 
-> **Personal finance management — track expenses, lent & debt, and investments with AI-powered insights.**
+> **Personal finance management — track expenses, events, household splits, lent & debt, and investments with AI-powered insights.**
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-fin--track--eight--blue.vercel.app-4FA981?style=flat-square)](https://fin-track-eight-blue.vercel.app/)
-[![Version](https://img.shields.io/badge/version-1.2.0-4FA981?style=flat-square)](https://github.com/isttiiak/FinTrack/releases)
+[![Version](https://img.shields.io/badge/version-1.10.0-4FA981?style=flat-square)](https://github.com/isttiiak/FinTrack/releases)
 [![Built with React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript)](https://typescriptlang.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript)](https://typescriptlang.org)
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?style=flat-square&logo=supabase)](https://supabase.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
 
@@ -15,28 +15,45 @@
 
 ## What is FinTrack?
 
-FinTrack is an open-source personal finance app built for Bangladesh and for everyone else — especially international students and families supporting each other across borders. bKash/Nagad and ৳ work out of the box, and new accounts outside Bangladesh start with their own currency, timezone and a neutral category set. It combines expense tracking, a lent & debt ledger, an investment portfolio tracker, and a full AI assistant — all in a premium dark UI (muted Emerald & Gold) with smooth animations.
+FinTrack is an open-source personal finance app built for Bangladesh and for everyone else — especially international students and families supporting each other across borders. bKash/Nagad and ৳ work out of the box, and new accounts outside Bangladesh start with their own currency, timezone, and a neutral category set. It combines expense tracking, occasion/trip budgets, shared household expense splitting, a lent & debt ledger, an investment portfolio tracker, and a full AI assistant — all in a dark UI (muted Emerald & Gold) with smooth animations.
 
 **Everything is yours.** Your data lives in your own Supabase project. You can export it anytime, delete it anytime, and self-host the app in under 10 minutes.
 
 **Installable as an app.** FinTrack is a PWA — on mobile, open the site and choose "Add to Home Screen" (Android Chrome / iOS Safari) to install it like a native app, complete with its own icon and no browser address bar.
 
+**Try without signing up.** FinTrack includes an **Interactive Demo Mode** accessible right from the landing/login flow with seeded transactions, events, budgets, recurring rules, household splits, ledger entries, and investments — editable in-memory for the session with zero writes to Supabase.
+
 ---
 
 ## Features
 
-### 💸 Expenses
+### 💸 Expenses & Tracking Mode
 
-- Add, edit, delete transactions (Expense / Income)
+- Add, edit, and delete transactions (`Expense` / `Income`) with quick-add FAB and undo toasts
+- **Tracking Mode** — switch between **Both income & expenses** and **Expenses only** in Settings (hides income entry, summaries, and charts app-wide for students or expense-only budgets)
 - Smart category system with main groups and sub-categories
 - **AI-powered category suggestion** — type a description, Groq auto-suggests the category
-- Search, filter by category, type, payment method, and month
-- Budget limits per category with visual indicators (amber at 80%, red at 100%)
+- Search, filter by category, type, payment method, event tag, and month
+- **Budget limits & Budget Rollover** — per-category monthly spending caps (amber at 80%, red at 100%) with optional rollover carrying last month's unspent amount forward one month
+- **Recurring Rules** — schedule Daily / Weekly / Monthly / Yearly bills and income, auto-materialize due occurrences on Dashboard open (with Undo), and preview upcoming bills this month
 - No-spend streak tracker with calendar heatmap
-- CSV import with column preview and Supabase bulk insert
-- Export to Excel (multi-sheet) or CSV
+- CSV import with column preview, duplicate detection, and Supabase bulk insert
+- Export to Excel (multi-sheet full backup including Transactions with `Event`, Events, Budgets, Recurring Rules, Ledger, Persons, and Investments) or CSV
 - **Inline expression amount field** — type `60*4` directly into the Amount field and it evaluates live as you type
 - **Floating calculator** — a global, draggable calculator reachable from every page, with copy-to-clipboard
+
+### 🎉 Events (Trips, Weddings & Occasions)
+
+- Group one-off spending (trips, weddings, festivals, projects) under dedicated events with custom color, date range, and optional budget
+- **Event-scoped categories** — create categories specific to an event without cluttering your regular category list
+- **Quick-track** — log event expenses directly from `/events` or `/events/$eventId`, or tag any transaction from `ExpenseForm`
+- **Ongoing events snapshot** on the Dashboard and filterable event tags in Expenses, Analytics (`"Exclude event expenses"` toggle), AI context, Command Palette, and Excel/CSV exports
+
+### 🏠 Household (Shared Expenses & Settlements)
+
+- Create or join shared households via **invite links** or case-insensitive **invite codes**
+- Log shared expenses with equal or custom splits across household members
+- Compute **minimal settlement transfers** automatically to square up balances and record settlements
 
 ### 🏦 Lent & Debt
 
@@ -54,7 +71,7 @@ FinTrack is an open-source personal finance app built for Bangladesh and for eve
 - Payment method + account picker on every payment and return form
 - Detail page per investment with payments and returns tabs
 
-### 🤖 AI Insights (Powered by Groq — free)
+### 🤖 AI Insights (Powered by Groq — free BYOK)
 
 All features use your own free Groq API key (14,400 requests/day, no credit card):
 
@@ -71,24 +88,24 @@ All features use your own free Groq API key (14,400 requests/day, no credit card
 | **Benchmarking**              | Compares your spending with typical households where you live |
 | **Debt Payoff Strategy**      | Snowball vs Avalanche analysis from your ledger data          |
 
+### 📊 Analytics & Spending Forecast
+
+- **Spending Forecast** — end-of-month projection combining daily run-rate, remaining days, and upcoming recurring bills, plus per-category budget burn-down bars
+- **"Exclude event expenses" toggle** — strip out one-off event expenses across KPIs, charts, forecast, and AI Insights to inspect baseline spending
+- Monthly trend (12 months, expense + income lines)
+- Category donut for selected month, daily spending bars, payment method split, and budget vs actual horizontal bars
+- No-spend calendar heatmap with streak counter
+- 6 KPI cards: Spent · Income · Net · Daily avg · Yearly total · No-spend streak
+
+### ⌨️ Command Palette (`Ctrl/Cmd+K`)
+
+- Global quick-switcher searching **transactions**, **events**, **people**, **investments**, and **navigation/quick actions** (`Add expense`, `Open calculator`, route jumps)
+
 ### ⚙️ Settings & Preferences
 
 - **Data Preferences** — full CRUD for categories (tree view), payment methods, and accounts
 - Payment method smart picker: Cash → auto account · MFS/Wallet → bKash/Nagad/Rocket in Bangladesh, PayPal/Wise/Revolut elsewhere (fully editable) · Card/Bank Transfer → bank selector
-- Add custom payment methods and bank accounts
-- Budget limits management
-- CSV import with drag-and-drop
-- Full data export + account deletion (30-day soft-delete recovery)
-
-### 📊 Analytics
-
-- Monthly trend (12 months, expense + income lines)
-- Category donut for selected month
-- Daily spending bars
-- Payment method split
-- Budget vs actual horizontal bars
-- No-spend calendar heatmap with streak counter
-- 6 KPI cards: Spent · Income · Net · Daily avg · Yearly total · No-spend streak
+- Budget limits & rollover management, Recurring rules management, Tracking mode toggle, CSV import, Full Excel/CSV export, and account deletion (30-day soft-delete recovery)
 
 ---
 
@@ -96,21 +113,22 @@ All features use your own free Groq API key (14,400 requests/day, no credit card
 
 | Layer           | Tech                                                     |
 | --------------- | -------------------------------------------------------- |
-| Framework       | React 19 + Vite 6                                        |
-| Language        | TypeScript 5.7 (strict, `.tsx`/`.ts` only)               |
-| Styling         | Tailwind CSS v4 (CSS-first, no config file)              |
-| Routing         | TanStack Router v2 (type-safe)                           |
+| Framework       | React 19 + Vite 8                                        |
+| Language        | TypeScript 6 / 7 (`@typescript/native`)                  |
+| Styling         | Tailwind CSS v4 + per-component CSS files                |
+| Routing         | TanStack Router v1 (type-safe code-split routes)         |
 | Data fetching   | TanStack Query v5                                        |
 | State           | Zustand                                                  |
-| Animations      | Framer Motion v12                                        |
-| Forms           | React Hook Form v8 + Zod v4                              |
-| Charts          | Recharts                                                 |
+| Animations      | Framer Motion v14                                        |
+| Forms           | React Hook Form v7 + Zod v4                              |
+| Charts          | Recharts v3                                              |
 | Icons           | Lucide React                                             |
-| Backend         | Supabase (PostgreSQL 16 + Auth + RLS)                    |
-| AI              | Groq API (llama-3.1-8b-instant, browser-direct BYOK)     |
+| Backend         | Supabase (PostgreSQL + Auth + RLS)                       |
+| AI              | Groq API (selectable models, browser-direct BYOK)        |
 | Export          | SheetJS (Excel) + Papa Parse (CSV)                       |
 | PWA             | vite-plugin-pwa (installable, offline app-shell caching) |
-| Hosting         | Vercel                                                   |
+| Testing         | Vitest 5                                                 |
+| Hosting         | Vercel (+ `/api/keep-alive` cron endpoint)               |
 | Package manager | pnpm                                                     |
 
 ---
@@ -119,7 +137,7 @@ All features use your own free Groq API key (14,400 requests/day, no credit card
 
 ### Prerequisites
 
-- Node.js 18+, pnpm
+- Node.js 20+, pnpm
 - A [Supabase](https://supabase.com) account (free tier works)
 - A [Vercel](https://vercel.com) account (free tier works)
 
@@ -134,7 +152,7 @@ pnpm install
 ### 2. Set up Supabase
 
 1. Create a new Supabase project
-2. Go to **SQL Editor** → paste and run `supabase/migrations/001_initial_schema.sql`
+2. Go to **SQL Editor** and run **all** migrations in `supabase/migrations/` in numeric order (`001_initial_schema.sql` through `021_event_categories.sql`)
 3. Copy your project URL and anon key from **Settings → API**
 
 ### 3. Configure environment
@@ -150,6 +168,8 @@ VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-anon-key
 ```
 
+Optional for Vercel deployments: set `CRON_SECRET` in Vercel environment variables if you schedule an external cron (such as cron-job.org) to hit `GET /api/keep-alive` with `Authorization: Bearer <CRON_SECRET>` to keep a free-tier Supabase database from pausing after 7 days of inactivity.
+
 ### 4. Run locally
 
 ```bash
@@ -161,10 +181,12 @@ Visit `http://localhost:5173`
 ### 5. Deploy to Vercel
 
 ```bash
+pnpm test    # run unit tests
+pnpm lint    # verify lint passes with 0 warnings
 pnpm build   # verify it builds cleanly
 ```
 
-Then import the GitHub repo in Vercel and add the two environment variables.
+Then import the GitHub repo in Vercel and add the environment variables.
 
 ---
 
@@ -174,75 +196,108 @@ Then import the GitHub repo in Vercel and add the two environment variables.
 2. In FinTrack: **Settings → AI Insights → paste your key → Save**
 3. Navigate to **Analytics → ✨ AI Insights**
 
-Your key is stored only in your browser's localStorage — never sent to any server other than Groq directly.
+Your key is stored only in your browser's `localStorage` — never sent to any server other than Groq directly.
 
 ---
 
 ## Project Structure
 
 ```
+api/
+└── keep-alive.ts       ← Vercel serverless cron endpoint to keep Supabase awake
 src/
 ├── components/
-│   ├── ai/           ← AIHub (all 10 AI features)
-│   ├── common/       ← DeleteButton, ConfirmDialog, PaymentMethodPicker, Logo, ToastContainer
-│   ├── expenses/     ← ExpenseForm, ExpenseCard, CategoryCombobox, CategoryManagerModal
-│   ├── investments/  ← InvestmentForm, ReturnForm, InvestmentPaymentForm
-│   ├── layout/       ← AppShell, Sidebar, MobileNav
-│   └── ledger/       ← PersonCard, LedgerSummaryTab, LedgerPaymentLogs
+│   ├── ai/             ← AIHub (all 10 AI features)
+│   ├── analytics/      ← SpendingForecast (projection & budget burn-down)
+│   ├── common/         ← CommandPalette, DeleteButton, ConfirmDialog, PaymentMethodPicker, SmartAmountInput, FloatingCalculatorPanel, ToastContainer
+│   ├── events/         ← EventForm
+│   ├── expenses/       ← ExpenseForm, ExpenseCard, QuickAddFAB, CategoryCombobox, CategoryManagerModal
+│   ├── household/      ← BalanceSummary, HouseholdSetup, MembersPanel, SharedExpenseForm, SharedExpenseList, SettleForm
+│   ├── investments/    ← InvestmentForm, ReturnForm, InvestmentPaymentForm
+│   ├── layout/         ← AppShell, Sidebar, MobileNav
+│   └── ledger/         ← PersonCard, LedgerSummaryTab, LedgerPaymentLogs
 ├── hooks/
-│   ├── useAICategorySuggest.ts  ← Smart categorization
+│   ├── useAICategorySuggest.ts
+│   ├── useBudgets.ts
+│   ├── useCategories.ts
+│   ├── useDemoGuard.ts
+│   ├── useEvents.ts
 │   ├── useExpenses.ts
+│   ├── useHousehold.ts
 │   ├── useInvestments.ts
 │   ├── useLedger.ts
-│   ├── useCategories.ts
 │   ├── useNoSpendStreak.ts
-│   └── useDemoGuard.ts          ← Blocks writes in demo mode with a friendly toast
+│   ├── useRecurring.ts
+│   └── useTrackingMode.ts
 ├── lib/
-│   ├── groq.ts        ← Groq API client
-│   ├── aiContext.ts   ← AI prompt data builders
-│   ├── constants.ts   ← Payment methods, accounts, categories
-│   ├── export.ts      ← Excel + CSV export
+│   ├── aiContext.ts    ← AI prompt data builders
+│   ├── budgetRollover.ts
+│   ├── commandSearch.ts
+│   ├── constants.ts    ← Payment methods, accounts, categories
+│   ├── events.ts       ← Event summaries & date-range formatting
+│   ├── export.ts       ← Excel + CSV export
+│   ├── forecast.ts     ← End-of-month projection engine
+│   ├── groq.ts         ← Groq API client
+│   ├── household.ts    ← Split & minimal settlement math
+│   ├── recurring.ts    ← Occurrence generator
 │   └── utils.ts
 ├── pages/
+│   ├── auth/           ← Login, Signup, ForgotPassword, ResetPassword
 │   ├── AnalyticsPage.tsx
-│   ├── DataSettingsPage.tsx   ← Category/method/account CRUD
 │   ├── DashboardPage.tsx
+│   ├── DataSettingsPage.tsx
+│   ├── EventDetailPage.tsx
+│   ├── EventsPage.tsx
 │   ├── ExpensesPage.tsx
+│   ├── HouseholdPage.tsx
 │   ├── InvestmentDetailPage.tsx
 │   ├── InvestmentsPage.tsx
+│   ├── LandingPage.tsx
 │   ├── LedgerPage.tsx
+│   ├── PeoplePage.tsx
 │   ├── PersonDetailPage.tsx
+│   ├── ProfilePage.tsx
+│   ├── RecurringPage.tsx
 │   └── SettingsPage.tsx
 ├── stores/
 │   ├── authStore.ts
-│   ├── confirmStore.ts  ← Two-step delete confirmation
+│   ├── confirmStore.ts
 │   ├── demoStore.ts
 │   └── uiStore.ts
 └── types/
     ├── database.types.ts
+    ├── event.types.ts
     ├── expense.types.ts
+    ├── household.types.ts
     ├── investment.types.ts
-    └── ledger.types.ts
+    ├── ledger.types.ts
+    └── recurring.types.ts
 ```
 
 ---
 
 ## Database Schema (key tables)
 
-| Table                 | Purpose                                         |
-| --------------------- | ----------------------------------------------- |
-| `profiles`            | User profile (name, avatar, currency, timezone) |
-| `categories`          | Expense/income categories with main groups      |
-| `budget_limits`       | Monthly spend cap per category                  |
-| `transactions`        | All expense and income entries                  |
-| `persons`             | People in the lent/debt ledger                  |
-| `person_ledger`       | Individual lent/debt entries                    |
-| `ledger_payments`     | Payments against ledger entries                 |
-| `investments`         | Investment portfolio entries                    |
-| `investment_payments` | Installment payments into investments           |
-| `investment_returns`  | Returns received from investments               |
+| Table                   | Purpose                                                        |
+| ----------------------- | -------------------------------------------------------------- |
+| `profiles`              | User profile (name, currency, timezone, tracking mode)         |
+| `categories`            | Expense/income/event categories with main groups               |
+| `budget_limits`         | Monthly spend cap per category (with rollover flag)            |
+| `events`                | One-off occasions/trips with optional budget & status          |
+| `transactions`          | All expense and income entries (optionally linked to an event) |
+| `recurring_rules`       | Scheduled recurring transaction templates                      |
+| `households`            | Shared household groups and invite codes                       |
+| `household_members`     | Members belonging to a household                               |
+| `shared_expenses`       | Shared household bills and split allocations                   |
+| `household_settlements` | Recorded payments settling household balances                  |
+| `persons`               | People in the lent/debt ledger                                 |
+| `person_ledger`         | Individual lent/debt entries                                   |
+| `ledger_payments`       | Payments against ledger entries                                |
+| `investments`           | Investment portfolio entries                                   |
+| `investment_payments`   | Installment payments into investments                          |
+| `investment_returns`    | Returns received from investments                              |
 
-All tables have **Row Level Security** — users can only see their own data.
+All tables have **Row Level Security** — users can only access their own or shared household data.
 
 ---
 
@@ -250,15 +305,15 @@ All tables have **Row Level Security** — users can only see their own data.
 
 1. Fork the repo
 2. Create a branch: `git checkout -b feature/your-feature`
-3. Make your changes (TypeScript strict, `.tsx` only)
-4. Run `pnpm build` to verify it type-checks and builds cleanly
+3. Make your changes (TypeScript strict, `.tsx`/`.ts` only)
+4. Run `pnpm test && pnpm lint && pnpm build` to verify tests, linting, and build pass cleanly
 5. Open a PR
 
 ### Code conventions
 
 - No comments unless the WHY is non-obvious
-- No unused variables (TypeScript strict enforces this)
-- Inline `<style>` in components is fine (no Tailwind classes for custom UI)
+- No unused variables (TypeScript strict + ESLint enforce this)
+- Co-located component/page CSS files (matching the component/page basename)
 - All animations via Framer Motion
 - All forms via React Hook Form + Zod
 

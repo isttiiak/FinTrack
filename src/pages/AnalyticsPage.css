@@ -21,6 +21,42 @@
   color: var(--text-secondary);
   margin: 0;
 }
+.analytics-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.analytics-event-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 12px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.analytics-event-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.analytics-event-toggle-active {
+  background: rgba(79, 169, 129, 0.14);
+  border-color: rgba(79, 169, 129, 0.45);
+  color: var(--accent-teal);
+}
+.analytics-event-toggle-active:hover {
+  background: rgba(79, 169, 129, 0.2);
+  color: var(--accent-teal);
+}
 .analytics-month-picker {
   background: var(--bg-card);
   border: 1px solid var(--border);

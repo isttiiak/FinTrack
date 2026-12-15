@@ -42,6 +42,7 @@ Thumbs.db
 # Audit backlog — documents unpatched security issues on a live deployment.
 # Un-ignore once TODO.md section 2 (Security) is resolved.
 TODO.md
+ROADMAP_TODO.md
 
 # Supabase CLI scratch files — leak project ref + pooler connection string
 supabase/.temp/

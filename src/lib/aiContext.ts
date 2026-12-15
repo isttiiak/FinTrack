@@ -60,6 +60,19 @@ export function buildMonthlyContext(
     })
     .join('\n')
 
+  // Event spending breakdown (only when event-tagged expenses exist in thisTxns)
+  const eventMap: Record<string, number> = {}
+  for (const t of thisTxns) {
+    if (t.type === 'Expense' && t.event_id) {
+      const name = t.event?.name ?? 'Event'
+      eventMap[name] = (eventMap[name] ?? 0) + t.amount
+    }
+  }
+  const eventLines = Object.entries(eventMap)
+    .sort(([, a], [, b]) => b - a)
+    .map(([name, total]) => `  ${name}: ${formatCurrency(total)}`)
+    .join('\n')
+
   return `Month: ${selectedMonth}
 Total spent: ${formatCurrency(totalExpense)}
 Total income: ${formatCurrency(totalIncome)}
@@ -72,7 +85,7 @@ Monthly trend (last 4 months):
 ${trend || '  No data'}
 
 Budget performance:
-${budgetLines || '  No budgets set'}`
+${budgetLines || '  No budgets set'}${eventLines ? `\n\nEvent spending:\n${eventLines}` : ''}`
 }
 
 // ── Debt context for Feature 15 ──────────────────────────────────────────────

@@ -140,7 +140,7 @@ function FeatureCard({ icon, title, desc, onRun, children, accent = '#8A968C' }:
 interface Msg { role: 'user' | 'ai'; text: string; model?: string }
 
 // ── Main hub ──────────────────────────────────────────────────────────────────
-export default function AIHub({ selectedMonth }: { selectedMonth: string }) {
+export default function AIHub({ selectedMonth, excludeEvents = false }: { selectedMonth: string; excludeEvents?: boolean }) {
   const configured = isGroqConfigured()
   // Goal Planner's math is income-minus-expenses — meaningless with no
   // income tracked, so it's disabled rather than reworked. See TODO.md.
@@ -155,13 +155,25 @@ export default function AIHub({ selectedMonth }: { selectedMonth: string }) {
   const twelveAgo = toISODateString(new Date(selYear, selMon - 1 - 11, 1))
   const allTxnsQ = useExpenses({ from: twelveAgo, to: selectedMonthEnd })
   const thisTxnsQ = useExpenses({ from: `${selectedMonth}-01`, to: selectedMonthEnd })
-  const { data: allTxns   = [] } = allTxnsQ
-  const { data: thisTxns  = [] } = thisTxnsQ
+  const { data: rawAllTxns   = [] } = allTxnsQ
+  const { data: rawThisTxns  = [] } = thisTxnsQ
   // Weekly digest is always "the real last 7 days," independent of whatever
   // month is selected elsewhere in the hub — needs its own query since
   // allTxns above is now capped at selectedMonthEnd, which may be in the past.
   const sevenDaysAgo = (() => { const d = new Date(); d.setDate(d.getDate() - 7); return toISODateString(d) })()
-  const { data: last7DaysTxns = [] } = useExpenses({ from: sevenDaysAgo, to: toISODateString(new Date()) })
+  const { data: rawLast7DaysTxns = [] } = useExpenses({ from: sevenDaysAgo, to: toISODateString(new Date()) })
+  const allTxns = useMemo(
+    () => (excludeEvents ? rawAllTxns.filter((t) => !t.event_id) : rawAllTxns),
+    [rawAllTxns, excludeEvents],
+  )
+  const thisTxns = useMemo(
+    () => (excludeEvents ? rawThisTxns.filter((t) => !t.event_id) : rawThisTxns),
+    [rawThisTxns, excludeEvents],
+  )
+  const last7DaysTxns = useMemo(
+    () => (excludeEvents ? rawLast7DaysTxns.filter((t) => !t.event_id) : rawLast7DaysTxns),
+    [rawLast7DaysTxns, excludeEvents],
+  )
   const { data: budgetRows = [] } = useBudgets(selectedMonth)
   // AI sees the limit that applies this month, rollover included
   const budgets = useMemo(() => budgetRows.map((b) => ({ ...b, monthly_limit: b.effective_limit })), [budgetRows])
@@ -441,6 +453,7 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
           <Sparkles size={16} style={{ color: '#3E9B72' }} />
           <span className="aih-header-title">AI Insights</span>
           <span className="aih-provider-badge">Groq · {groqModelLabel(getGroqModel())}</span>
+          {excludeEvents && <span className="aih-provider-badge">Events excluded</span>}
         </div>
         <span className="aih-header-sub">Powered by Groq free tier · Click any feature to analyze</span>
       </div>
