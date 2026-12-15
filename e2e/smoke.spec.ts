@@ -33,9 +33,17 @@ test('demo-mode end-to-end smoke suite', async ({ page }) => {
   const addDialog = page.getByRole('dialog', { name: 'Add transaction' })
   await expect(addDialog).toBeVisible()
 
-  await addDialog.getByPlaceholder('0.00').fill('125*2')
+  const amountInput = addDialog.getByPlaceholder('0.00')
+  await amountInput.fill('125*2')
+  await amountInput.blur()
+  await expect(amountInput).toHaveValue('250')
+  await expect(addDialog.locator('.sai-chip-row')).toHaveCount(0)
+
   await addDialog.getByRole('button', { name: /Select category/i }).click()
-  await addDialog.getByRole('button', { name: 'Coffee' }).click()
+  await expect(addDialog.getByPlaceholder('Search categories…')).toBeVisible()
+  await addDialog.locator('.catcb-item', { hasText: 'Coffee' }).click()
+  await expect(addDialog.getByPlaceholder('Search categories…')).toBeHidden()
+
   await addDialog.getByPlaceholder('e.g. Lunch at office').fill('E2E Iced Latte')
   await addDialog.getByRole('button', { name: 'Save' }).click()
   await expect(addDialog).toBeHidden()
@@ -78,7 +86,10 @@ test('demo-mode end-to-end smoke suite', async ({ page }) => {
   const hhDialog = page.getByRole('dialog', { name: 'Add shared expense' })
   await expect(hhDialog).toBeVisible()
   await hhDialog.locator('#hx-desc').fill('E2E Shared Groceries')
-  await hhDialog.locator('#hx-amount').fill('90')
+  const hhAmountInput = hhDialog.locator('#hx-amount')
+  await hhAmountInput.fill('90')
+  await hhAmountInput.blur()
+  await expect(hhDialog.locator('.sai-chip-row')).toHaveCount(0)
   await hhDialog.getByRole('button', { name: 'Add expense' }).click()
   await expect(hhDialog).toBeHidden()
 
