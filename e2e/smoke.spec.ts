@@ -79,7 +79,9 @@ test('demo-mode end-to-end smoke suite', async ({ page }) => {
   // 5. Household shared expense
   await mainNav.getByRole('link', { name: 'Household' }).click()
   await expect(page).toHaveURL(/\/household$/)
-  await expect(page.getByRole('heading', { name: 'Household' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Household Hub' })).toBeVisible()
+  await page.locator('.hh-hub-card-link').first().click()
+  await expect(page).toHaveURL(/\/household\/[^/]+$/)
   await expect(page.getByText('September rent')).toBeVisible()
 
   await page.getByRole('button', { name: /Add expense/i }).click()

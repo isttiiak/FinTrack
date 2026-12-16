@@ -1,8 +1,25 @@
+export type HouseholdRole = 'owner' | 'admin' | 'member'
+export type HouseholdStatus = 'active' | 'disabled'
+export type MemberStatus = 'active' | 'left' | 'removed'
+export type SettlementStatus = 'pending' | 'verified' | 'rejected' | 'cancelled' | 'voided'
+export type PaymentRequestStatus = 'open' | 'fulfilled' | 'declined' | 'cancelled'
+export type EditRequestStatus = 'pending' | 'approved' | 'declined' | 'consumed'
+export type WhoCanLogForOthers = 'admins_only' | 'everyone'
+
 export interface Household {
   id: string
   name: string
   currency: string
   invite_code: string
+  color_hex: string
+  description: string | null
+  monthly_budget: number | null
+  status: HouseholdStatus
+  disabled_at: string | null
+  disabled_by: string | null
+  invite_enabled: boolean
+  members_can_invite: boolean
+  who_can_log_for_others: WhoCanLogForOthers
   created_by: string | null
   created_at: string
 }
@@ -13,7 +30,12 @@ export interface HouseholdMember {
   // null = a named placeholder with no account (yet)
   user_id: string | null
   name: string
-  role: 'owner' | 'member'
+  role: HouseholdRole
+  status: MemberStatus
+  left_at: string | null
+  color_hex: string
+  payout_info: string | null
+  default_split_weight: number
   created_at: string
 }
 
@@ -31,6 +53,11 @@ export interface SharedExpense {
   category: string | null
   expense_date: string
   notes: string | null
+  payment_method: string | null
+  receipt_path: string | null
+  grace_until: string | null
+  updated_at: string | null
+  updated_by: string | null
   created_by: string | null
   created_at: string
   splits: ExpenseSplit[]
@@ -44,7 +71,76 @@ export interface HouseholdSettlement {
   amount: number
   settled_on: string
   note: string | null
+  status: SettlementStatus
+  payment_method: string | null
+  reference_code: string | null
+  receipt_path: string | null
+  verified_by: string | null
+  verified_at: string | null
+  rejection_reason: string | null
+  voided_by: string | null
+  voided_at: string | null
+  void_reason: string | null
+  verified_by_proxy: boolean
+  request_id: string | null
   created_by: string | null
+  created_at: string
+}
+
+export interface HouseholdCategory {
+  id: string
+  household_id: string
+  name: string
+  is_default: boolean
+  created_by: string | null
+  created_at: string
+}
+
+export interface HouseholdPaymentMethod {
+  id: string
+  household_id: string
+  name: string
+  is_default: boolean
+  created_by: string | null
+  created_at: string
+}
+
+export interface PaymentRequest {
+  id: string
+  household_id: string
+  from_member: string
+  to_member: string
+  amount: number
+  note: string | null
+  status: PaymentRequestStatus
+  created_by: string | null
+  created_at: string
+  resolved_at: string | null
+}
+
+export interface ExpenseEditRequest {
+  id: string
+  household_id: string
+  expense_id: string
+  requested_by_member: string
+  reason: string
+  status: EditRequestStatus
+  reviewed_by_member: string | null
+  review_note: string | null
+  created_at: string
+  reviewed_at: string | null
+}
+
+export interface HouseholdActivity {
+  id: string
+  household_id: string
+  actor_member_id: string | null
+  actor_name: string
+  action: string
+  entity_type: string
+  entity_id: string | null
+  summary: string
+  metadata: Record<string, unknown>
   created_at: string
 }
 
@@ -53,6 +149,21 @@ export interface HouseholdDetail {
   members: HouseholdMember[]
   expenses: SharedExpense[]
   settlements: HouseholdSettlement[]
+  categories: HouseholdCategory[]
+  paymentMethods: HouseholdPaymentMethod[]
+  paymentRequests: PaymentRequest[]
+  editRequests: ExpenseEditRequest[]
+  activity: HouseholdActivity[]
+}
+
+export interface HouseholdHubSummary {
+  household: Household
+  myMemberId: string | null
+  myRole: HouseholdRole
+  myBalance: number
+  activeMembers: HouseholdMember[]
+  expenseCount: number
+  pendingActionCount: number
 }
 
 export interface SharedExpenseInput {
@@ -64,5 +175,7 @@ export interface SharedExpenseInput {
   category: string | null
   expense_date: string
   notes: string | null
+  payment_method?: string | null
+  receipt_path?: string | null
   splits: ExpenseSplit[]
 }

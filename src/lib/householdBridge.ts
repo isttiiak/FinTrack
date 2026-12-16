@@ -1,6 +1,6 @@
 import { round2 } from '@/lib/utils'
 import type { Category, Transaction } from '@/types/expense.types'
-import type { ExpenseSplit } from '@/types/household.types'
+import type { ExpenseSplit, HouseholdSettlement } from '@/types/household.types'
 
 export type SettlementDirection = 'paid' | 'received'
 export type PersonalTxnPayload = Omit<Transaction, 'id' | 'user_id' | 'created_at' | 'category' | 'event'>
@@ -121,6 +121,25 @@ export function getSettlementDirection(
   if (fromMemberId === meId) return 'paid'
   if (toMemberId === meId) return 'received'
   return null
+}
+
+/**
+ * Security Invariant 10: Personal Expenses bridge sync is permitted ONLY for
+ * verified settlements involving the signed-in member with matching currencies.
+ */
+export function canSyncSettlementToPersonal(params: {
+  settlement: Pick<HouseholdSettlement, 'status' | 'from_member' | 'to_member'>
+  meId: string | null
+  householdCurrency: string
+  activeCurrency: string
+  isExpensesOnly?: boolean
+}): boolean {
+  if (params.settlement.status !== 'verified') return false
+  if (!isCurrencyCompatible(params.householdCurrency, params.activeCurrency)) return false
+  const dir = getSettlementDirection(params.settlement.from_member, params.settlement.to_member, params.meId)
+  if (!dir) return false
+  if (dir === 'received' && params.isExpensesOnly) return false
+  return true
 }
 
 /**

@@ -5,12 +5,33 @@
 
 const LS_PENDING = 'fintrack_pending_invite'
 
-// Invite codes are lowercase hex. Accepts a pasted invite link too, and
-// forgives the capital first letter phone keyboards add.
+export const INVITE_CODE_REGEX = /^[a-z0-9][a-z0-9-]{4,22}[a-z0-9]$/
+
+// Invite codes are lowercase alphanumeric (plus hyphens for custom codes).
+// Accepts a pasted invite link too, and forgives the capital first letter
+// phone keyboards add.
 export function normalizeInviteCode(input: string): string {
   const trimmed = input.trim()
   const fromLink = /[?&]join=([^&#\s]+)/.exec(trimmed)?.[1]
-  return (fromLink ?? trimmed).toLowerCase().replace(/[^a-z0-9]/g, '')
+  let raw = fromLink ?? trimmed
+  try {
+    raw = decodeURIComponent(raw)
+  } catch {
+    // Keep raw string if malformed URI sequence
+  }
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-{2,}/g, '-')
+}
+
+export function isValidInviteCode(code: string): boolean {
+  return INVITE_CODE_REGEX.test(code)
+}
+
+export function generateRandomInviteCode(): string {
+  return crypto.randomUUID().replace(/-/g, '').slice(0, 10)
 }
 
 export function inviteLink(code: string): string {
