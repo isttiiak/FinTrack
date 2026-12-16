@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildPersonalTxnFromSettlement,
   buildPersonalTxnFromSharedExpense,
+  canSyncSettlementToPersonal,
   getMyShare,
   getSettlementDirection,
   isCurrencyCompatible,
@@ -272,5 +273,52 @@ describe('demoStore household personal link lifecycle', () => {
     expect(useDemoStore.getState().households[DEMO_HOUSEHOLD.household.id]).toBeDefined()
 
     store.exitDemo()
+  })
+})
+
+describe('canSyncSettlementToPersonal (verified-only invariant)', () => {
+  it('blocks pending, rejected, cancelled, and voided settlements from syncing to Personal Expenses', () => {
+    for (const status of ['pending', 'rejected', 'cancelled', 'voided'] as const) {
+      expect(
+        canSyncSettlementToPersonal({
+          settlement: { status, from_member: 'me', to_member: 'other' },
+          meId: 'me',
+          householdCurrency: 'BDT',
+          activeCurrency: 'BDT',
+        }),
+      ).toBe(false)
+    }
+  })
+
+  it('allows verified settlements when currency matches and tracking mode permits', () => {
+    expect(
+      canSyncSettlementToPersonal({
+        settlement: { status: 'verified', from_member: 'me', to_member: 'other' },
+        meId: 'me',
+        householdCurrency: 'BDT',
+        activeCurrency: 'BDT',
+      }),
+    ).toBe(true)
+
+    // Receiver cannot sync Income when user is in Expenses-only mode
+    expect(
+      canSyncSettlementToPersonal({
+        settlement: { status: 'verified', from_member: 'other', to_member: 'me' },
+        meId: 'me',
+        householdCurrency: 'BDT',
+        activeCurrency: 'BDT',
+        isExpensesOnly: true,
+      }),
+    ).toBe(false)
+
+    // Currency mismatch blocks sync
+    expect(
+      canSyncSettlementToPersonal({
+        settlement: { status: 'verified', from_member: 'me', to_member: 'other' },
+        meId: 'me',
+        householdCurrency: 'GBP',
+        activeCurrency: 'BDT',
+      }),
+    ).toBe(false)
   })
 })

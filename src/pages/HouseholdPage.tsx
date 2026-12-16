@@ -1,257 +1,322 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Home, Plus } from 'lucide-react'
+import { Archive, Home, KeyRound, Plus, Settings, Share2 } from 'lucide-react'
 import ErrorBanner from '@/components/common/ErrorBanner'
 import { SkeletonList } from '@/components/common/SkeletonCard'
-import BalanceSummary from '@/components/household/BalanceSummary'
-import { SharedExpenseList, SettlementList } from '@/components/household/SharedExpenseList'
-import MembersPanel from '@/components/household/MembersPanel'
-import SharedExpenseForm from '@/components/household/SharedExpenseForm'
-import SettleForm from '@/components/household/SettleForm'
-import HouseholdSetup from '@/components/household/HouseholdSetup'
-import {
-  useHouseholds, useHouseholdDetail, useMyMemberId, isHouseholdSchemaMissing,
-  useDeleteSharedExpense, useDeleteSettlement, useRemoveMember, useDeleteHousehold,
-} from '@/hooks/useHousehold'
-import { computeBalances, suggestSettlements, formatMoney } from '@/lib/household'
-import { useConfirmStore } from '@/stores/confirmStore'
+import CreateHouseholdModal from '@/components/household/CreateHouseholdModal'
+import JoinHouseholdModal from '@/components/household/JoinHouseholdModal'
+import ShareHouseholdModal from '@/components/household/ShareHouseholdModal'
+import { isHouseholdSchemaMissing, useHouseholdHubSummaries } from '@/hooks/useHousehold'
+import { canShareHouseholdInvite, formatMoney, isHouseholdAdminRole } from '@/lib/household'
+import { clearPendingInvite, getPendingInvite, inviteCodeFromUrl } from '@/lib/householdInvite'
 import { fadeUp } from '@/lib/animations'
-import { cn } from '@/lib/utils'
-import { inviteCodeFromUrl, getPendingInvite, clearPendingInvite } from '@/lib/householdInvite'
-import type { HouseholdMember, HouseholdSettlement, SharedExpense } from '@/types/household.types'
+import type { HouseholdHubSummary } from '@/types/household.types'
 import '@/components/household/Household.css'
 
-type Tab = 'expenses' | 'payments' | 'members'
+function roleLabel(role: HouseholdHubSummary['myRole']): string {
+  if (role === 'owner') return 'Owner'
+  if (role === 'admin') return 'Admin'
+  return 'Member'
+}
 
 export default function HouseholdPage() {
-  const householdsQ = useHouseholds()
-  const { data: households = [] } = householdsQ
-
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  // Opened from an invite link (directly, or stashed across login)
-  const [inviteCode] = useState(() => inviteCodeFromUrl() ?? getPendingInvite())
-  const [showSetup, setShowSetup] = useState(!!inviteCode)
   const navigate = useNavigate()
+  const hubQ = useHouseholdHubSummaries()
+  const summaries = useMemo(() => hubQ.data ?? [], [hubQ.data])
+
+  const [inviteCode] = useState(() => inviteCodeFromUrl() ?? getPendingInvite())
+  const [showJoin, setShowJoin] = useState(Boolean(inviteCode))
+  const [showCreate, setShowCreate] = useState(false)
+  const [sharingHouseholdId, setSharingHouseholdId] = useState<string | null>(null)
+  const [shareFromCreate, setShareFromCreate] = useState(false)
+
   useEffect(() => {
     if (!inviteCode) return
     clearPendingInvite()
-    // Drop ?join= from the address bar so a refresh doesn't re-open the join step
     if (window.location.search) navigate({ to: '/household', replace: true })
   }, [inviteCode, navigate])
-  const [tab, setTab] = useState<Tab>('expenses')
-  const [expenseForm, setExpenseForm] = useState<{ editing: SharedExpense | null } | null>(null)
-  const [settleForm, setSettleForm] = useState<{ initial?: { from: string; to: string; amount: number }; editing?: HouseholdSettlement | null } | null>(null)
 
-  const activeId = households.some((h) => h.id === selectedId) ? selectedId : households[0]?.id ?? null
-  const detailQ = useHouseholdDetail(activeId)
-  const detail = detailQ.data
-  const meId = useMyMemberId(detail?.members)
-  const isOwner = !!detail && detail.members.find((m) => m.id === meId)?.role === 'owner'
+  const activeHouseholds = useMemo(
+    () => summaries.filter((s) => s.household.status === 'active'),
+    [summaries],
+  )
+  const archivedHouseholds = useMemo(
+    () => summaries.filter((s) => s.household.status === 'disabled'),
+    [summaries],
+  )
 
-  const { mutateAsync: deleteExpense } = useDeleteSharedExpense()
-  const { mutateAsync: deleteSettlement } = useDeleteSettlement()
-  const { mutateAsync: removeMember } = useRemoveMember()
-  const { mutateAsync: deleteHousehold } = useDeleteHousehold()
-  const confirm = useConfirmStore((s) => s.confirm)
+  // Group net balances by currency across active households so mixed currencies
+  // are never summed together.
+  const globalStats = useMemo(() => {
+    const owedToYou = new Map<string, number>()
+    const youOwe = new Map<string, number>()
+    let pendingActions = 0
 
-  const { balances, suggestions } = useMemo(() => {
-    if (!detail) return { balances: new Map<string, number>(), suggestions: [] }
-    const b = computeBalances(detail.members.map((m) => m.id), detail.expenses, detail.settlements)
-    return { balances: b, suggestions: suggestSettlements(b) }
-  }, [detail])
+    for (const s of activeHouseholds) {
+      pendingActions += s.pendingActionCount
+      if (s.myBalance > 0) {
+        owedToYou.set(s.household.currency, (owedToYou.get(s.household.currency) ?? 0) + s.myBalance)
+      } else if (s.myBalance < 0) {
+        youOwe.set(s.household.currency, (youOwe.get(s.household.currency) ?? 0) + -s.myBalance)
+      }
+    }
 
-  const schemaMissing = isHouseholdSchemaMissing(householdsQ.error)
+    const formatTotals = (map: Map<string, number>) => {
+      if (map.size === 0) return 'Settled'
+      return [...map.entries()].map(([cur, amt]) => formatMoney(amt, cur)).join(' · ')
+    }
 
-  async function handleDeleteExpense(e: SharedExpense) {
-    if (!detail) return
-    const ok = await confirm({
-      title: 'Delete this expense?',
-      description: 'It will be removed for everyone in the household and balances will update.',
-      itemName: `${e.description} — ${formatMoney(e.amount, detail.household.currency)}`,
-      confirmLabel: 'Delete expense',
-    })
-    if (!ok) return
-    try { await deleteExpense({ id: e.id, household_id: e.household_id }) } catch { /* toast from hook */ }
-  }
+    return {
+      owedToYouText: formatTotals(owedToYou),
+      youOweText: formatTotals(youOwe),
+      hasOwedToYou: owedToYou.size > 0,
+      hasYouOwe: youOwe.size > 0,
+      pendingActions,
+    }
+  }, [activeHouseholds])
 
-  async function handleDeleteSettlement(s: HouseholdSettlement) {
-    if (!detail) return
-    const ok = await confirm({
-      title: 'Delete this payment?',
-      description: 'Balances will go back to what they were before it was recorded.',
-      itemName: formatMoney(s.amount, detail.household.currency),
-      confirmLabel: 'Delete payment',
-    })
-    if (!ok) return
-    try { await deleteSettlement({ id: s.id, household_id: s.household_id }) } catch { /* toast from hook */ }
-  }
+  const sharingSummary = sharingHouseholdId
+    ? summaries.find((s) => s.household.id === sharingHouseholdId) ?? null
+    : null
 
-  async function handleLeave(m: HouseholdMember) {
-    if (!detail) return
-    const ok = await confirm({
-      title: 'Leave this household?',
-      description: 'You will lose access to its expenses. Your name stays on past expenses.',
-      itemName: detail.household.name,
-      confirmLabel: 'Leave household',
-    })
-    if (!ok) return
-    try {
-      await removeMember({ id: m.id, household_id: m.household_id })
-      setSelectedId(null)
-    } catch { /* toast from hook */ }
-  }
+  const schemaMissing = isHouseholdSchemaMissing(hubQ.error)
 
-  async function handleDeleteHousehold() {
-    if (!detail) return
-    const ok = await confirm({
-      title: 'Delete this household?',
-      description: 'Every shared expense, payment and member is permanently deleted for everyone in it.',
-      itemName: detail.household.name,
-      confirmLabel: 'Delete household',
-    })
-    if (!ok) return
-    try {
-      await deleteHousehold({ household_id: detail.household.id })
-      setSelectedId(null)
-    } catch { /* toast from hook */ }
+  function renderCard(summary: HouseholdHubSummary) {
+    const { household: h, myRole, myBalance, activeMembers, expenseCount, pendingActionCount } = summary
+    const isArchived = h.status === 'disabled'
+    const canShare = !isArchived && canShareHouseholdInvite(myRole, h.members_can_invite)
+    const visibleMembers = activeMembers.slice(0, 5)
+    const extraCount = Math.max(0, activeMembers.length - visibleMembers.length)
+
+    return (
+      <div
+        key={h.id}
+        className={`hh-hub-card ${isArchived ? 'hh-hub-card-archived' : ''}`}
+        style={{ '--hh-accent': h.color_hex } as React.CSSProperties}
+      >
+        <div className="hh-hub-card-top">
+          <Link to="/household/$householdId" params={{ householdId: h.id }} className="hh-hub-card-link">
+            <div className="hh-hub-card-title-row">
+              <span className="hh-hub-card-name">{h.name}</span>
+              <span className="hh-badge">{h.currency}</span>
+              <span className="hh-badge">{roleLabel(myRole)}</span>
+              {isArchived && <span className="hh-badge hh-badge-closed">Closed</span>}
+              {pendingActionCount > 0 && (
+                <span className="hh-badge hh-badge-action">
+                  {pendingActionCount} action{pendingActionCount === 1 ? '' : 's'}
+                </span>
+              )}
+            </div>
+            <div className="hh-hub-card-desc">
+              {h.description || `${activeMembers.length} member${activeMembers.length === 1 ? '' : 's'} · ${expenseCount} expense${expenseCount === 1 ? '' : 's'}`}
+            </div>
+          </Link>
+
+          <div className="hh-hub-card-actions">
+            {canShare && (
+              <button
+                type="button"
+                className="hh-icon-btn"
+                title="Share invite"
+                aria-label={`Share ${h.name}`}
+                onClick={() => { setShareFromCreate(false); setSharingHouseholdId(h.id) }}
+              >
+                <Share2 size={14} />
+              </button>
+            )}
+            <Link
+              to="/household/$householdId/settings"
+              params={{ householdId: h.id }}
+              className="hh-icon-btn"
+              title="Household settings"
+              aria-label={`${h.name} settings`}
+            >
+              <Settings size={14} />
+            </Link>
+          </div>
+        </div>
+
+        <div className="hh-hub-card-footer">
+          <div className="hh-avatar-stack" aria-label={`${activeMembers.length} active members`}>
+            {visibleMembers.map((m) => (
+              <span
+                key={m.id}
+                className="hh-avatar-chip"
+                style={{ background: m.color_hex }}
+                title={m.name}
+              >
+                {m.name.slice(0, 1).toUpperCase()}
+              </span>
+            ))}
+            {extraCount > 0 && (
+              <span className="hh-avatar-chip hh-avatar-more">+{extraCount}</span>
+            )}
+          </div>
+
+          <Link
+            to="/household/$householdId"
+            params={{ householdId: h.id }}
+            className={`hh-hub-balance ${myBalance > 0 ? 'hh-pos' : myBalance < 0 ? 'hh-neg' : 'hh-zero'}`}
+            style={{ textDecoration: 'none' }}
+          >
+            {myBalance > 0
+              ? `Owed ${formatMoney(myBalance, h.currency)}`
+              : myBalance < 0
+                ? `You owe ${formatMoney(-myBalance, h.currency)}`
+                : 'Settled up'}
+          </Link>
+        </div>
+      </div>
+    )
   }
 
   return (
     <motion.div className="hh-page" variants={fadeUp} initial="initial" animate="animate">
       <div className="hh-header">
         <div>
-          <h1 className="page-title">Household</h1>
-          <p className="page-subtitle">Split shared costs with family or flatmates</p>
+          <h1 className="page-title">Household Hub</h1>
+          <p className="page-subtitle">Shared spaces for family, flatmates, and group trips</p>
         </div>
-        {detail && !showSetup && (
-          <div className="hh-header-actions">
-            {households.length > 1 && (
-              <select className="hh-switch" value={activeId ?? ''} onChange={(e) => setSelectedId(e.target.value)} aria-label="Household">
-                {households.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
-              </select>
-            )}
-            <button className="hh-ghost-btn" onClick={() => setShowSetup(true)}>New / join</button>
-            <button className="btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }} onClick={() => setExpenseForm({ editing: null })}>
-              <Plus size={15} /> Add expense
-            </button>
-          </div>
-        )}
+        <div className="hh-header-actions">
+          <button
+            type="button"
+            className="hh-ghost-btn"
+            onClick={() => setShowJoin(true)}
+          >
+            <KeyRound size={15} /> Join household
+          </button>
+          <button
+            type="button"
+            className="btn-primary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            onClick={() => setShowCreate(true)}
+          >
+            <Plus size={15} /> Create household
+          </button>
+        </div>
       </div>
 
       {schemaMissing && (
         <div className="hh-panel">
           <h2 className="hh-panel-title">Household mode isn’t set up on this database yet</h2>
-          <p className="hh-note">Run <code>supabase/migrations/012_households.sql</code> in the Supabase SQL Editor, then reload.</p>
+          <p className="hh-note">
+            Run <code>supabase/migrations/012_households.sql</code> and <code>024_household_v2.sql</code>, then reload.
+          </p>
         </div>
       )}
-      {householdsQ.isError && !schemaMissing && <ErrorBanner onRetry={() => householdsQ.refetch()} />}
-      {detailQ.isError && <ErrorBanner onRetry={() => detailQ.refetch()} />}
 
-      {!schemaMissing && householdsQ.isLoading && <SkeletonList count={3} />}
+      {hubQ.isError && !schemaMissing && <ErrorBanner onRetry={() => hubQ.refetch()} />}
 
-      {!schemaMissing && !householdsQ.isLoading && !householdsQ.isError && (households.length === 0 || showSetup) && (
-        <>
-          {households.length === 0 && (
-            <div className="hh-empty" style={{ padding: '8px 0 0' }}>
-              <Home size={36} style={{ opacity: 0.6, marginBottom: 8 }} />
-              <div>You’re not in a household yet.</div>
-            </div>
-          )}
-          <HouseholdSetup initialCode={inviteCode} onDone={(id) => { if (id) setSelectedId(id); setShowSetup(false) }} />
-          {showSetup && households.length > 0 && <button className="hh-ghost-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setShowSetup(false)}>Cancel</button>}
-        </>
+      {!schemaMissing && hubQ.isLoading && <SkeletonList count={3} />}
+
+      {!schemaMissing && !hubQ.isLoading && !hubQ.isError && summaries.length === 0 && (
+        <div className="hh-panel" style={{ alignItems: 'center', textAlign: 'center', padding: '32px 20px' }}>
+          <Home size={36} style={{ opacity: 0.6 }} />
+          <div>
+            <strong style={{ display: 'block', marginBottom: 4, color: 'var(--text-primary)' }}>
+              You’re not in any household yet
+            </strong>
+            <p className="hh-note">
+              Create a shared household for your flat or family, or join an existing one with an invite code.
+            </p>
+          </div>
+          <div className="hh-inline hh-inline-wrap" style={{ marginTop: 6 }}>
+            <button type="button" className="hh-ghost-btn" onClick={() => setShowJoin(true)}>
+              <KeyRound size={14} /> Join with code
+            </button>
+            <button type="button" className="btn-primary" onClick={() => setShowCreate(true)}>
+              <Plus size={14} /> Create household
+            </button>
+          </div>
+        </div>
       )}
 
-      {detailQ.isLoading && activeId && !showSetup && <SkeletonList count={4} />}
-
-      {detail && !showSetup && (
+      {!schemaMissing && !hubQ.isLoading && !hubQ.isError && summaries.length > 0 && (
         <>
-          <BalanceSummary
-            household={detail.household}
-            members={detail.members}
-            balances={balances}
-            meId={meId}
-            suggestions={suggestions}
-            expenseCount={detail.expenses.length}
-            onRecord={(initial) => setSettleForm({ initial })}
-          />
-          {detail.members.length === 1 && (
-            <p className="hh-note">You’re the only member so far. Add a family member or flatmate under <strong>Members</strong> to start splitting.</p>
-          )}
-
-          <div className="hh-tabs" role="tablist">
-            {([['expenses', 'Expenses'], ['payments', 'Payments'], ['members', `Members (${detail.members.length})`]] as const).map(([key, label]) => (
-              <button key={key} role="tab" aria-selected={tab === key} className={cn('hh-tab', tab === key && 'hh-tab-active')} onClick={() => setTab(key)}>
-                {label}
-              </button>
-            ))}
-            {tab === 'payments' && (
-              <button
-                className="hh-ghost-btn"
-                style={{ marginLeft: 'auto' }}
-                disabled={detail.members.length < 2}
-                title={detail.members.length < 2 ? 'Add at least one more member to record a payment' : undefined}
-                onClick={() => setSettleForm({})}
-              >
-                Record payment
-              </button>
-            )}
+          <div className="hh-hub-summary">
+            <div className="hh-hub-stat">
+              <span className="hh-hub-stat-label">Owed to you</span>
+              <span className={`hh-hub-stat-val ${globalStats.hasOwedToYou ? 'hh-pos' : ''}`}>
+                {globalStats.owedToYouText}
+              </span>
+            </div>
+            <div className="hh-hub-stat">
+              <span className="hh-hub-stat-label">You owe</span>
+              <span className={`hh-hub-stat-val ${globalStats.hasYouOwe ? 'hh-neg' : ''}`}>
+                {globalStats.youOweText}
+              </span>
+            </div>
+            <div className="hh-hub-stat">
+              <span className="hh-hub-stat-label">Pending actions</span>
+              <span className="hh-hub-stat-val" style={{ color: globalStats.pendingActions > 0 ? '#f59e0b' : undefined }}>
+                {globalStats.pendingActions}
+              </span>
+            </div>
           </div>
 
-          {tab === 'expenses' && (
-            <SharedExpenseList
-              expenses={detail.expenses}
-              members={detail.members}
-              meId={meId}
-              currency={detail.household.currency}
-              onEdit={(e) => setExpenseForm({ editing: e })}
-              onDelete={handleDeleteExpense}
-            />
+          {activeHouseholds.length > 0 && (
+            <>
+              <div className="hh-section-head">
+                <h2 className="hh-section-title">Active Households ({activeHouseholds.length})</h2>
+              </div>
+              <div className="hh-hub-grid">
+                {activeHouseholds.map(renderCard)}
+              </div>
+            </>
           )}
-          {tab === 'payments' && (
-            <SettlementList
-              settlements={detail.settlements}
-              members={detail.members}
-              meId={meId}
-              currency={detail.household.currency}
-              onEdit={(s) => setSettleForm({ editing: s })}
-              onDelete={handleDeleteSettlement}
-            />
-          )}
-          {tab === 'members' && (
-            <MembersPanel
-              household={detail.household}
-              members={detail.members}
-              meId={meId}
-              isOwner={isOwner}
-              onLeave={handleLeave}
-              onDeleteHousehold={handleDeleteHousehold}
-            />
+
+          {archivedHouseholds.length > 0 && (
+            <>
+              <div className="hh-section-head" style={{ marginTop: 8 }}>
+                <h2 className="hh-section-title">
+                  <Archive size={12} style={{ verticalAlign: -2, marginRight: 5 }} />
+                  Closed / Archived Households ({archivedHouseholds.length})
+                </h2>
+              </div>
+              <div className="hh-hub-grid">
+                {archivedHouseholds.map(renderCard)}
+              </div>
+            </>
           )}
         </>
       )}
 
       <AnimatePresence>
-        {detail && expenseForm && (
-          <SharedExpenseForm
-            key={expenseForm.editing?.id ?? 'new'}
-            household={detail.household}
-            members={detail.members}
-            meId={meId}
-            editing={expenseForm.editing}
-            onClose={() => setExpenseForm(null)}
+        {showCreate && (
+          <CreateHouseholdModal
+            onClose={() => setShowCreate(false)}
+            onCreated={(id) => {
+              setShowCreate(false)
+              setShareFromCreate(true)
+              setSharingHouseholdId(id)
+            }}
           />
         )}
-        {detail && settleForm && (
-          <SettleForm
-            key={settleForm.editing?.id ?? 'new'}
-            household={detail.household}
-            members={detail.members}
-            meId={meId}
-            initial={settleForm.initial}
-            editing={settleForm.editing}
-            onClose={() => setSettleForm(null)}
+        {showJoin && (
+          <JoinHouseholdModal
+            initialCode={inviteCode}
+            onClose={() => setShowJoin(false)}
+            onJoined={(id) => {
+              setShowJoin(false)
+              navigate({ to: '/household/$householdId', params: { householdId: id } })
+            }}
+          />
+        )}
+        {sharingSummary && (
+          <ShareHouseholdModal
+            key={sharingSummary.household.id}
+            household={sharingSummary.household}
+            isAdmin={isHouseholdAdminRole(sharingSummary.myRole)}
+            onClose={() => { setSharingHouseholdId(null); setShareFromCreate(false) }}
+            onOpenWorkspace={shareFromCreate
+              ? () => {
+                  const id = sharingSummary.household.id
+                  setSharingHouseholdId(null)
+                  setShareFromCreate(false)
+                  navigate({ to: '/household/$householdId', params: { householdId: id } })
+                }
+              : undefined}
           />
         )}
       </AnimatePresence>

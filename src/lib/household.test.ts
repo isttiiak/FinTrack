@@ -1,5 +1,21 @@
 import { describe, it, expect } from 'vitest'
-import { splitEqual, computeBalances, suggestSettlements, positionOn, formatMoney } from '@/lib/household'
+import {
+  splitEqual,
+  computeBalances,
+  computePendingTotals,
+  suggestSettlements,
+  positionOn,
+  formatMoney,
+  isHouseholdAdminRole,
+  canManageHouseholdRoles,
+  canShareHouseholdInvite,
+  canRemoveHouseholdMember,
+  canLogExpenseForOthers,
+  computePairwiseOwed,
+  formatGraceRemaining,
+  getExpenseEditAccess,
+  getExpenseGraceRemainingMs,
+} from '@/lib/household'
 import { DEMO_HOUSEHOLD, DEMO_MEMBER_ID } from '@/lib/demoHousehold'
 import { useDemoStore } from '@/stores/demoStore'
 
@@ -31,16 +47,24 @@ describe('computeBalances', () => {
     expect(b.get('c')).toBe(-30)
   })
 
-  it('nets opposing expenses and applies settlements', () => {
+  it('nets opposing expenses and applies verified settlements only', () => {
     const expenses = [
       { paid_by: 'a', amount: 100, splits: [{ member_id: 'a', share: 50 }, { member_id: 'b', share: 50 }] },
       { paid_by: 'b', amount: 40, splits: [{ member_id: 'a', share: 20 }, { member_id: 'b', share: 20 }] },
     ]
-    // b owes a 50, a owes b 20 → b owes a 30
-    const before = computeBalances(['a', 'b'], expenses, [])
+    const before = computeBalances(['a', 'b'], expenses, [
+      { from_member: 'b', to_member: 'a', amount: 30, status: 'pending' },
+      { from_member: 'b', to_member: 'a', amount: 30, status: 'rejected' },
+      { from_member: 'b', to_member: 'a', amount: 30, status: 'cancelled' },
+      { from_member: 'b', to_member: 'a', amount: 30, status: 'voided' },
+    ])
+    // Non-verified settlements must NEVER alter balances
     expect(before.get('a')).toBe(30)
     expect(before.get('b')).toBe(-30)
-    const after = computeBalances(['a', 'b'], expenses, [{ from_member: 'b', to_member: 'a', amount: 30 }])
+
+    const after = computeBalances(['a', 'b'], expenses, [
+      { from_member: 'b', to_member: 'a', amount: 30, status: 'verified' },
+    ])
     expect(after.get('a')).toBe(0)
     expect(after.get('b')).toBe(0)
   })
@@ -51,6 +75,62 @@ describe('computeBalances', () => {
     }))
     const b = computeBalances(ids, many, [])
     expect(sum([...b.values()])).toBe(0)
+  })
+})
+
+describe('computePendingTotals', () => {
+  it('computes incoming and outgoing pending settlement totals for a member', () => {
+    const totals = computePendingTotals(
+      [
+        { from_member: 'b', to_member: 'a', amount: 42.5, status: 'pending' },
+        { from_member: 'a', to_member: 'c', amount: 15, status: 'pending' },
+        { from_member: 'b', to_member: 'a', amount: 100, status: 'verified' },
+        { from_member: 'c', to_member: 'a', amount: 25, status: 'voided' },
+      ],
+      'a',
+    )
+    expect(totals).toEqual({
+      incomingPending: 42.5,
+      outgoingPending: 15,
+      pendingCountForMe: 1,
+      totalPendingCount: 2,
+    })
+  })
+})
+
+describe('role & governance helpers', () => {
+  it('enforces 3-tier owner/admin/member permissions', () => {
+    expect(isHouseholdAdminRole('owner')).toBe(true)
+    expect(isHouseholdAdminRole('admin')).toBe(true)
+    expect(isHouseholdAdminRole('member')).toBe(false)
+
+    expect(canManageHouseholdRoles('owner')).toBe(true)
+    expect(canManageHouseholdRoles('admin')).toBe(false)
+    expect(canManageHouseholdRoles('member')).toBe(false)
+
+    expect(canShareHouseholdInvite('owner', false)).toBe(true)
+    expect(canShareHouseholdInvite('admin', false)).toBe(true)
+    expect(canShareHouseholdInvite('member', false)).toBe(false)
+    expect(canShareHouseholdInvite('member', true)).toBe(true)
+
+    const ownerTarget = { id: 'm1', role: 'owner' as const, status: 'active' as const }
+    const adminTarget = { id: 'm2', role: 'admin' as const, status: 'active' as const }
+    const memberTarget = { id: 'm3', role: 'member' as const, status: 'active' as const }
+    const leftTarget = { id: 'm4', role: 'member' as const, status: 'left' as const }
+
+    // Owner can remove admins and members, never self or owner
+    expect(canRemoveHouseholdMember('owner', 'm1', ownerTarget)).toBe(false)
+    expect(canRemoveHouseholdMember('owner', 'm1', adminTarget)).toBe(true)
+    expect(canRemoveHouseholdMember('owner', 'm1', memberTarget)).toBe(true)
+    expect(canRemoveHouseholdMember('owner', 'm1', leftTarget)).toBe(false)
+
+    // Secondary admin can remove regular members only, never owner or other admins
+    expect(canRemoveHouseholdMember('admin', 'm2', ownerTarget)).toBe(false)
+    expect(canRemoveHouseholdMember('admin', 'm2', adminTarget)).toBe(false)
+    expect(canRemoveHouseholdMember('admin', 'm2', memberTarget)).toBe(true)
+
+    // Regular member cannot remove anyone
+    expect(canRemoveHouseholdMember('member', 'm3', memberTarget)).toBe(false)
   })
 })
 
@@ -101,49 +181,215 @@ describe('formatMoney', () => {
   })
 })
 
-describe('demoStore household CRUD', () => {
-  it('supports creating, updating, deleting household items and enforces member FK check', () => {
+describe('demoStore household v2 CRUD & governance', () => {
+  it('supports pending->verified settlements, soft-removal, role updates, and disable/re-open', () => {
     const store = useDemoStore.getState()
     store.enterDemo()
     const seedId = DEMO_HOUSEHOLD.household.id
     expect(useDemoStore.getState().households[seedId]).toBeDefined()
 
-    // Save & edit settlement
-    useDemoStore.getState().saveSettlement({
+    // Submit pending settlement, then verify it
+    const pendingId = useDemoStore.getState().submitSettlement({
       household_id: seedId,
-      from_member: 'demo-m2',
+      from_member: 'demo-m3',
       to_member: DEMO_MEMBER_ID,
       amount: 50,
       settled_on: '2026-09-20',
-      note: 'Lunch payback',
+      note: 'Cash payback',
     })
-    const added = useDemoStore.getState().households[seedId].settlements[0]
-    expect(added.amount).toBe(50)
+    expect(useDemoStore.getState().households[seedId].settlements.find((s) => s.id === pendingId)?.status).toBe('pending')
 
-    useDemoStore.getState().saveSettlement({
-      id: added.id,
-      household_id: seedId,
-      from_member: 'demo-m2',
-      to_member: DEMO_MEMBER_ID,
-      amount: 75,
-      settled_on: '2026-09-20',
-      note: 'Adjusted',
-    })
-    expect(useDemoStore.getState().households[seedId].settlements.find((s) => s.id === added.id)?.amount).toBe(75)
-
-    // Referenced member removal throws FK code 23503
+    // Removing member with pending settlement is blocked
     expect(() =>
-      useDemoStore.getState().removeHouseholdMember({ id: 'demo-m2', householdId: seedId }),
-    ).toThrow(/referenced/i)
+      useDemoStore.getState().removeHouseholdMember({ id: 'demo-m3', householdId: seedId }),
+    ).toThrow(/pending/i)
 
-    // Adding & removing unreferenced member succeeds
+    useDemoStore.getState().verifySettlement({ id: pendingId, householdId: seedId })
+    expect(useDemoStore.getState().households[seedId].settlements.find((s) => s.id === pendingId)?.status).toBe('verified')
+
+    // Soft-removing member preserves history with status='removed'
     useDemoStore.getState().addHouseholdMember({ householdId: seedId, name: 'Alex' })
     const alex = useDemoStore.getState().households[seedId].members.find((m) => m.name === 'Alex')!
     expect(alex).toBeDefined()
     useDemoStore.getState().removeHouseholdMember({ id: alex.id, householdId: seedId })
-    expect(useDemoStore.getState().households[seedId].members.find((m) => m.id === alex.id)).toBeUndefined()
+    expect(useDemoStore.getState().households[seedId].members.find((m) => m.id === alex.id)?.status).toBe('removed')
+
+    // Disable household blocks mutations until re-opened
+    useDemoStore.getState().setHouseholdStatus({ householdId: seedId, status: 'disabled' })
+    expect(useDemoStore.getState().households[seedId].household.status).toBe('disabled')
+    useDemoStore.getState().setHouseholdStatus({ householdId: seedId, status: 'active' })
+    expect(useDemoStore.getState().households[seedId].household.status).toBe('active')
+
+    // Transfer ownership demotes previous owner to admin
+    useDemoStore.getState().transferHouseholdOwnership({ householdId: seedId, newOwnerMemberId: 'demo-m2' })
+    const membersAfter = useDemoStore.getState().households[seedId].members
+    expect(membersAfter.find((m) => m.id === 'demo-m2')?.role).toBe('owner')
+    expect(membersAfter.find((m) => m.id === DEMO_MEMBER_ID)?.role).toBe('admin')
 
     store.exitDemo()
     expect(Object.keys(useDemoStore.getState().households)).toHaveLength(0)
+  })
+})
+
+describe('Phase 2 governance: pairwise owed, who_can_log_for_others & 7-minute grace/approval', () => {
+  it('computes pairwise owed from suggested transfers and opposing net balances', () => {
+    const balances = new Map([['a', 60], ['b', -35], ['c', -25]])
+    const suggestions = suggestSettlements(balances)
+    expect(computePairwiseOwed('b', 'a', balances, suggestions)).toBe(35)
+    expect(computePairwiseOwed('c', 'a', balances, suggestions)).toBe(25)
+    expect(computePairwiseOwed('a', 'b', balances, suggestions)).toBe(0)
+    expect(computePairwiseOwed('b', 'c', balances, suggestions)).toBe(0)
+  })
+
+  it('enforces who_can_log_for_others across owner, admin, and regular member', () => {
+    expect(canLogExpenseForOthers('owner', 'admins_only')).toBe(true)
+    expect(canLogExpenseForOthers('admin', 'admins_only')).toBe(true)
+    expect(canLogExpenseForOthers('member', 'admins_only')).toBe(false)
+    expect(canLogExpenseForOthers('member', 'everyone')).toBe(true)
+  })
+
+  it('tracks 7-minute self-edit grace, request_needed after expiry, and approved edit consumption', () => {
+    const baseMs = Date.parse('2026-10-01T10:00:00Z')
+    const graceUntil = '2026-10-01T10:07:00Z'
+
+    // 3 minutes in -> 4m left
+    const rem = getExpenseGraceRemainingMs(graceUntil, baseMs + 3 * 60_000)
+    expect(rem).toBe(4 * 60_000)
+    expect(formatGraceRemaining(rem)).toBe('4m left')
+
+    const exp = { id: 'e-1', created_by: 'u-member', grace_until: graceUntil }
+
+    // Creator within grace window
+    expect(
+      getExpenseEditAccess({
+        expense: exp,
+        userId: 'u-member',
+        myMemberId: 'm-member',
+        myRole: 'member',
+        isDisabled: false,
+        editRequests: [],
+        nowMs: baseMs + 3 * 60_000,
+      }),
+    ).toEqual({ kind: 'grace', remainingMs: 4 * 60_000 })
+
+    // After 7 minutes -> request_needed
+    expect(
+      getExpenseEditAccess({
+        expense: exp,
+        userId: 'u-member',
+        myMemberId: 'm-member',
+        myRole: 'member',
+        isDisabled: false,
+        editRequests: [],
+        nowMs: baseMs + 8 * 60_000,
+      }),
+    ).toEqual({ kind: 'request_needed' })
+
+    // Pending edit request -> pending_request
+    expect(
+      getExpenseEditAccess({
+        expense: exp,
+        userId: 'u-member',
+        myMemberId: 'm-member',
+        myRole: 'member',
+        isDisabled: false,
+        editRequests: [{ expense_id: 'e-1', requested_by_member: 'm-member', status: 'pending' }],
+        nowMs: baseMs + 8 * 60_000,
+      }),
+    ).toEqual({ kind: 'pending_request' })
+
+    // Approved edit request -> approved
+    expect(
+      getExpenseEditAccess({
+        expense: exp,
+        userId: 'u-member',
+        myMemberId: 'm-member',
+        myRole: 'member',
+        isDisabled: false,
+        editRequests: [{ expense_id: 'e-1', requested_by_member: 'm-member', status: 'approved' }],
+        nowMs: baseMs + 8 * 60_000,
+      }),
+    ).toEqual({ kind: 'approved' })
+
+    // Admin always has admin access when active, and locked_disabled when closed
+    expect(
+      getExpenseEditAccess({
+        expense: exp,
+        userId: 'u-admin',
+        myMemberId: 'm-admin',
+        myRole: 'admin',
+        isDisabled: false,
+        editRequests: [],
+        nowMs: baseMs + 99 * 60_000,
+      }),
+    ).toEqual({ kind: 'admin' })
+    expect(
+      getExpenseEditAccess({
+        expense: exp,
+        userId: 'u-owner',
+        myMemberId: 'm-owner',
+        myRole: 'owner',
+        isDisabled: true,
+        editRequests: [],
+        nowMs: baseMs,
+      }),
+    ).toEqual({ kind: 'locked_disabled' })
+  })
+
+  it('does not extend grace_until on self-edit in demoStore, but re-grants 7m when consuming approved edit request', () => {
+    const store = useDemoStore.getState()
+    store.enterDemo()
+    const hhId = DEMO_HOUSEHOLD.household.id
+
+    const createdId = store.saveSharedExpense({
+      household_id: hhId,
+      paid_by: DEMO_MEMBER_ID,
+      amount: 60,
+      description: 'Cleaning supplies',
+      category: 'Household',
+      expense_date: '2026-09-21',
+      notes: null,
+      splits: [{ member_id: DEMO_MEMBER_ID, share: 30 }, { member_id: 'demo-m2', share: 30 }],
+    })
+    const initialGrace = useDemoStore.getState().households[hhId].expenses.find((e) => e.id === createdId)!.grace_until
+    expect(initialGrace).toBeTruthy()
+
+    // Self-edit does not extend grace_until
+    store.saveSharedExpense({
+      id: createdId,
+      household_id: hhId,
+      paid_by: DEMO_MEMBER_ID,
+      amount: 64,
+      description: 'Cleaning supplies + bin bags',
+      category: 'Household',
+      expense_date: '2026-09-21',
+      notes: null,
+      splits: [{ member_id: DEMO_MEMBER_ID, share: 32 }, { member_id: 'demo-m2', share: 32 }],
+    })
+    const afterSelfEdit = useDemoStore.getState().households[hhId].expenses.find((e) => e.id === createdId)!
+    expect(afterSelfEdit.grace_until).toBe(initialGrace)
+
+    // Approved edit request gets consumed and grants a fresh grace window
+    const reqId = store.requestExpenseEdit({
+      householdId: hhId,
+      expenseId: createdId,
+      reason: 'Forgot detergent',
+    })
+    store.respondExpenseEditRequest({ householdId: hhId, requestId: reqId, decision: 'approved' })
+    store.saveSharedExpense({
+      id: createdId,
+      household_id: hhId,
+      paid_by: DEMO_MEMBER_ID,
+      amount: 70,
+      description: 'Cleaning supplies + detergent',
+      category: 'Household',
+      expense_date: '2026-09-21',
+      notes: null,
+      splits: [{ member_id: DEMO_MEMBER_ID, share: 35 }, { member_id: 'demo-m2', share: 35 }],
+    })
+    const consumed = useDemoStore.getState().households[hhId].editRequests.find((r) => r.id === reqId)
+    expect(consumed?.status).toBe('consumed')
+
+    store.exitDemo()
   })
 })

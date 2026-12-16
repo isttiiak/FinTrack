@@ -5,9 +5,18 @@ import type { Person, PersonLedger, LedgerPayment } from '@/types/ledger.types'
 import type { Investment, InvestmentReturn, InvestmentPayment } from '@/types/investment.types'
 import type { RecurringRule } from '@/types/recurring.types'
 import type {
-  HouseholdDetail, HouseholdMember, HouseholdSettlement, SharedExpense, SharedExpenseInput,
+  EditRequestStatus, HouseholdActivity, HouseholdCategory, HouseholdDetail,
+  HouseholdMember, HouseholdPaymentMethod, HouseholdRole, HouseholdSettlement,
+  HouseholdStatus, PaymentRequest, SharedExpense, SharedExpenseInput,
+  WhoCanLogForOthers,
 } from '@/types/household.types'
-import { DEMO_HOUSEHOLD, DEMO_MEMBER_ID } from '@/lib/demoHousehold'
+import type { AppNotification } from '@/types/notification.types'
+import {
+  DEMO_ARCHIVED_HOUSEHOLD, DEMO_HOUSEHOLD, DEMO_MEMBER_ID, DEMO_NOTIFICATIONS,
+  makeDefaultCategories, makeDefaultPaymentMethods,
+} from '@/lib/demoHousehold'
+import { DEFAULT_HOUSEHOLD_COLOR, pickNextMemberColor } from '@/lib/householdColors'
+import { generateRandomInviteCode, isValidInviteCode, normalizeInviteCode } from '@/lib/householdInvite'
 import { toISODateString } from '@/lib/utils'
 
 interface DemoState {
@@ -24,6 +33,8 @@ interface DemoState {
   investmentPayments: InvestmentPayment[]
   recurringRules: RecurringRule[]
   households: Record<string, HouseholdDetail>
+  notifications: AppNotification[]
+  markNotificationsRead: (ids?: string[] | null) => void
   enterDemo: () => void
   exitDemo: () => void
   addTransaction: (txn: Transaction) => void
@@ -60,10 +71,73 @@ interface DemoState {
   addInvestmentReturn: (ret: InvestmentReturn) => void
   updateInvestmentReturn: (id: string, fields: Partial<InvestmentReturn>) => InvestmentReturn | undefined
   removeInvestmentReturn: (id: string) => void
-  createHousehold: (v: { name: string; currency: string; myName?: string }) => string
+  createHousehold: (v: {
+    name: string
+    currency: string
+    description?: string | null
+    color_hex?: string
+    invite_code?: string | null
+    myName?: string
+  }) => string
+  updateHouseholdSettings: (v: {
+    householdId: string
+    name?: string
+    description?: string | null
+    color_hex?: string
+    monthly_budget?: number | null
+    clear_monthly_budget?: boolean
+    invite_enabled?: boolean
+    members_can_invite?: boolean
+    who_can_log_for_others?: WhoCanLogForOthers
+  }) => void
+  setHouseholdStatus: (v: { householdId: string; status: HouseholdStatus }) => void
+  setHouseholdInviteCode: (v: { householdId: string; inviteCode?: string | null }) => string
+  transferHouseholdOwnership: (v: { householdId: string; newOwnerMemberId: string }) => void
+  setHouseholdMemberRole: (v: { householdId: string; memberId: string; role: 'admin' | 'member' }) => void
+  updateMyHouseholdProfile: (v: { householdId: string; name?: string; color_hex?: string; payout_info?: string | null }) => void
+  leaveHousehold: (householdId: string) => void
+  unlinkPlaceholderMember: (v: { householdId: string; memberId: string }) => void
+  addHouseholdCategory: (v: { householdId: string; name: string }) => HouseholdCategory
+  deleteHouseholdCategory: (v: { householdId: string; id: string }) => void
+  addHouseholdPaymentMethod: (v: { householdId: string; name: string }) => HouseholdPaymentMethod
+  deleteHouseholdPaymentMethod: (v: { householdId: string; id: string }) => void
   saveSharedExpense: (v: SharedExpenseInput) => string
   deleteSharedExpense: (v: { id: string; householdId: string }) => void
-  saveSettlement: (v: Omit<HouseholdSettlement, 'id' | 'created_by' | 'created_at'> & { id?: string }) => string
+  requestExpenseEdit: (v: { householdId: string; expenseId: string; reason: string }) => string
+  respondExpenseEditRequest: (v: { householdId: string; requestId: string; decision: Extract<EditRequestStatus, 'approved' | 'declined'>; note?: string | null }) => void
+  saveSettlement: (v: {
+    id?: string
+    household_id: string
+    from_member: string
+    to_member: string
+    amount: number
+    settled_on: string
+    note: string | null
+    payment_method?: string | null
+    reference_code?: string | null
+    receipt_path?: string | null
+    request_id?: string | null
+    status?: HouseholdSettlement['status']
+  }) => string
+  submitSettlement: (v: {
+    household_id: string
+    from_member: string
+    to_member: string
+    amount: number
+    settled_on: string
+    payment_method?: string | null
+    reference_code?: string | null
+    note?: string | null
+    receipt_path?: string | null
+    request_id?: string | null
+  }) => string
+  cancelSettlement: (v: { id: string; householdId: string }) => void
+  verifySettlement: (v: { id: string; householdId: string }) => void
+  rejectSettlement: (v: { id: string; householdId: string; reason: string }) => void
+  voidSettlement: (v: { id: string; householdId: string; reason: string }) => void
+  createPaymentRequest: (v: { householdId: string; fromMember: string; amount: number; note?: string | null }) => string
+  cancelPaymentRequest: (v: { id: string; householdId: string }) => void
+  declinePaymentRequest: (v: { id: string; householdId: string; note?: string | null }) => void
   deleteSettlement: (v: { id: string; householdId: string }) => void
   addHouseholdMember: (v: { householdId: string; name: string }) => void
   removeHouseholdMember: (v: { id: string; householdId: string }) => void
@@ -262,9 +336,12 @@ function buildDemoData() {
 
   const households: Record<string, HouseholdDetail> = {
     [DEMO_HOUSEHOLD.household.id]: structuredClone(DEMO_HOUSEHOLD),
+    [DEMO_ARCHIVED_HOUSEHOLD.household.id]: structuredClone(DEMO_ARCHIVED_HOUSEHOLD),
   }
 
-  return { transactions, categories, events, budgets, persons, ledgers, payments, investments, investmentReturns, investmentPayments, recurringRules, households }
+  const notifications: AppNotification[] = structuredClone(DEMO_NOTIFICATIONS)
+
+  return { transactions, categories, events, budgets, persons, ledgers, payments, investments, investmentReturns, investmentPayments, recurringRules, households, notifications }
 }
 
 export const useDemoStore = create<DemoState>((set, get) => ({
@@ -281,6 +358,18 @@ export const useDemoStore = create<DemoState>((set, get) => ({
   investmentPayments: [],
   recurringRules: [],
   households: {},
+  notifications: [],
+
+  markNotificationsRead: (ids) => set((s) => {
+    const now = new Date().toISOString()
+    return {
+      notifications: s.notifications.map((n) => {
+        if (n.read_at) return n
+        if (ids && ids.length > 0 && !ids.includes(n.id)) return n
+        return { ...n, read_at: now }
+      }),
+    }
+  }),
 
   enterDemo: () => {
     const data = buildDemoData()
@@ -301,6 +390,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     investmentPayments: [],
     recurringRules: [],
     households: {},
+    notifications: [],
   }),
 
   // Demo mode mutations operate strictly in memory — session changes remain
@@ -565,39 +655,365 @@ export const useDemoStore = create<DemoState>((set, get) => ({
   createHousehold: (v) => {
     const id = `demo-h-${crypto.randomUUID().slice(0, 8)}`
     const now = new Date().toISOString()
-    const inviteCode = crypto.randomUUID().replace(/-/g, '').slice(0, 10)
+    const rawCode = v.invite_code ? normalizeInviteCode(v.invite_code) : ''
+    const inviteCode = rawCode && isValidInviteCode(rawCode) ? rawCode : generateRandomInviteCode()
+    const ownerName = v.myName?.trim() || 'You'
     const owner: HouseholdMember = {
       id: DEMO_MEMBER_ID,
       household_id: id,
       user_id: 'demo',
-      name: v.myName?.trim() || 'You',
+      name: ownerName,
       role: 'owner',
+      status: 'active',
+      left_at: null,
+      color_hex: '#4FA981',
+      payout_info: null,
+      default_split_weight: 1,
+      created_at: now,
+    }
+    const activity: HouseholdActivity = {
+      id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+      household_id: id,
+      actor_member_id: DEMO_MEMBER_ID,
+      actor_name: ownerName,
+      action: 'household_created',
+      entity_type: 'household',
+      entity_id: id,
+      summary: `Created household "${v.name.trim()}"`,
+      metadata: {},
       created_at: now,
     }
     const detail: HouseholdDetail = {
       household: {
         id,
         name: v.name.trim(),
-        currency: v.currency,
+        currency: v.currency.trim().toUpperCase(),
         invite_code: inviteCode,
+        color_hex: v.color_hex || DEFAULT_HOUSEHOLD_COLOR,
+        description: v.description?.trim() || null,
+        monthly_budget: null,
+        status: 'active',
+        disabled_at: null,
+        disabled_by: null,
+        invite_enabled: true,
+        members_can_invite: false,
+        who_can_log_for_others: 'admins_only',
         created_by: 'demo',
         created_at: now,
       },
       members: [owner],
       expenses: [],
       settlements: [],
+      categories: makeDefaultCategories(id),
+      paymentMethods: makeDefaultPaymentMethods(id),
+      paymentRequests: [],
+      editRequests: [],
+      activity: [activity],
     }
     set((s) => ({ households: { ...s.households, [id]: detail } }))
     return id
   },
 
+  updateHouseholdSettings: (v) => set((s) => {
+    const target = s.households[v.householdId]
+    if (!target || target.household.status !== 'active') return s
+    const now = new Date().toISOString()
+    const act: HouseholdActivity = {
+      id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+      household_id: v.householdId,
+      actor_member_id: DEMO_MEMBER_ID,
+      actor_name: 'You',
+      action: 'settings_updated',
+      entity_type: 'household',
+      entity_id: v.householdId,
+      summary: 'Updated household settings',
+      metadata: {},
+      created_at: now,
+    }
+    return {
+      households: {
+        ...s.households,
+        [v.householdId]: {
+          ...target,
+          household: {
+            ...target.household,
+            name: v.name?.trim() || target.household.name,
+            description: v.description === undefined ? target.household.description : (v.description?.trim() || null),
+            color_hex: v.color_hex || target.household.color_hex,
+            monthly_budget: v.clear_monthly_budget
+              ? null
+              : (v.monthly_budget !== undefined ? v.monthly_budget : target.household.monthly_budget),
+            invite_enabled: v.invite_enabled ?? target.household.invite_enabled,
+            members_can_invite: v.members_can_invite ?? target.household.members_can_invite,
+            who_can_log_for_others: v.who_can_log_for_others ?? target.household.who_can_log_for_others,
+          },
+          activity: [act, ...target.activity],
+        },
+      },
+    }
+  }),
+
+  setHouseholdStatus: ({ householdId, status }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target) return s
+    const now = new Date().toISOString()
+    const act: HouseholdActivity = {
+      id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+      household_id: householdId,
+      actor_member_id: DEMO_MEMBER_ID,
+      actor_name: 'You',
+      action: status === 'disabled' ? 'household_disabled' : 'household_reopened',
+      entity_type: 'household',
+      entity_id: householdId,
+      summary: status === 'disabled'
+        ? `Closed household "${target.household.name}" (read-only)`
+        : `Re-opened household "${target.household.name}"`,
+      metadata: {},
+      created_at: now,
+    }
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          household: {
+            ...target.household,
+            status,
+            disabled_at: status === 'disabled' ? now : null,
+            disabled_by: status === 'disabled' ? 'demo' : null,
+          },
+          activity: [act, ...target.activity],
+        },
+      },
+    }
+  }),
+
+  setHouseholdInviteCode: ({ householdId, inviteCode }) => {
+    const code = inviteCode && inviteCode.trim()
+      ? normalizeInviteCode(inviteCode)
+      : generateRandomInviteCode()
+    if (!isValidInviteCode(code)) {
+      throw new Error('Invite code must be 6-24 lowercase letters, numbers, or hyphens')
+    }
+    set((s) => {
+      const target = s.households[householdId]
+      if (!target || target.household.status !== 'active') return s
+      return {
+        households: {
+          ...s.households,
+          [householdId]: {
+            ...target,
+            household: { ...target.household, invite_code: code },
+          },
+        },
+      }
+    })
+    return code
+  },
+
+  transferHouseholdOwnership: ({ householdId, newOwnerMemberId }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    const nextOwner = target.members.find((m) => m.id === newOwnerMemberId && m.status === 'active' && m.user_id)
+    if (!nextOwner) return s
+    const now = new Date().toISOString()
+    const act: HouseholdActivity = {
+      id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+      household_id: householdId,
+      actor_member_id: DEMO_MEMBER_ID,
+      actor_name: 'You',
+      action: 'ownership_transferred',
+      entity_type: 'member',
+      entity_id: nextOwner.id,
+      summary: `Transferred ownership to ${nextOwner.name}`,
+      metadata: {},
+      created_at: now,
+    }
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          members: target.members.map((m) => {
+            if (m.role === 'owner' && m.status === 'active') return { ...m, role: 'admin' as HouseholdRole }
+            if (m.id === newOwnerMemberId) return { ...m, role: 'owner' as HouseholdRole }
+            return m
+          }),
+          activity: [act, ...target.activity],
+        },
+      },
+    }
+  }),
+
+  setHouseholdMemberRole: ({ householdId, memberId, role }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    const member = target.members.find((m) => m.id === memberId && m.status === 'active')
+    if (!member || member.role === 'owner') return s
+    const now = new Date().toISOString()
+    const act: HouseholdActivity = {
+      id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+      household_id: householdId,
+      actor_member_id: DEMO_MEMBER_ID,
+      actor_name: 'You',
+      action: 'member_role_changed',
+      entity_type: 'member',
+      entity_id: memberId,
+      summary: `Changed ${member.name}'s role to ${role}`,
+      metadata: {},
+      created_at: now,
+    }
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          members: target.members.map((m) => (m.id === memberId ? { ...m, role } : m)),
+          activity: [act, ...target.activity],
+        },
+      },
+    }
+  }),
+
+  updateMyHouseholdProfile: ({ householdId, name, color_hex, payout_info }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          members: target.members.map((m) => {
+            if (m.user_id !== 'demo' || m.status !== 'active') return m
+            return {
+              ...m,
+              name: name?.trim() || m.name,
+              color_hex: color_hex || m.color_hex,
+              payout_info: payout_info === undefined ? m.payout_info : (payout_info?.trim() || null),
+            }
+          }),
+        },
+      },
+    }
+  }),
+
+  leaveHousehold: (householdId) => set((s) => {
+    const target = s.households[householdId]
+    if (!target) return s
+    const me = target.members.find((m) => m.user_id === 'demo' && m.status === 'active')
+    if (!me || me.role === 'owner') return s
+    const next = { ...s.households }
+    delete next[householdId]
+    return { households: next }
+  }),
+
+  unlinkPlaceholderMember: ({ householdId, memberId }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          members: target.members.map((m) => (m.id === memberId && m.role === 'member' ? { ...m, user_id: null } : m)),
+        },
+      },
+    }
+  }),
+
+  addHouseholdCategory: ({ householdId, name }) => {
+    const clean = name.trim()
+    const created: HouseholdCategory = {
+      id: `demo-cat-${crypto.randomUUID().slice(0, 8)}`,
+      household_id: householdId,
+      name: clean,
+      is_default: false,
+      created_by: 'demo',
+      created_at: new Date().toISOString(),
+    }
+    set((s) => {
+      const target = s.households[householdId]
+      if (!target || target.household.status !== 'active') return s
+      if (target.categories.some((c) => c.name.toLowerCase() === clean.toLowerCase())) return s
+      return {
+        households: {
+          ...s.households,
+          [householdId]: { ...target, categories: [...target.categories, created] },
+        },
+      }
+    })
+    return created
+  },
+
+  deleteHouseholdCategory: ({ householdId, id }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          categories: target.categories.filter((c) => c.id !== id || c.is_default),
+        },
+      },
+    }
+  }),
+
+  addHouseholdPaymentMethod: ({ householdId, name }) => {
+    const clean = name.trim()
+    const created: HouseholdPaymentMethod = {
+      id: `demo-pm-${crypto.randomUUID().slice(0, 8)}`,
+      household_id: householdId,
+      name: clean,
+      is_default: false,
+      created_by: 'demo',
+      created_at: new Date().toISOString(),
+    }
+    set((s) => {
+      const target = s.households[householdId]
+      if (!target || target.household.status !== 'active') return s
+      if (target.paymentMethods.some((pm) => pm.name.toLowerCase() === clean.toLowerCase())) return s
+      return {
+        households: {
+          ...s.households,
+          [householdId]: { ...target, paymentMethods: [...target.paymentMethods, created] },
+        },
+      }
+    })
+    return created
+  },
+
+  deleteHouseholdPaymentMethod: ({ householdId, id }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          paymentMethods: target.paymentMethods.filter((pm) => pm.id !== id || pm.is_default),
+        },
+      },
+    }
+  }),
+
   saveSharedExpense: (v) => {
     const id = v.id ?? `demo-e-${crypto.randomUUID().slice(0, 8)}`
     const now = new Date().toISOString()
+    const freshGrace = new Date(Date.now() + 7 * 60 * 1000).toISOString()
     set((s) => {
       const target = s.households[v.household_id]
-      if (!target) return s
+      if (!target || target.household.status !== 'active') return s
       const existing = v.id ? target.expenses.find((e) => e.id === v.id) : undefined
+      const me = target.members.find((m) => m.user_id === 'demo' && m.status === 'active')
+      const approvedReq = existing && me
+        ? target.editRequests.find(
+            (er) => er.expense_id === existing.id && er.requested_by_member === me.id && er.status === 'approved',
+          )
+        : undefined
+      const nextGrace = existing
+        ? (approvedReq ? freshGrace : existing.grace_until)
+        : freshGrace
       const saved: SharedExpense = {
         id,
         household_id: v.household_id,
@@ -607,6 +1023,11 @@ export const useDemoStore = create<DemoState>((set, get) => ({
         category: v.category,
         expense_date: v.expense_date,
         notes: v.notes,
+        payment_method: v.payment_method ?? existing?.payment_method ?? null,
+        receipt_path: v.receipt_path ?? existing?.receipt_path ?? null,
+        grace_until: nextGrace,
+        updated_at: existing ? now : null,
+        updated_by: existing ? 'demo' : null,
         created_by: existing?.created_by ?? 'demo',
         created_at: existing?.created_at ?? now,
         splits: v.splits.map((sp) => ({ ...sp })),
@@ -615,10 +1036,44 @@ export const useDemoStore = create<DemoState>((set, get) => ({
         ? target.expenses.map((e) => (e.id === v.id ? saved : e))
         : [saved, ...target.expenses]
       nextExpenses.sort((a, b) => b.expense_date.localeCompare(a.expense_date))
+      const act: HouseholdActivity = {
+        id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+        household_id: v.household_id,
+        actor_member_id: me?.id ?? DEMO_MEMBER_ID,
+        actor_name: me?.name ?? 'You',
+        action: existing ? 'expense_updated' : 'expense_created',
+        entity_type: 'expense',
+        entity_id: id,
+        summary: existing ? `Edited "${v.description}"` : `Added "${v.description}" (${v.amount})`,
+        metadata: existing
+          ? {
+              before: {
+                description: existing.description,
+                amount: existing.amount,
+                paid_by: existing.paid_by,
+                date: existing.expense_date,
+              },
+              after: {
+                description: v.description,
+                amount: v.amount,
+                paid_by: v.paid_by,
+                date: v.expense_date,
+              },
+            }
+          : { amount: v.amount, paid_by: v.paid_by },
+        created_at: now,
+      }
       return {
         households: {
           ...s.households,
-          [v.household_id]: { ...target, expenses: nextExpenses },
+          [v.household_id]: {
+            ...target,
+            expenses: nextExpenses,
+            editRequests: approvedReq
+              ? target.editRequests.map((er) => (er.id === approvedReq.id ? { ...er, status: 'consumed' } : er))
+              : target.editRequests,
+            activity: [act, ...target.activity],
+          },
         },
       }
     })
@@ -627,13 +1082,30 @@ export const useDemoStore = create<DemoState>((set, get) => ({
 
   deleteSharedExpense: ({ id, householdId }) => set((s) => {
     const target = s.households[householdId]
-    if (!target) return s
+    if (!target || target.household.status !== 'active') return s
+    const exp = target.expenses.find((e) => e.id === id)
+    const now = new Date().toISOString()
+    const act: HouseholdActivity[] = exp
+      ? [{
+          id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+          household_id: householdId,
+          actor_member_id: DEMO_MEMBER_ID,
+          actor_name: 'You',
+          action: 'expense_deleted',
+          entity_type: 'expense',
+          entity_id: id,
+          summary: `Deleted "${exp.description}" (${exp.amount})`,
+          metadata: {},
+          created_at: now,
+        }]
+      : []
     return {
       households: {
         ...s.households,
         [householdId]: {
           ...target,
           expenses: target.expenses.filter((e) => e.id !== id),
+          activity: [...act, ...target.activity],
         },
       },
       transactions: s.transactions.map((t) => (
@@ -642,11 +1114,63 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     }
   }),
 
+  requestExpenseEdit: ({ householdId, expenseId, reason }) => {
+    const id = `demo-er-${crypto.randomUUID().slice(0, 8)}`
+    const now = new Date().toISOString()
+    set((s) => {
+      const target = s.households[householdId]
+      if (!target || target.household.status !== 'active') return s
+      return {
+        households: {
+          ...s.households,
+          [householdId]: {
+            ...target,
+            editRequests: [
+              {
+                id,
+                household_id: householdId,
+                expense_id: expenseId,
+                requested_by_member: DEMO_MEMBER_ID,
+                reason: reason.trim(),
+                status: 'pending',
+                reviewed_by_member: null,
+                review_note: null,
+                created_at: now,
+                reviewed_at: null,
+              },
+              ...target.editRequests,
+            ],
+          },
+        },
+      }
+    })
+    return id
+  },
+
+  respondExpenseEditRequest: ({ householdId, requestId, decision, note }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    const now = new Date().toISOString()
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          editRequests: target.editRequests.map((er) =>
+            er.id === requestId
+              ? { ...er, status: decision, reviewed_by_member: DEMO_MEMBER_ID, review_note: note ?? null, reviewed_at: now }
+              : er,
+          ),
+        },
+      },
+    }
+  }),
+
   saveSettlement: (v) => {
     const id = v.id ?? `demo-s-${crypto.randomUUID().slice(0, 8)}`
     set((s) => {
       const target = s.households[v.household_id]
-      if (!target) return s
+      if (!target || target.household.status !== 'active') return s
       const now = new Date().toISOString()
       const existing = v.id ? target.settlements.find((st) => st.id === v.id) : undefined
       const saved: HouseholdSettlement = {
@@ -657,6 +1181,18 @@ export const useDemoStore = create<DemoState>((set, get) => ({
         amount: v.amount,
         settled_on: v.settled_on,
         note: v.note,
+        status: v.status ?? existing?.status ?? 'verified',
+        payment_method: v.payment_method ?? existing?.payment_method ?? null,
+        reference_code: v.reference_code ?? existing?.reference_code ?? null,
+        receipt_path: v.receipt_path ?? existing?.receipt_path ?? null,
+        verified_by: existing?.verified_by ?? ((v.status ?? 'verified') === 'verified' ? 'demo' : null),
+        verified_at: existing?.verified_at ?? ((v.status ?? 'verified') === 'verified' ? now : null),
+        rejection_reason: existing?.rejection_reason ?? null,
+        voided_by: existing?.voided_by ?? null,
+        voided_at: existing?.voided_at ?? null,
+        void_reason: existing?.void_reason ?? null,
+        verified_by_proxy: existing?.verified_by_proxy ?? false,
+        request_id: v.request_id ?? existing?.request_id ?? null,
         created_by: existing?.created_by ?? 'demo',
         created_at: existing?.created_at ?? now,
       }
@@ -673,6 +1209,269 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     })
     return id
   },
+
+  submitSettlement: (v) => {
+    const id = `demo-s-${crypto.randomUUID().slice(0, 8)}`
+    set((s) => {
+      const target = s.households[v.household_id]
+      if (!target || target.household.status !== 'active') return s
+      const now = new Date().toISOString()
+      const fromMember = target.members.find((m) => m.id === v.from_member)
+      const toMember = target.members.find((m) => m.id === v.to_member)
+      const saved: HouseholdSettlement = {
+        id,
+        household_id: v.household_id,
+        from_member: v.from_member,
+        to_member: v.to_member,
+        amount: v.amount,
+        settled_on: v.settled_on,
+        note: v.note ?? null,
+        status: 'pending',
+        payment_method: v.payment_method ?? null,
+        reference_code: v.reference_code ?? null,
+        receipt_path: v.receipt_path ?? null,
+        verified_by: null,
+        verified_at: null,
+        rejection_reason: null,
+        voided_by: null,
+        voided_at: null,
+        void_reason: null,
+        verified_by_proxy: fromMember?.user_id === null,
+        request_id: v.request_id ?? null,
+        created_by: 'demo',
+        created_at: now,
+      }
+      const act: HouseholdActivity = {
+        id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+        household_id: v.household_id,
+        actor_member_id: DEMO_MEMBER_ID,
+        actor_name: 'You',
+        action: 'settlement_submitted',
+        entity_type: 'settlement',
+        entity_id: id,
+        summary: `${fromMember?.name ?? 'Member'} submitted a ${v.amount} payment to ${toMember?.name ?? 'Member'} (pending verification)`,
+        metadata: { amount: v.amount },
+        created_at: now,
+      }
+      return {
+        households: {
+          ...s.households,
+          [v.household_id]: {
+            ...target,
+            settlements: [saved, ...target.settlements],
+            activity: [act, ...target.activity],
+          },
+        },
+      }
+    })
+    return id
+  },
+
+  cancelSettlement: ({ id, householdId }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          settlements: target.settlements.map((st) =>
+            st.id === id && st.status === 'pending' ? { ...st, status: 'cancelled' } : st,
+          ),
+        },
+      },
+    }
+  }),
+
+  verifySettlement: ({ id, householdId }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    const now = new Date().toISOString()
+    const st = target.settlements.find((x) => x.id === id)
+    if (!st || st.status !== 'pending') return s
+    const toMember = target.members.find((m) => m.id === st.to_member)
+    const fromMember = target.members.find((m) => m.id === st.from_member)
+    const act: HouseholdActivity = {
+      id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+      household_id: householdId,
+      actor_member_id: DEMO_MEMBER_ID,
+      actor_name: 'You',
+      action: 'settlement_verified',
+      entity_type: 'settlement',
+      entity_id: id,
+      summary: `Verified ${fromMember?.name ?? 'Member'}'s payment of ${st.amount} to ${toMember?.name ?? 'Member'}`,
+      metadata: { amount: st.amount },
+      created_at: now,
+    }
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          settlements: target.settlements.map((x) =>
+            x.id === id
+              ? {
+                  ...x,
+                  status: 'verified',
+                  verified_by: 'demo',
+                  verified_at: now,
+                  verified_by_proxy: x.verified_by_proxy || toMember?.user_id === null,
+                }
+              : x,
+          ),
+          paymentRequests: st.request_id
+            ? target.paymentRequests.map((r) =>
+                r.id === st.request_id && r.status === 'open' ? { ...r, status: 'fulfilled', resolved_at: now } : r,
+              )
+            : target.paymentRequests,
+          activity: [act, ...target.activity],
+        },
+      },
+      notifications: s.notifications.map((n) =>
+        n.entity_id === id || (st.request_id && n.entity_id === st.request_id)
+          ? { ...n, resolved_at: now, read_at: n.read_at ?? now }
+          : n,
+      ),
+    }
+  }),
+
+  rejectSettlement: ({ id, householdId, reason }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    const now = new Date().toISOString()
+    const st = target.settlements.find((x) => x.id === id)
+    if (!st || st.status !== 'pending') return s
+    const fromMember = target.members.find((m) => m.id === st.from_member)
+    const act: HouseholdActivity = {
+      id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+      household_id: householdId,
+      actor_member_id: DEMO_MEMBER_ID,
+      actor_name: 'You',
+      action: 'settlement_rejected',
+      entity_type: 'settlement',
+      entity_id: id,
+      summary: `Rejected ${fromMember?.name ?? 'Member'}'s payment of ${st.amount}: ${reason.trim()}`,
+      metadata: { reason: reason.trim(), amount: st.amount },
+      created_at: now,
+    }
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          settlements: target.settlements.map((x) =>
+            x.id === id && x.status === 'pending'
+              ? { ...x, status: 'rejected', rejection_reason: reason.trim() }
+              : x,
+          ),
+          activity: [act, ...target.activity],
+        },
+      },
+      notifications: s.notifications.map((n) =>
+        n.entity_id === id ? { ...n, resolved_at: now, read_at: n.read_at ?? now } : n,
+      ),
+    }
+  }),
+
+  voidSettlement: ({ id, householdId, reason }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    const now = new Date().toISOString()
+    const st = target.settlements.find((x) => x.id === id)
+    if (!st || st.status !== 'verified') return s
+    const fromMember = target.members.find((m) => m.id === st.from_member)
+    const toMember = target.members.find((m) => m.id === st.to_member)
+    const act: HouseholdActivity = {
+      id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+      household_id: householdId,
+      actor_member_id: DEMO_MEMBER_ID,
+      actor_name: 'You',
+      action: 'settlement_voided',
+      entity_type: 'settlement',
+      entity_id: id,
+      summary: `Voided verified payment (${fromMember?.name ?? 'Member'} → ${toMember?.name ?? 'Member'}, ${st.amount}): ${reason.trim()}`,
+      metadata: { reason: reason.trim(), amount: st.amount },
+      created_at: now,
+    }
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          settlements: target.settlements.map((x) =>
+            x.id === id && x.status === 'verified'
+              ? { ...x, status: 'voided', voided_by: 'demo', voided_at: now, void_reason: reason.trim() }
+              : x,
+          ),
+          activity: [act, ...target.activity],
+        },
+      },
+    }
+  }),
+
+  createPaymentRequest: ({ householdId, fromMember, amount, note }) => {
+    const id = `demo-pr-${crypto.randomUUID().slice(0, 8)}`
+    const now = new Date().toISOString()
+    set((s) => {
+      const target = s.households[householdId]
+      if (!target || target.household.status !== 'active') return s
+      const me = target.members.find((m) => m.user_id === 'demo' && m.status === 'active')
+      if (!me) return s
+      const req: PaymentRequest = {
+        id,
+        household_id: householdId,
+        from_member: fromMember,
+        to_member: me.id,
+        amount,
+        note: note?.trim() || null,
+        status: 'open',
+        created_by: 'demo',
+        created_at: now,
+        resolved_at: null,
+      }
+      return {
+        households: {
+          ...s.households,
+          [householdId]: { ...target, paymentRequests: [req, ...target.paymentRequests] },
+        },
+      }
+    })
+    return id
+  },
+
+  cancelPaymentRequest: ({ id, householdId }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    const now = new Date().toISOString()
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          paymentRequests: target.paymentRequests.map((r) =>
+            r.id === id && r.status === 'open' ? { ...r, status: 'cancelled', resolved_at: now } : r,
+          ),
+        },
+      },
+    }
+  }),
+
+  declinePaymentRequest: ({ id, householdId }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    const now = new Date().toISOString()
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          paymentRequests: target.paymentRequests.map((r) =>
+            r.id === id && r.status === 'open' ? { ...r, status: 'declined', resolved_at: now } : r,
+          ),
+        },
+      },
+    }
+  }),
 
   deleteSettlement: ({ id, householdId }) => set((s) => {
     const target = s.households[householdId]
@@ -693,13 +1492,19 @@ export const useDemoStore = create<DemoState>((set, get) => ({
 
   addHouseholdMember: ({ householdId, name }) => set((s) => {
     const target = s.households[householdId]
-    if (!target) return s
+    if (!target || target.household.status !== 'active') return s
+    const used = target.members.filter((m) => m.status === 'active').map((m) => m.color_hex)
     const member: HouseholdMember = {
       id: `demo-m-${crypto.randomUUID().slice(0, 8)}`,
       household_id: householdId,
       user_id: null,
       name: name.trim(),
       role: 'member',
+      status: 'active',
+      left_at: null,
+      color_hex: pickNextMemberColor(used),
+      payout_info: null,
+      default_split_weight: 1,
       created_at: new Date().toISOString(),
     }
     return {
@@ -712,22 +1517,37 @@ export const useDemoStore = create<DemoState>((set, get) => ({
 
   removeHouseholdMember: ({ id, householdId }) => {
     const target = get().households[householdId]
-    if (!target) return
-    const referenced =
-      target.expenses.some((e) => e.paid_by === id || e.splits.some((sp) => sp.member_id === id)) ||
-      target.settlements.some((st) => st.from_member === id || st.to_member === id)
-    if (referenced) {
-      throw Object.assign(new Error('Member referenced in expenses or settlements'), { code: '23503' })
+    if (!target || target.household.status !== 'active') return
+    const member = target.members.find((m) => m.id === id && m.status === 'active')
+    if (!member || member.role === 'owner') return
+    if (target.settlements.some((st) => st.status === 'pending' && (st.from_member === id || st.to_member === id))) {
+      throw new Error('Verify or cancel pending settlements for this member before removing them')
     }
+    const now = new Date().toISOString()
     set((s) => {
       const current = s.households[householdId]
       if (!current) return s
+      const act: HouseholdActivity = {
+        id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+        household_id: householdId,
+        actor_member_id: DEMO_MEMBER_ID,
+        actor_name: 'You',
+        action: 'member_removed',
+        entity_type: 'member',
+        entity_id: id,
+        summary: `Removed ${member.name} from the household`,
+        metadata: {},
+        created_at: now,
+      }
       return {
         households: {
           ...s.households,
           [householdId]: {
             ...current,
-            members: current.members.filter((m) => m.id !== id),
+            members: current.members.map((m) =>
+              m.id === id ? { ...m, status: 'removed', left_at: now, role: 'member' } : m,
+            ),
+            activity: [act, ...current.activity],
           },
         },
       }
@@ -735,10 +1555,10 @@ export const useDemoStore = create<DemoState>((set, get) => ({
   },
 
   rotateHouseholdInviteCode: (householdId) => {
-    const code = crypto.randomUUID().replace(/-/g, '').slice(0, 10)
+    const code = generateRandomInviteCode()
     set((s) => {
       const target = s.households[householdId]
-      if (!target) return s
+      if (!target || target.household.status !== 'active') return s
       return {
         households: {
           ...s.households,

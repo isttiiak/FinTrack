@@ -21,6 +21,7 @@ import { useUIStore } from '@/stores/uiStore'
 import { cn, isSafeHttpUrl } from '@/lib/utils'
 import { Logo } from '@/components/common/Logo'
 import CalculatorToggleButton from '@/components/common/CalculatorToggleButton'
+import NotificationBell from '@/components/common/NotificationBell'
 import './Sidebar.css'
 
 const NAV_ITEMS = [
@@ -131,6 +132,7 @@ export default function Sidebar() {
         {/* Bottom nav */}
         <div className="sidebar-bottom">
           <div className="sidebar-divider" />
+          <NotificationBell variant="sidebar" />
           <CalculatorToggleButton className="sidebar-nav-item sidebar-nav-item-btn" showLabel />
           {BOTTOM_ITEMS.map(({ to, label, icon: Icon }) => {
             const active = location === to || location.startsWith(to + '/')

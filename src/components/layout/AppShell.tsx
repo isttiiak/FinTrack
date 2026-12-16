@@ -7,7 +7,9 @@ import ConfirmDialog from '@/components/common/ConfirmDialog'
 import CommandPalette from '@/components/common/CommandPalette'
 import CalculatorToggleButton from '@/components/common/CalculatorToggleButton'
 import FloatingCalculatorPanel from '@/components/common/FloatingCalculatorPanel'
+import NotificationBell from '@/components/common/NotificationBell'
 import { Logo } from '@/components/common/Logo'
+import { useNotificationsRealtime } from '@/hooks/useNotifications'
 import { useDemoStore } from '@/stores/demoStore'
 import { useUIStore } from '@/stores/uiStore'
 import './AppShell.css'
@@ -16,6 +18,7 @@ export default function AppShell() {
   const isDemo = useDemoStore((s) => s.isDemo)
   const exitDemo = useDemoStore((s) => s.exitDemo)
   const { toggleSidebar, calculatorOpen, setPaletteOpen } = useUIStore()
+  useNotificationsRealtime()
 
   return (
     <div className="app-shell">
@@ -52,6 +55,7 @@ export default function AppShell() {
             <button className="topbar-calc-btn" onClick={() => setPaletteOpen(true)} aria-label="Search" title="Search">
               <Search size={20} />
             </button>
+            <NotificationBell variant="topbar" />
             <CalculatorToggleButton className="topbar-calc-btn" />
           </div>
         </header>

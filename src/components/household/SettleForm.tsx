@@ -1,116 +1,208 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import { X } from 'lucide-react'
+import { Check, Copy, Lock, Plus, X } from 'lucide-react'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { scaleIn } from '@/lib/animations'
-import { round2, toISODateString, getActiveCurrency } from '@/lib/utils'
-import { formatMoney } from '@/lib/household'
+import { round2, toISODateString } from '@/lib/utils'
 import {
-  buildPersonalTxnFromSettlement,
-  getSettlementDirection,
-  isCurrencyCompatible,
-  matchPersonalCategoryId,
-} from '@/lib/householdBridge'
-import { useAddSettlement } from '@/hooks/useHousehold'
-import { useCategories } from '@/hooks/useCategories'
-import { useLinkedPersonalTransaction, useUpsertLinkedExpense } from '@/hooks/useExpenses'
-import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
-import { useAuthStore } from '@/stores/authStore'
+  computePairwiseOwed,
+  formatMoney,
+  type SuggestedTransfer,
+} from '@/lib/household'
+import {
+  getLastHouseholdPaymentMethod,
+  setLastHouseholdPaymentMethod,
+} from '@/lib/householdPrefs'
+import {
+  useAddHouseholdPaymentMethod,
+  useSubmitSettlement,
+} from '@/hooks/useHousehold'
 import { useModalA11y } from '@/hooks/useModalA11y'
+import { useUIStore } from '@/stores/uiStore'
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
-import type { Household, HouseholdMember, HouseholdSettlement } from '@/types/household.types'
+import type {
+  Household,
+  HouseholdMember,
+  HouseholdPaymentMethod,
+} from '@/types/household.types'
+
+const BUILTIN_METHODS = ['Cash', 'bKash', 'MFS', 'Bank Transfer'] as const
+
+export interface SettleFormInitial {
+  from?: string
+  to?: string
+  amount?: number
+  requestId?: string | null
+}
 
 interface SettleFormProps {
   household: Household
   members: HouseholdMember[]
+  balances: Map<string, number>
+  suggestions: SuggestedTransfer[]
+  paymentMethods: HouseholdPaymentMethod[]
   meId: string | null
-  // Prefill from a suggested payment
-  initial?: { from: string; to: string; amount: number }
-  editing?: HouseholdSettlement | null
+  isAdmin: boolean
+  initial?: SettleFormInitial
   onClose: () => void
 }
 
-// Records that one member paid another to square up. It only ever moves
-// balances — it isn't an expense, so it never shows in the expense list.
-export default function SettleForm({ household, members, meId, initial, editing, onClose }: SettleFormProps) {
+export default function SettleForm({
+  household,
+  members,
+  balances,
+  suggestions,
+  paymentMethods,
+  meId,
+  isAdmin,
+  initial,
+  onClose,
+}: SettleFormProps) {
   useModalA11y(onClose)
-  const { mutateAsync: add, isPending } = useAddSettlement()
-  const { mutateAsync: upsertLinked, isPending: isSyncingPersonal } = useUpsertLinkedExpense()
-  const isExpensesOnly = useIsExpensesOnly()
-  const profileCurrency = useAuthStore((s) => s.profile?.currency)
-  const activeCurrency = profileCurrency ?? getActiveCurrency()
-  const { data: linkedTxn } = useLinkedPersonalTransaction(editing ? { settlementId: editing.id } : null)
-  const defaultFrom = editing?.from_member ?? initial?.from ?? meId ?? members[0]?.id ?? ''
-  const [from, setFrom] = useState(defaultFrom)
-  const [to, setTo] = useState(
-    editing?.to_member ?? initial?.to ?? members.find((m) => m.id !== defaultFrom)?.id ?? '',
-  )
-  const [amount, setAmount] = useState<number | undefined>(editing?.amount ?? initial?.amount)
-  const [date, setDate] = useState(editing?.settled_on ?? toISODateString(new Date()))
-  const [note, setNote] = useState(editing?.note ?? '')
-  const [submitted, setSubmitted] = useState(false)
-  const [logOverride, setLogOverride] = useState<boolean | null>(null)
-  const [categoryOverrideByType, setCategoryOverrideByType] = useState<
-    Partial<Record<'Expense' | 'Income', string | null>>
-  >({})
+  const addToast = useUIStore((s) => s.addToast)
+  const { mutateAsync: submitSettlement, isPending } = useSubmitSettlement()
+  const { mutateAsync: addPaymentMethod, isPending: addingMethod } = useAddHouseholdPaymentMethod()
 
-  const direction = getSettlementDirection(from, to, meId)
-  const showBridge = direction !== null && !(direction === 'received' && isExpensesOnly)
-  const txnType: 'Expense' | 'Income' = direction === 'received' ? 'Income' : 'Expense'
-  const { data: categories = [] } = useCategories(txnType)
-  const currencyOk = isCurrencyCompatible(household.currency, activeCurrency)
-  const logToPersonal = logOverride ?? Boolean(linkedTxn)
-  const defaultCatId = useMemo(
-    () => (txnType === 'Expense' ? matchPersonalCategoryId(null, categories) : null),
-    [txnType, categories],
+  // Security Invariant 5: Who paid is strictly locked to You, except Owner/Admin
+  // may proxy strictly for offline (user_id === null) members.
+  const allowedPayers = useMemo(() => {
+    return members.filter((m) => m.id === meId || (isAdmin && m.user_id === null))
+  }, [members, meId, isAdmin])
+
+  const initialFrom = useMemo(() => {
+    if (initial?.from && allowedPayers.some((m) => m.id === initial.from)) {
+      return initial.from
+    }
+    return meId ?? allowedPayers[0]?.id ?? ''
+  }, [initial?.from, allowedPayers, meId])
+
+  const [from, setFrom] = useState(initialFrom)
+  const recipientOptions = useMemo(() => members.filter((m) => m.id !== from), [members, from])
+
+  const [to, setTo] = useState(() => {
+    if (initial?.to && initial.to !== initialFrom && members.some((m) => m.id === initial.to)) {
+      return initial.to
+    }
+    // Prefer someone `initialFrom` actually owes
+    const suggested = suggestions.find((t) => t.from === initialFrom)
+    if (suggested && members.some((m) => m.id === suggested.to)) return suggested.to
+    return members.find((m) => m.id !== initialFrom)?.id ?? ''
+  })
+
+  const effectiveTo = to && to !== from && recipientOptions.some((m) => m.id === to)
+    ? to
+    : (recipientOptions[0]?.id ?? '')
+
+  const owedToRecipient = useMemo(
+    () => computePairwiseOwed(from, effectiveTo, balances, suggestions),
+    [from, effectiveTo, balances, suggestions],
   )
-  const selectedCategoryId =
-    categoryOverrideByType[txnType] !== undefined
-      ? categoryOverrideByType[txnType]!
-      : (linkedTxn && linkedTxn.type === txnType ? linkedTxn.category_id : defaultCatId)
+
+  const [amount, setAmount] = useState<number | undefined>(() => {
+    if (initial?.amount && initial.amount > 0) return initial.amount
+    const initialOwed = computePairwiseOwed(initialFrom, effectiveTo, balances, suggestions)
+    return initialOwed > 0 ? initialOwed : undefined
+  })
+  const [date, setDate] = useState(() => toISODateString(new Date()))
+
+  const availableMethods = useMemo(() => {
+    const seen = new Set<string>()
+    const out: string[] = []
+    for (const name of [...BUILTIN_METHODS, ...paymentMethods.map((pm) => pm.name)]) {
+      const clean = name.trim()
+      if (!clean) continue
+      const lower = clean.toLowerCase()
+      if (!seen.has(lower)) {
+        seen.add(lower)
+        out.push(clean)
+      }
+    }
+    return out
+  }, [paymentMethods])
+
+  const [paymentMethod, setPaymentMethod] = useState<string>(() => {
+    const remembered = getLastHouseholdPaymentMethod(household.id)
+    if (!remembered) return ''
+    const matched = [...BUILTIN_METHODS, ...paymentMethods.map((p) => p.name)]
+      .find((m) => m.trim().toLowerCase() === remembered.trim().toLowerCase())
+    return matched ?? ''
+  })
+  const [addingCustom, setAddingCustom] = useState(false)
+  const [customMethodDraft, setCustomMethodDraft] = useState('')
+  const [referenceCode, setReferenceCode] = useState('')
+  const [note, setNote] = useState('')
+  const [copiedPayout, setCopiedPayout] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+
+  const fromMember = members.find((m) => m.id === from) ?? null
+  const toMember = members.find((m) => m.id === effectiveTo) ?? null
+  const isOfflineProxy = Boolean(fromMember && fromMember.id !== meId && fromMember.user_id === null)
+  const fmt = (n: number) => formatMoney(n, household.currency)
 
   const amountNaN = typeof amount === 'number' && Number.isNaN(amount)
   const amountNum = typeof amount === 'number' && !Number.isNaN(amount) ? round2(amount) : 0
+
   let error = ''
-  if (!from || !to) error = 'Add another member before recording a payment'
-  else if (from === to) error = 'Pick two different people'
+  if (!from || !effectiveTo) error = 'Add another active member before recording a payment'
+  else if (from === effectiveTo) error = 'Pick two different people'
   else if (amountNaN) error = 'Invalid calculation'
   else if (amountNum <= 0) error = 'Enter an amount greater than 0'
   else if (amountNum > 9999999999.99) error = 'Amount is too large'
   else if (!date.trim()) error = 'Date is required'
+
+  function handleChangeFrom(nextFrom: string) {
+    setFrom(nextFrom)
+    if (nextFrom === effectiveTo) {
+      const alt = members.find((m) => m.id !== nextFrom)?.id ?? ''
+      setTo(alt)
+    }
+  }
+
+  async function handleCopyPayout() {
+    if (!toMember?.payout_info) return
+    try {
+      await navigator.clipboard.writeText(toMember.payout_info)
+      setCopiedPayout(true)
+      setTimeout(() => setCopiedPayout(false), 1500)
+    } catch {
+      addToast({ type: 'info', message: 'Copy payout details manually' })
+    }
+  }
+
+  async function handleCreateCustomMethod() {
+    const clean = customMethodDraft.trim()
+    if (!clean) return
+    try {
+      const created = await addPaymentMethod({ household_id: household.id, name: clean })
+      setPaymentMethod(created.name)
+      setCustomMethodDraft('')
+      setAddingCustom(false)
+    } catch (err) {
+      if (err instanceof DemoBlockedError) {
+        setCustomMethodDraft('')
+        setAddingCustom(false)
+      }
+    }
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
     setSubmitted(true)
     if (error) return
     try {
-      const savedId = await add({
-        id: editing?.id,
+      await submitSettlement({
         household_id: household.id,
         from_member: from,
-        to_member: to,
+        to_member: effectiveTo,
         amount: amountNum,
         settled_on: date,
+        payment_method: paymentMethod || null,
+        reference_code: referenceCode.trim() || null,
         note: note.trim() || null,
+        request_id: initial?.requestId ?? null,
       })
-      if (logToPersonal && showBridge && currencyOk && savedId && direction) {
-        const counterpartyId = direction === 'paid' ? to : from
-        const counterpartyName = members.find((m) => m.id === counterpartyId)?.name ?? 'Household member'
-        const payload = buildPersonalTxnFromSettlement({
-          settlementId: savedId,
-          householdName: household.name,
-          counterpartyName,
-          direction,
-          amount: amountNum,
-          date,
-          categoryId: selectedCategoryId ?? null,
-          note: note.trim() || null,
-        })
-        try {
-          await upsertLinked(payload)
-        } catch {
-          /* toast handled by useUpsertLinkedExpense */
-        }
+      if (paymentMethod) {
+        setLastHouseholdPaymentMethod(household.id, paymentMethod)
       }
       onClose()
     } catch (err) {
@@ -118,30 +210,138 @@ export default function SettleForm({ household, members, meId, initial, editing,
     }
   }
 
-  const label = (m: HouseholdMember) => (m.id === meId ? `${m.name} (you)` : m.name)
+  const labelOf = (m: HouseholdMember) =>
+    m.id === meId ? `${m.name} (you)` : m.user_id === null ? `${m.name} (offline)` : m.name
 
   return (
     <div className="hh-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <motion.div className="hh-modal" variants={scaleIn} initial="initial" animate="animate" exit="exit" role="dialog" aria-modal="true" aria-label={editing ? 'Edit recorded payment' : 'Record a payment'}>
+      <motion.div
+        className="hh-modal"
+        variants={scaleIn}
+        initial="initial"
+        animate="animate"
+        exit="exit"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Record a payment"
+      >
         <div className="hh-modal-head">
-          <h2 className="hh-modal-title">{editing ? 'Edit recorded payment' : 'Record a payment'}</h2>
-          <button className="hh-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <h2 className="hh-modal-title">Record a payment</h2>
+          <button type="button" className="hh-close" onClick={onClose} aria-label="Close">
+            <X size={18} />
+          </button>
         </div>
+
         <form className="hh-form" onSubmit={onSubmit}>
           <div className="hh-two">
             <div className="hh-field">
               <label className="hh-label" htmlFor="hs-from">Who paid</label>
-              <select id="hs-from" className="hh-input" value={from} onChange={(e) => setFrom(e.target.value)}>
-                {members.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}
-              </select>
+              {allowedPayers.length <= 1 ? (
+                <div className="hh-locked-pill" aria-label="Who paid">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    {fromMember && <span className="hh-member-dot" style={{ background: fromMember.color_hex }} />}
+                    <span>{fromMember ? labelOf(fromMember) : 'You'}</span>
+                  </span>
+                  <Lock size={13} style={{ color: 'var(--text-muted)' }} />
+                </div>
+              ) : (
+                <select
+                  id="hs-from"
+                  className="hh-input"
+                  value={from}
+                  onChange={(e) => handleChangeFrom(e.target.value)}
+                >
+                  {allowedPayers.map((m) => (
+                    <option key={m.id} value={m.id}>{labelOf(m)}</option>
+                  ))}
+                </select>
+              )}
+              {isOfflineProxy && (
+                <span className="hh-badge hh-badge-proxy" style={{ alignSelf: 'flex-start', marginTop: 2 }}>
+                  Proxy for offline member
+                </span>
+              )}
             </div>
+
             <div className="hh-field">
               <label className="hh-label" htmlFor="hs-to">Paid to</label>
-              <select id="hs-to" className="hh-input" value={to} onChange={(e) => setTo(e.target.value)}>
-                {members.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}
+              <select
+                id="hs-to"
+                className="hh-input"
+                value={effectiveTo}
+                onChange={(e) => setTo(e.target.value)}
+              >
+                {recipientOptions.map((m) => (
+                  <option key={m.id} value={m.id}>{labelOf(m)}</option>
+                ))}
               </select>
             </div>
           </div>
+
+          {/* Dynamic Paid-to context card */}
+          {toMember && (
+            <div className="hh-context-card">
+              <div className="hh-context-row">
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                  <span className="hh-member-dot" style={{ background: toMember.color_hex }} />
+                  {owedToRecipient > 0 ? (
+                    <span>
+                      {from === meId ? 'You owe' : `${fromMember?.name ?? 'Payer'} owes`}{' '}
+                      <strong>{toMember.id === meId ? 'You' : toMember.name}</strong>{' '}
+                      <strong className="hh-neg">{fmt(owedToRecipient)}</strong>
+                    </span>
+                  ) : (
+                    <span style={{ color: 'var(--text-secondary)' }}>
+                      No balance currently owed to <strong>{toMember.id === meId ? 'You' : toMember.name}</strong>
+                    </span>
+                  )}
+                </span>
+
+                {owedToRecipient > 0 && round2(amountNum) !== round2(owedToRecipient) && (
+                  <button
+                    type="button"
+                    className="hh-ghost-btn"
+                    style={{ padding: '4px 9px', fontSize: 12 }}
+                    onClick={() => setAmount(owedToRecipient)}
+                  >
+                    Fill full owed ({fmt(owedToRecipient)})
+                  </button>
+                )}
+              </div>
+
+              {toMember.payout_info && (
+                <div className="hh-payout-box">
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
+                      {toMember.name}’s payout details
+                    </div>
+                    <div className="hh-payout-text">{toMember.payout_info}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="hh-ghost-btn"
+                    style={{ padding: '5px 9px', fontSize: 12, flexShrink: 0 }}
+                    onClick={handleCopyPayout}
+                  >
+                    {copiedPayout ? <Check size={13} /> : <Copy size={13} />}
+                    {copiedPayout ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+              )}
+
+              {amountNum > 0 && owedToRecipient === 0 && (
+                <div className="hh-warn-note">
+                  Nothing is currently owed to {toMember.id === meId ? 'you' : toMember.name}. Submitting this will move their balance once verified.
+                </div>
+              )}
+              {amountNum > 0 && owedToRecipient > 0 && amountNum > owedToRecipient && (
+                <div className="hh-warn-note">
+                  This is {fmt(round2(amountNum - owedToRecipient))} more than the {fmt(owedToRecipient)} currently owed.
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="hh-two">
             <div className="hh-field">
               <label className="hh-label" htmlFor="hs-amount">Amount ({household.currency})</label>
@@ -157,72 +357,103 @@ export default function SettleForm({ household, members, meId, initial, editing,
             </div>
             <div className="hh-field">
               <label className="hh-label" htmlFor="hs-date">Date</label>
-              <input id="hs-date" className="hh-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <input
+                id="hs-date"
+                className="hh-input"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
             </div>
           </div>
+
+          {/* Payment Method Chips */}
           <div className="hh-field">
-            <label className="hh-label" htmlFor="hs-note">Note <span style={{ color: 'var(--text-muted)' }}>(optional)</span></label>
-            <input id="hs-note" className="hh-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Bank transfer" />
+            <span className="hh-label">Payment method <span style={{ color: 'var(--text-muted)' }}>(optional)</span></span>
+            <div className="hh-method-chips" role="group" aria-label="Payment method">
+              {availableMethods.map((m) => {
+                const active = paymentMethod === m
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`hh-method-chip ${active ? 'hh-method-chip-active' : ''}`}
+                    onClick={() => setPaymentMethod(active ? '' : m)}
+                  >
+                    {m}
+                  </button>
+                )
+              })}
+              <button
+                type="button"
+                className="hh-method-chip hh-method-chip-add"
+                onClick={() => setAddingCustom((v) => !v)}
+              >
+                <Plus size={12} /> Custom
+              </button>
+            </div>
+            {addingCustom && (
+              <div className="hh-inline" style={{ marginTop: 4 }}>
+                <input
+                  className="hh-input"
+                  value={customMethodDraft}
+                  onChange={(e) => setCustomMethodDraft(e.target.value)}
+                  placeholder="e.g. Nagad, Rocket, Wise"
+                  maxLength={50}
+                  aria-label="Custom payment method"
+                />
+                <button
+                  type="button"
+                  className="hh-ghost-btn"
+                  disabled={addingMethod || !customMethodDraft.trim()}
+                  onClick={handleCreateCustomMethod}
+                >
+                  {addingMethod ? 'Adding…' : 'Add'}
+                </button>
+              </div>
+            )}
           </div>
-          {showBridge && (
-            currencyOk ? (
-              <div className="hh-bridge">
-                <label className="hh-bridge-check">
-                  <input
-                    type="checkbox"
-                    checked={logToPersonal}
-                    onChange={(e) => setLogOverride(e.target.checked)}
-                  />
-                  <span>
-                    Also record in Personal Expenses ({txnType}
-                    {amountNum > 0 ? `: ${formatMoney(amountNum, household.currency)}` : ''})
-                  </span>
-                </label>
-                {linkedTxn && (
-                  <span className="hh-bridge-hint">
-                    {logToPersonal
-                      ? 'Updates your existing linked personal transaction.'
-                      : 'Already linked — unchecking leaves your existing personal transaction as-is.'}
-                  </span>
-                )}
-                {logToPersonal && (
-                  <div className="hh-field">
-                    <label className="hh-label" htmlFor="hs-personal-cat">Personal category</label>
-                    <select
-                      id="hs-personal-cat"
-                      className="hh-input"
-                      value={selectedCategoryId ?? ''}
-                      onChange={(e) =>
-                        setCategoryOverrideByType((prev) => ({
-                          ...prev,
-                          [txnType]: e.target.value || null,
-                        }))
-                      }
-                    >
-                      <option value="">Uncategorised</option>
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="hh-bridge-note">
-                Personal expense sync is unavailable because this household uses {household.currency}, while your personal currency is {activeCurrency}.
-              </div>
-            )
-          )}
+
+          <div className="hh-two">
+            <div className="hh-field">
+              <label className="hh-label" htmlFor="hs-ref">
+                TrxID / Reference <span style={{ color: 'var(--text-muted)' }}>(optional)</span>
+              </label>
+              <input
+                id="hs-ref"
+                className="hh-input"
+                value={referenceCode}
+                onChange={(e) => setReferenceCode(e.target.value)}
+                placeholder="e.g. BK981273"
+                maxLength={80}
+              />
+            </div>
+            <div className="hh-field">
+              <label className="hh-label" htmlFor="hs-note">
+                Note <span style={{ color: 'var(--text-muted)' }}>(optional)</span>
+              </label>
+              <input
+                id="hs-note"
+                className="hh-input"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="e.g. September rent share"
+                maxLength={160}
+              />
+            </div>
+          </div>
+
+          <div className="hh-bridge-note">
+            Submitted as <strong>pending verification</strong>. Balances update once{' '}
+            {toMember?.user_id === null ? 'an admin' : (toMember?.name ?? 'the recipient')} verifies receipt, after which you can sync it to Personal Expenses.
+          </div>
+
           {submitted && error && <p className="hh-error">{error}</p>}
-          {amountNum > 0 && from !== to && (
-            <p className="hh-note">
-              {members.find((m) => m.id === from)?.name} paid {members.find((m) => m.id === to)?.name} {formatMoney(amountNum, household.currency)}.
-            </p>
-          )}
+
           <div className="hh-actions">
             <button type="button" className="hh-ghost-btn" onClick={onClose}>Cancel</button>
-            <button className="btn-primary" disabled={isPending || isSyncingPersonal}>
-              {isPending || isSyncingPersonal ? 'Saving…' : editing ? 'Save changes' : 'Record payment'}
+            <button className="btn-primary" disabled={isPending}>
+              {isPending ? 'Submitting…' : 'Submit payment'}
             </button>
           </div>
         </form>
