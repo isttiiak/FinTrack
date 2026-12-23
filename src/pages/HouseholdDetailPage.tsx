@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, BarChart3, Lock, Plus, Settings, Share2 } from 'lucide-react'
+import { ArrowLeft, Download, FileText, Lock, Plus, Settings, Share2 } from 'lucide-react'
 import ErrorBanner from '@/components/common/ErrorBanner'
 import { SkeletonList } from '@/components/common/SkeletonCard'
 import ActionNeededBanner from '@/components/household/ActionNeededBanner'
 import ActivityLogPanel from '@/components/household/ActivityLogPanel'
 import BalanceSummary from '@/components/household/BalanceSummary'
 import EditRequestModal from '@/components/household/EditRequestModal'
+import HouseholdAnalyticsTab from '@/components/household/HouseholdAnalyticsTab'
+import HouseholdReportModal from '@/components/household/HouseholdReportModal'
 import MembersPanel from '@/components/household/MembersPanel'
 import PaymentRequestModal from '@/components/household/PaymentRequestModal'
 import PaymentsPanel from '@/components/household/PaymentsPanel'
@@ -27,7 +29,9 @@ import {
   formatMoney,
   suggestSettlements,
 } from '@/lib/household'
+import { exportHouseholdCsv } from '@/lib/householdExport'
 import { useConfirmStore } from '@/stores/confirmStore'
+import { useUIStore } from '@/stores/uiStore'
 import { fadeUp } from '@/lib/animations'
 import { cn } from '@/lib/utils'
 import type { SharedExpense } from '@/types/household.types'
@@ -50,9 +54,17 @@ export default function HouseholdDetailPage() {
   const [paymentReqModal, setPaymentReqModal] = useState<{ fromMember?: string; amount?: number } | null>(null)
   const [editReqExpense, setEditReqExpense] = useState<SharedExpense | null>(null)
   const [showShare, setShowShare] = useState(false)
+  const [showReport, setShowReport] = useState(false)
 
   const { mutateAsync: deleteExpense } = useDeleteSharedExpense()
   const confirm = useConfirmStore((s) => s.confirm)
+  const addToast = useUIStore((s) => s.addToast)
+
+  function handleExportCsv() {
+    if (!detail) return
+    exportHouseholdCsv(detail)
+    addToast({ type: 'success', message: 'CSV exported' })
+  }
 
   const activeMembers = useMemo(
     () => (detail ? detail.members.filter((m) => m.status === 'active') : []),
@@ -152,6 +164,12 @@ export default function HouseholdDetailPage() {
             </div>
 
             <div className="hh-header-actions">
+              <button type="button" className="hh-ghost-btn" onClick={() => setShowReport(true)}>
+                <FileText size={14} /> Report
+              </button>
+              <button type="button" className="hh-ghost-btn" onClick={handleExportCsv}>
+                <Download size={14} /> CSV
+              </button>
               {canShare && (
                 <button type="button" className="hh-ghost-btn" onClick={() => setShowShare(true)}>
                   <Share2 size={14} /> Share
@@ -303,17 +321,11 @@ export default function HouseholdDetailPage() {
           )}
 
           {tab === 'analytics' && (
-            <div className="hh-panel" style={{ alignItems: 'center', textAlign: 'center', padding: '28px 18px' }}>
-              <BarChart3 size={30} style={{ opacity: 0.65 }} />
-              <div>
-                <strong style={{ display: 'block', marginBottom: 4, color: 'var(--text-primary)' }}>
-                  Household Analytics & Reports
-                </strong>
-                <p className="hh-note">
-                  Category trends, per-member Paid vs. Fair Share charts, PDF reports, and CSV exports are coming soon.
-                </p>
-              </div>
-            </div>
+            <HouseholdAnalyticsTab
+              detail={detail}
+              onOpenReport={() => setShowReport(true)}
+              onExportCsv={handleExportCsv}
+            />
           )}
         </>
       )}
@@ -372,6 +384,13 @@ export default function HouseholdDetailPage() {
             household={detail.household}
             isAdmin={isAdmin}
             onClose={() => setShowShare(false)}
+          />
+        )}
+        {detail && showReport && (
+          <HouseholdReportModal
+            key={`report-${detail.household.id}`}
+            detail={detail}
+            onClose={() => setShowReport(false)}
           />
         )}
       </AnimatePresence>

@@ -1087,6 +1087,191 @@
   font-weight: 500;
 }
 
+/* ── Phase 3: Household Analytics Tab ─────────────── */
+.hh-analytics {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.hh-analytics-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.hh-period-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hh-custom-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+.hh-custom-range .hh-input {
+  width: auto;
+  min-width: 148px;
+  padding: 6px 9px;
+  font-size: 13px;
+}
+.hh-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.hh-kpi-card {
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hh-kpi-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+.hh-kpi-value {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.hh-kpi-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.hh-budget-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+  margin-top: 4px;
+}
+.hh-budget-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.hh-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.hh-chart-card {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.hh-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hh-chart-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+}
+.hh-donut-wrap {
+  display: grid;
+  grid-template-columns: minmax(150px, 180px) 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.hh-legend-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.hh-legend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+.hh-legend-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.hh-legend-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hh-legend-meta {
+  color: var(--text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.hh-prop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hh-prop-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hh-prop-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.hh-prop-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+.hh-prop-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+.hh-member-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 720px) {
+  .hh-charts-grid {
+    grid-template-columns: 1fr;
+  }
+  .hh-donut-wrap {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 640px) {
   .hh-hub-summary {
     grid-template-columns: 1fr;
