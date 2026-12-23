@@ -1,4 +1,5 @@
 import { useForm, Controller } from 'react-hook-form'
+import ModalPortal from '@/components/common/ModalPortal'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -100,6 +101,7 @@ export default function InvestmentForm({ editing, onClose }: InvestmentFormProps
   }
 
   return (
+    <ModalPortal>
     <div className="invf-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         role="dialog"
@@ -256,5 +258,6 @@ export default function InvestmentForm({ editing, onClose }: InvestmentFormProps
       </motion.div>
 
     </div>
+    </ModalPortal>
   )
 }

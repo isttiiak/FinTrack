@@ -132,10 +132,16 @@ export function useDeleteEvent() {
         .eq('user_id', userId)
       if (error) throw error
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['events'] })
-      qc.invalidateQueries({ queryKey: ['expenses'] })
-      qc.invalidateQueries({ queryKey: ['categories'] })
+    onSuccess: async (_data, deletedId) => {
+      qc.setQueriesData<FinEvent[]>(
+        { queryKey: ['events'] },
+        (old) => old?.filter((e) => e.id !== deletedId),
+      )
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['events'] }),
+        qc.invalidateQueries({ queryKey: ['expenses'] }),
+        qc.invalidateQueries({ queryKey: ['categories'] }),
+      ])
       addToast({ type: 'success', message: 'Event deleted' })
     },
     onError: (err: Error) => {

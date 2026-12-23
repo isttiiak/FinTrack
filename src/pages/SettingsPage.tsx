@@ -222,8 +222,8 @@ function BudgetSection() {
 
               {suggestions.length === 0 ? (
                 <p className="budget-suggest-empty">
-                  {allTxns.length === 0
-                    ? 'Not enough completed-month spending history yet.'
+                  {allTxns.length === 0 || budgets.length === 0 || includeExisting
+                    ? 'Not enough completed-month spending history from the last 3 months yet.'
                     : 'All active categories from the last 3 completed months already have budget limits.'}
                 </p>
               ) : (
@@ -1354,7 +1354,7 @@ export default function SettingsPage() {
       {/* Data Preferences card */}
       <motion.div variants={staggerItem}>
         <section className="settingspage-settings-section" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-          <div>
+          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
             <h2 className="settings-section-title">⚙️ Data Preferences</h2>
             <p className="settings-section-desc">
               Manage your categories (main groups & sub-categories), payment methods, and bank accounts.
@@ -1373,7 +1373,7 @@ export default function SettingsPage() {
       {/* Recurring transactions card */}
       <motion.div variants={staggerItem}>
         <section className="settingspage-settings-section" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-          <div>
+          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
             <h2 className="settings-section-title">🔁 Recurring transactions</h2>
             <p className="settings-section-desc">
               Bills and income that repeat on a schedule — rent, subscriptions, salary.

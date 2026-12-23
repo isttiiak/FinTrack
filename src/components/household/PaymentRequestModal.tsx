@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import ModalPortal from '@/components/common/ModalPortal'
 import { motion } from 'framer-motion'
 import { Send, X } from 'lucide-react'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
@@ -87,6 +88,7 @@ export default function PaymentRequestModal({
   }
 
   return (
+    <ModalPortal>
     <div className="hh-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         className="hh-modal"
@@ -200,5 +202,6 @@ export default function PaymentRequestModal({
         </form>
       </motion.div>
     </div>
+    </ModalPortal>
   )
 }

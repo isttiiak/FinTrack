@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import ModalPortal from '@/components/common/ModalPortal'
 import { useParams, useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -101,6 +102,7 @@ function CompleteEventModal({
   const [endDate, setEndDate] = useState(defaultEndDate)
 
   return (
+    <ModalPortal>
     <div className="edp-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         role="dialog"
@@ -177,6 +179,7 @@ function CompleteEventModal({
         </div>
       </motion.div>
     </div>
+    </ModalPortal>
   )
 }
 
@@ -943,7 +946,7 @@ export default function EventDetailPage() {
           </h2>
           {eventTxns.length > 0 && (
             <div className="edp-history-controls">
-              <SearchToggle value={txnSearch} onChange={setTxnSearch} placeholder="Search event transactions…" />
+              <SearchToggle value={txnSearch} onChange={setTxnSearch} placeholder="Search transactions…" />
               {eventTxns.length > 1 && (
                 <div className="edp-sort-chips">
                   {SORT_OPTIONS.map(([val, label]) => (

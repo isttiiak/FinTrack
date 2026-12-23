@@ -2,8 +2,8 @@ import type { Variants } from 'framer-motion'
 
 export const fadeUp: Variants = {
   initial: { opacity: 0, y: 8 },
-  animate: { opacity: 1, y: 0, transition: { duration: 0.2 } },
-  exit:    { opacity: 0, y: -8, transition: { duration: 0.15 } },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.14 } },
+  exit:    { opacity: 0, y: -8, transition: { duration: 0.12 } },
 }
 
 export const scaleIn: Variants = {
@@ -28,18 +28,18 @@ export const slideOutLeft: Variants = {
 }
 
 export const staggerContainer: Variants = {
-  animate: { transition: { staggerChildren: 0.05 } },
+  animate: { transition: { staggerChildren: 0.025 } },
 }
 
 export const staggerItem: Variants = {
   initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0, transition: { duration: 0.2 } },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.14 } },
 }
 
 export const pageTransition: Variants = {
   initial: { opacity: 0, y: 8 },
-  animate: { opacity: 1, y: 0, transition: { duration: 0.25, ease: 'easeOut' } },
-  exit:    { opacity: 0, y: -8, transition: { duration: 0.15, ease: 'easeIn' } },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.16, ease: 'easeOut' } },
+  exit:    { opacity: 0, y: -8, transition: { duration: 0.12, ease: 'easeIn' } },
 }
 
 export const rubberStamp: Variants = {

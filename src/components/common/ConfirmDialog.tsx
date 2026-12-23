@@ -86,10 +86,14 @@ export default function ConfirmDialog() {
                   <h2 id="cd-title" className="cd-title cd-title-danger">Are you absolutely sure?</h2>
                   <p id="cd-desc" className="cd-desc">
                     {isDeleteAction ? (
-                      <>
-                        This action <strong style={{ color: 'var(--accent-red)' }}>cannot be undone</strong>.
-                        The data will be permanently removed and cannot be recovered.
-                      </>
+                      config.undoable ? (
+                        'This entry will be deleted. You can undo it for a few seconds from the notification toast.'
+                      ) : (
+                        <>
+                          This action <strong style={{ color: 'var(--accent-red)' }}>cannot be undone</strong>.
+                          The data will be permanently removed and cannot be recovered.
+                        </>
+                      )
                     ) : (
                       'Please confirm that you want to proceed. This action will take effect immediately.'
                     )}

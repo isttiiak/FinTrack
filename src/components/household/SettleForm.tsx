@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import ModalPortal from '@/components/common/ModalPortal'
 import { motion } from 'framer-motion'
 import { Check, Copy, Lock, Plus, X } from 'lucide-react'
 import ReceiptUploader from '@/components/common/ReceiptUploader'
@@ -217,6 +218,7 @@ export default function SettleForm({
     m.id === meId ? `${m.name} (you)` : m.user_id === null ? `${m.name} (offline)` : m.name
 
   return (
+    <ModalPortal>
     <div className="hh-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         className="hh-modal"
@@ -470,5 +472,6 @@ export default function SettleForm({
         </form>
       </motion.div>
     </div>
+    </ModalPortal>
   )
 }

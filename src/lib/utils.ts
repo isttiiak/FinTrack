@@ -49,7 +49,8 @@ export function getActiveCurrency(): string {
 
 export function formatCurrency(amount: number, currency = activeCurrency): string {
   if (currency === 'BDT') {
-    return `৳${amount.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+    const sign = amount < 0 ? '-' : ''
+    return `${sign}৳${Math.abs(amount).toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
   }
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -139,19 +140,36 @@ export function getCurrentMonthRange(): { from: string; to: string } {
   return { from: toISODateString(from), to: toISODateString(to) }
 }
 
-// Resolves a filter's date bounds. A bound that is omitted (undefined) falls
-// back to the current month; an explicit null means "no bound on this side"
-// (e.g. a blank Start/End field in the Expenses page's Range mode). Keeping
-// the two apart is what stops a filter with only `type`/`search` set from
-// silently turning into an all-time query.
+function isValidIsoDateBound(v: string): boolean {
+  if (!DATE_ONLY_RE.test(v)) return false
+  const [y, m, d] = v.split('-').map(Number)
+  const parsed = new Date(y, m - 1, d)
+  return parsed.getFullYear() === y && parsed.getMonth() === m - 1 && parsed.getDate() === d
+}
+
+// Resolves a filter's date bounds. A bound that is omitted (undefined) or
+// malformed falls back to the current month; an explicit null means "no bound
+// on this side" (e.g. a blank Start/End field in the Expenses page's Range
+// mode). Keeping the two apart is what stops a filter with only `type`/`search`
+// set from silently turning into an all-time query, while ensuring invalid
+// strings like "NaN-NaN-NaN" never reach Supabase.
 export function resolveDateRange(
   filters?: { from?: string | null; to?: string | null },
 ): { from: string | null; to: string | null } {
   const month = getCurrentMonthRange()
-  return {
-    from: filters?.from === undefined ? month.from : filters.from,
-    to:   filters?.to   === undefined ? month.to   : filters.to,
-  }
+  const from =
+    filters?.from === null
+      ? null
+      : typeof filters?.from === 'string' && isValidIsoDateBound(filters.from)
+        ? filters.from
+        : month.from
+  const to =
+    filters?.to === null
+      ? null
+      : typeof filters?.to === 'string' && isValidIsoDateBound(filters.to)
+        ? filters.to
+        : month.to
+  return { from, to }
 }
 
 // Rounds to 2 decimals, guarding against float drift when summing many

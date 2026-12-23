@@ -88,7 +88,10 @@ export default function ExpensesPage() {
     setExpenseJump(null)
   }, [expenseJump, setExpenseJump])
 
-  const [year, mon] = month.split('-').map(Number)
+  const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+  const [year, mon] = validMonth
+    ? month.split('-').map(Number)
+    : [now.getFullYear(), now.getMonth() + 1]
   const monthFrom = `${year}-${String(mon).padStart(2, '0')}-01`
   const monthTo   = toISODateString(new Date(year, mon, 0))
 
@@ -450,7 +453,7 @@ export default function ExpensesPage() {
                       <button className="filter-group-clear" onClick={() => setGroupFilter('All')}>Clear</button>
                     )}
                   </div>
-                  <div className="filter-chips filter-chips-scroll">
+                  <div className="filter-chips filter-chips-wrap">
                     <button
                       className={cn('filter-chip', groupFilter === 'All' && 'filter-chip-active')}
                       onClick={() => setGroupFilter('All')}

@@ -685,6 +685,8 @@
   padding: 10px 36px 10px 14px;
   width: 100%;
   cursor: pointer;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
 }
 .settingspage-pf-select:focus {

@@ -46,7 +46,7 @@ export default function SearchToggle({ value, onChange, placeholder = 'Search…
             key="open"
             className="stg-input-row"
             initial={{ width: 34, opacity: 0 }}
-            animate={{ width: 220, opacity: 1 }}
+            animate={{ width: 240, opacity: 1 }}
             exit={{ width: 34, opacity: 0 }}
             transition={{ duration: 0.18 }}
           >

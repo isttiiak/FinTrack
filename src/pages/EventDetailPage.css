@@ -814,6 +814,9 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+.edp-modal-actions .btn-ghost {
+  background: var(--bg-card);
+}
 
 .edp-modal-submit {
   padding: 8px 14px;

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import ModalPortal from '@/components/common/ModalPortal'
 import { motion } from 'framer-motion'
 import { Download, FileText, Printer, X } from 'lucide-react'
 import { scaleIn } from '@/lib/animations'
@@ -180,6 +181,7 @@ export default function HouseholdReportModal({
   }
 
   return (
+    <ModalPortal>
     <div
       className="hhr-overlay"
       onClick={(e) => e.target === e.currentTarget && onClose()}
@@ -546,5 +548,6 @@ export default function HouseholdReportModal({
         </div>
       </motion.div>
     </div>
+    </ModalPortal>
   )
 }

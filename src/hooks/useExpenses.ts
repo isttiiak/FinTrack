@@ -113,9 +113,11 @@ export function useCreateExpense() {
       if (error) throw error
       return data
     },
-    onSuccess: (created: Transaction) => {
-      qc.invalidateQueries({ queryKey: ['expenses'] })
-      qc.invalidateQueries({ queryKey: ['events'] })
+    onSuccess: async (created: Transaction) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['expenses'] }),
+        qc.invalidateQueries({ queryKey: ['events'] }),
+      ])
       toastWithUndo(addToast, 'Transaction saved', async () => {
         if (isDemo) {
           removeDemoTransaction(created.id)
@@ -226,7 +228,11 @@ export function useDeleteExpense() {
         .eq('user_id', userId!)
       if (error) throw error
     },
-    onSuccess: (_data, _id, ctx) => {
+    onSuccess: (_data, deletedId, ctx) => {
+      qc.setQueriesData<Transaction[]>(
+        { queryKey: ['expenses'] },
+        (old) => old?.filter((t) => t.id !== deletedId),
+      )
       qc.invalidateQueries({ queryKey: ['expenses'] })
       qc.invalidateQueries({ queryKey: ['events'] })
       const prev = ctx?.previous

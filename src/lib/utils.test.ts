@@ -81,6 +81,13 @@ describe('resolveDateRange', () => {
     const month = getCurrentMonthRange()
     expect(resolveDateRange({ from: '2026-02-01' })).toEqual({ from: '2026-02-01', to: month.to })
   })
+
+  it('falls back to current month when given malformed or NaN date strings', () => {
+    const month = getCurrentMonthRange()
+    expect(resolveDateRange({ from: 'NaN-NaN-NaN', to: 'NaN-NaN-NaN' })).toEqual(month)
+    expect(resolveDateRange({ from: '', to: '2026-13-45' })).toEqual(month)
+    expect(resolveDateRange({ from: '2026-02-31', to: null })).toEqual({ from: month.from, to: null })
+  })
 })
 
 describe('isSafeHttpUrl', () => {
@@ -130,6 +137,12 @@ describe('formatCurrency & active currency', () => {
     }
     expect(formatCurrency(1250)).toBe('৳1,250')
     expect(getActiveCurrencySymbol()).toBe('৳')
+  })
+
+  it('places negative sign before the BDT currency symbol and avoids -৳0', () => {
+    expect(formatCurrency(-110, 'BDT')).toBe('-৳110')
+    expect(formatCurrency(-0, 'BDT')).toBe('৳0')
+    expect(formatCurrency(-115704.05, 'BDT')).toBe('-৳115,704.05')
   })
 })
 

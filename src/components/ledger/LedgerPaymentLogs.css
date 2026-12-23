@@ -51,6 +51,8 @@
 }
 .lpl-person-select {
   width: 100%;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
   cursor: pointer;
   background: var(--bg-card);

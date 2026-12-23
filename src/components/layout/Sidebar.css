@@ -156,6 +156,9 @@
   font: inherit;
   cursor: pointer;
 }
+.sidebar-nav-item-btn.calc-toggle-btn {
+  justify-content: flex-start;
+}
 .sidebar-nav-item-btn.calc-toggle-btn-active {
   color: var(--accent-primary);
   background: rgba(79, 169, 129, 0.1);

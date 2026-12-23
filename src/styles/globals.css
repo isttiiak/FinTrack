@@ -732,7 +732,7 @@ h3 {
 }
 @media (min-width: 769px) {
   .fab {
-    bottom: 32px;
+    display: none;
   }
 }
 

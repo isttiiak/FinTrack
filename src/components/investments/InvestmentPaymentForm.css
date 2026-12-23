@@ -157,6 +157,9 @@
   gap: 10px;
   margin-top: 4px;
 }
+.ipf-actions .btn-ghost {
+  background: var(--bg-card);
+}
 .ipf-submit {
   min-width: 120px;
   min-height: 40px;

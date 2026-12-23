@@ -1195,7 +1195,8 @@
 }
 .hh-donut-wrap {
   display: grid;
-  grid-template-columns: minmax(150px, 180px) 1fr;
+  grid-template-columns: 1fr;
+  justify-items: stretch;
   gap: 12px;
   align-items: center;
 }

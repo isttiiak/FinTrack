@@ -197,6 +197,9 @@
   gap: 10px;
   margin-top: 4px;
 }
+.evf-actions .btn-ghost {
+  background: var(--bg-card);
+}
 
 .evf-submit {
   min-width: 120px;

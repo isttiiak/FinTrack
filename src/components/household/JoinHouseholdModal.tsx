@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import ModalPortal from '@/components/common/ModalPortal'
 import { motion } from 'framer-motion'
 import { KeyRound, X } from 'lucide-react'
 import { scaleIn } from '@/lib/animations'
@@ -81,6 +82,7 @@ export default function JoinHouseholdModal({ initialCode, onClose, onJoined }: J
   }
 
   return (
+    <ModalPortal>
     <div className="hh-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         className="hh-modal"
@@ -170,5 +172,6 @@ export default function JoinHouseholdModal({ initialCode, onClose, onJoined }: J
         )}
       </motion.div>
     </div>
+    </ModalPortal>
   )
 }

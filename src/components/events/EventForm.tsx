@@ -1,4 +1,5 @@
 import { useForm, Controller } from 'react-hook-form'
+import ModalPortal from '@/components/common/ModalPortal'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -92,6 +93,7 @@ export default function EventForm({ editing, onClose, onCreated }: EventFormProp
   }
 
   return (
+    <ModalPortal>
     <div className="evf-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         role="dialog"
@@ -278,5 +280,6 @@ export default function EventForm({ editing, onClose, onCreated }: EventFormProp
         </form>
       </motion.div>
     </div>
+    </ModalPortal>
   )
 }

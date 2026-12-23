@@ -1,4 +1,5 @@
 import { useForm, Controller } from 'react-hook-form'
+import ModalPortal from '@/components/common/ModalPortal'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -103,6 +104,7 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
   }
 
   return (
+    <ModalPortal>
     <div className="lef-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         role="dialog"
@@ -120,6 +122,7 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="lef-form">
+          <div className="lef-body">
           {/* Type toggle */}
           <div className="lef-type-toggle">
             {LEDGER_TYPES.map((t) => (
@@ -223,6 +226,8 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
             />
           </div>
 
+          </div>
+
           <div className="lef-actions">
             <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
             <motion.button
@@ -247,5 +252,6 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
       </motion.div>
 
     </div>
+    </ModalPortal>
   )
 }

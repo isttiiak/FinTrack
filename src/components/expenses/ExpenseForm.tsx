@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import ModalPortal from '@/components/common/ModalPortal'
 import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -305,6 +306,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
   }
 
   return (
+    <ModalPortal>
     <div className="expense-form-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         role="dialog"
@@ -661,5 +663,6 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
         )}
       </AnimatePresence>
     </div>
+    </ModalPortal>
   )
 }

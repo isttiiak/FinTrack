@@ -20,6 +20,16 @@ import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
 import { CHART_COLORS, TOOLTIP_STYLE } from '@/lib/chartTheme'
 import './AnalyticsPage.css'
 
+const VALID_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+function parseMonthSafe(ym: string): [number, number] {
+  if (VALID_MONTH_RE.test(ym)) {
+    const [y, m] = ym.split('-').map(Number)
+    return [y, m]
+  }
+  const n = new Date()
+  return [n.getFullYear(), n.getMonth() + 1]
+}
+
 // ── Helpers ──────────────────────────────────────────────────────────────────
 function fmtMonth(ym: string) {
   const [y, m] = ym.split('-')
@@ -56,12 +66,12 @@ export default function AnalyticsPage() {
     return toISODateString(d)
   }, [])
   const allTxnsQ  = useExpenses({ from: twelveAgo, to: toISODateString(new Date()) })
-  // End-of-month bound must be derived from selectedMonth, not "today" —
+    // End-of-month bound must be derived from selectedMonth, not "today" —
   // using today's date here ignored the month picker entirely for any month
   // other than the current one.
   const selectedMonthRange = useMemo(() => {
-    const [y, m] = selectedMonth.split('-').map(Number)
-    return { from: `${selectedMonth}-01`, to: toISODateString(new Date(y, m, 0)) }
+    const [y, m] = parseMonthSafe(selectedMonth)
+    return { from: `${y}-${String(m).padStart(2, '0')}-01`, to: toISODateString(new Date(y, m, 0)) }
   }, [selectedMonth])
   const thisTxnsQ = useExpenses(selectedMonthRange)
   const { data: allTxns = [] }  = allTxnsQ
@@ -114,8 +124,8 @@ export default function AnalyticsPage() {
       const d = t.txn_date.slice(8) // DD
       map[d] = (map[d] ?? 0) + t.amount
     })
-    const [y, m] = selectedMonth.split('-')
-    const daysInMonth = new Date(Number(y), Number(m), 0).getDate()
+    const [y, m] = parseMonthSafe(selectedMonth)
+    const daysInMonth = new Date(y, m, 0).getDate()
     return Array.from({ length: daysInMonth }, (_, i) => {
       const day = String(i + 1).padStart(2, '0')
       return { day: String(i + 1), amount: map[day] ?? 0 }
@@ -150,7 +160,7 @@ export default function AnalyticsPage() {
 
   // No-spend calendar
   const calendarData = useMemo(() => {
-    const [y, m] = selectedMonth.split('-').map(Number)
+    const [y, m] = parseMonthSafe(selectedMonth)
     const daysInMonth = new Date(y, m, 0).getDate()
     const firstDow = new Date(y, m - 1, 1).getDay() // 0=Sun
     const spendMap: Record<string, number> = {}
@@ -169,7 +179,7 @@ export default function AnalyticsPage() {
   const thisIncome  = useMemo(() => scopedThisTxns.filter((t) => t.type === 'Income').reduce((s, t) => s + t.amount, 0), [scopedThisTxns])
   const avgDaily    = useMemo(() => {
     if (isCurrentMonth) return thisExpense / Math.max(1, new Date().getDate())
-    const [y, m] = selectedMonth.split('-').map(Number)
+    const [y, m] = parseMonthSafe(selectedMonth)
     return thisExpense / new Date(y, m, 0).getDate()
   }, [thisExpense, selectedMonth, isCurrentMonth])
   const yearlyExpense = useMemo(() => {
@@ -200,7 +210,10 @@ export default function AnalyticsPage() {
             className="analytics-month-picker"
             aria-label="Month"
             value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value
+              if (VALID_MONTH_RE.test(next)) setSelectedMonth(next)
+            }}
           />
         </div>
       </motion.div>

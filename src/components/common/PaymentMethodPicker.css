@@ -154,6 +154,8 @@
   color: var(--text-primary);
   font-size: 14px;
   padding: 10px 36px 10px 14px;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
   cursor: pointer;
   transition: border-color 0.15s;

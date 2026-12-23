@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, CalendarDays, Edit2, Receipt, Sparkles, History, Copy, AlertTriangle } from 'lucide-react'
+import { Plus, CalendarDays, Edit2, Receipt, Sparkles, History, Copy, AlertTriangle, ChevronDown } from 'lucide-react'
 import { useEvents, useDuplicateEvent } from '@/hooks/useEvents'
 import { useExpenses } from '@/hooks/useExpenses'
 import {
@@ -133,26 +133,26 @@ export default function EventsPage() {
     const eventColor = safeEventColor(ev.color_hex)
 
     return (
-      <motion.div
+      <motion.article
         key={ev.id}
-        role="button"
-        tabIndex={0}
         className="ev-card"
         style={{ borderLeftColor: eventColor }}
         variants={staggerItem}
         onClick={() => navigate({ to: '/events/$eventId', params: { eventId: ev.id } })}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            navigate({ to: '/events/$eventId', params: { eventId: ev.id } })
-          }
-        }}
       >
         <div className="ev-card-top">
           <div className="ev-card-title-row">
             <span className="ev-color-dot" style={{ backgroundColor: eventColor }} />
-            <h3 className="ev-card-name">{ev.name}</h3>
+            <h3 className="ev-card-name">
+              <Link
+                to="/events/$eventId"
+                params={{ eventId: ev.id }}
+                className="ev-card-title-link"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {ev.name}
+              </Link>
+            </h3>
             <span
               className={`ev-status-pill ${isOngoing ? 'ev-status-ongoing' : 'ev-status-past'}`}
               style={isOngoing ? { borderColor: `${eventColor}55`, color: eventColor, backgroundColor: `${eventColor}18` } : undefined}
@@ -251,7 +251,7 @@ export default function EventsPage() {
             </div>
           )}
         </div>
-      </motion.div>
+      </motion.article>
     )
   }
 
@@ -327,16 +327,19 @@ export default function EventsPage() {
           </div>
 
           <div className="ev-toolbar-right">
-            <select
-              aria-label="Sort events"
-              className="ev-sort-select"
-              value={sort}
-              onChange={(e) => setSort(e.target.value as EventSort)}
-            >
-              <option value="newest">Newest</option>
-              <option value="highest_spend">Highest Spend</option>
-              <option value="budget_pct">Budget % Used</option>
-            </select>
+            <div className="ev-sort-wrap">
+              <select
+                aria-label="Sort events"
+                className="ev-sort-select"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as EventSort)}
+              >
+                <option value="newest">Newest</option>
+                <option value="highest_spend">Highest Spend</option>
+                <option value="budget_pct">Budget % Used</option>
+              </select>
+              <ChevronDown size={13} className="ev-sort-icon" />
+            </div>
             <SearchToggle value={search} onChange={setSearch} placeholder="Search events…" />
           </div>
         </div>

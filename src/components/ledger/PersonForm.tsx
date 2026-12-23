@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ModalPortal from '@/components/common/ModalPortal'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -66,6 +67,7 @@ export default function PersonForm({ editing, onClose }: PersonFormProps) {
   }
 
   return (
+    <ModalPortal>
     <div className="pf-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         role="dialog"
@@ -174,5 +176,6 @@ export default function PersonForm({ editing, onClose }: PersonFormProps) {
       </motion.div>
 
     </div>
+    </ModalPortal>
   )
 }
