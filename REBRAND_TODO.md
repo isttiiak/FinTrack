@@ -138,5 +138,8 @@ _(If `_dmarc` already exists in Porkbun for `bustandeen.com`, keep the existing 
     — Istiak
     Pencekeep (formerly FinTrack) · Part of Bustandeen
     ```
-- [x] **Google Search Console (`sc-domain:bustandeen.com`):** Submitted `https://pencekeep.bustandeen.com/sitemap.xml` (`"Sitemap submitted successfully"` — initial status `Couldn't fetch`, typical for a brand-new subdomain until Google's next crawl)
-- [ ] Complete the CAPTCHA directly in the open Google Search Console tab to finish **Request Indexing** for `https://pencekeep.bustandeen.com/`
+- [x] **Google Search Console (Verified & Live):**
+  - `sc-domain:bustandeen.com` → `https://pencekeep.bustandeen.com/sitemap.xml`: **`Success`** (Last read `Dec 24, 2026`)
+  - Dedicated URL-prefix property `https://pencekeep.bustandeen.com/` → **Verified owner**, `robots.txt: Valid`, `/sitemap.xml`: **`Success`** (will pick up newly added `/privacy` and `/terms` on next crawl)
+- [ ] **GCP Brand Verification (`pencekeep-518621`):** Automated Brand Verification triggered (`"Verification in progress…"` — zero sensitive/restricted scopes, Data Access verification not required). Upload `public/pwa-192.png` (or the 120×120 PNG) directly in GCP **Branding → App logo** if desired (uploading a logo triggers a quick re-verification).
+- [ ] Complete the CAPTCHA directly in the open Google Search Console tab if you want to manually trigger **Request Indexing** for `https://pencekeep.bustandeen.com/`
