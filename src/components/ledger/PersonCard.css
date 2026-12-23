@@ -182,3 +182,31 @@
   color: var(--accent-red);
   border-color: rgba(194, 91, 85, 0.3);
 }
+
+@media (max-width: 560px) {
+  .pc-inner {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .pc-main {
+    padding: 12px 12px 8px;
+    gap: 10px;
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  .pc-right {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 8px 12px 10px;
+    border-top: 1px solid rgba(33, 42, 36, 0.55);
+    gap: 8px;
+  }
+  .pc-net {
+    align-items: flex-start;
+  }
+  .pc-chevron {
+    display: none;
+  }
+}

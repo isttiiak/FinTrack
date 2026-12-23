@@ -37,7 +37,18 @@
   gap: 12px;
   margin-bottom: 20px;
 }
-@media (max-width: 400px) {
+@media (max-width: 480px) {
+  .expenses-summary {
+    gap: 8px;
+  }
+  .summary-card {
+    padding: 13px 12px;
+  }
+  .summary-value {
+    font-size: clamp(18px, 5vw, 22px);
+  }
+}
+@media (max-width: 330px) {
   .expenses-summary {
     grid-template-columns: 1fr;
   }
@@ -370,6 +381,27 @@
 }
 .ongoing-event-add:hover {
   background: var(--bg-hover);
+}
+
+@media (max-width: 480px) {
+  .date-range-wrap {
+    width: 100%;
+  }
+  .range-date-input {
+    flex: 1;
+    min-width: 0;
+  }
+  .ongoing-event-pill {
+    max-width: 100%;
+  }
+  .ongoing-event-link {
+    min-width: 0;
+  }
+  .ongoing-event-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .filter-chip-event {

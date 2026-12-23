@@ -52,6 +52,13 @@
   flex-wrap: wrap;
 }
 
+@media (max-width: 480px) {
+  .edp-hero {
+    padding: 14px;
+    gap: 12px;
+  }
+}
+
 .edp-hero-left {
   display: flex;
   align-items: flex-start;
@@ -240,11 +247,10 @@
 @media (max-width: 760px) {
   .edp-kpis {
     grid-template-columns: 1fr 1fr;
+    gap: 8px;
   }
-}
-@media (max-width: 420px) {
-  .edp-kpis {
-    grid-template-columns: 1fr;
+  .edp-kpi:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 

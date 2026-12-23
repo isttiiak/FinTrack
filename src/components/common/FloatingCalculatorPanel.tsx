@@ -58,25 +58,34 @@ export default function FloatingCalculatorPanel() {
   useEffect(() => {
     const panel = panelRef.current
     if (!panel) return
-    const rect = panel.getBoundingClientRect()
-    const maxX = Math.max(8, window.innerWidth - rect.width - 8)
-    const maxY = Math.max(8, window.innerHeight - rect.height - 8)
 
-    // Default first-open position: near wherever the trigger button
-    // actually is. On desktop that's the sidebar's bottom-left (240px
-    // sidebar + margin), so open just clear of it, low on screen. On
-    // mobile the trigger is the topbar's calculator icon (top-right), so
-    // open near the top-right instead of the old bottom-left default —
-    // it used to visually match a bottom-left FAB that no longer exists
-    // (see globals.css's .calc-toggle-btn note).
-    const isDesktop = window.innerWidth >= 769
-    const defaultX = isDesktop ? 264 : maxX
-    const defaultY = isDesktop ? Math.max(8, maxY - 100) : 64
-    const isUnset = calculatorPosition.x === 0 && calculatorPosition.y === 0
-    const nextX = isUnset ? Math.min(defaultX, maxX) : Math.min(Math.max(calculatorPosition.x, 8), maxX)
-    const nextY = isUnset ? Math.min(defaultY, maxY) : Math.min(Math.max(calculatorPosition.y, 8), maxY)
-    x.set(nextX)
-    y.set(nextY)
+    const clampPosition = (useDefaultIfUnset: boolean) => {
+      const width = panel.offsetWidth
+      const height = panel.offsetHeight
+      const maxX = Math.max(8, window.innerWidth - width - 8)
+      const maxY = Math.max(8, window.innerHeight - height - 8)
+
+      // Default first-open position: near wherever the trigger button
+      // actually is. On desktop that's the sidebar's bottom-left (240px
+      // sidebar + margin), so open just clear of it, low on screen. On
+      // mobile the trigger is the topbar's calculator icon (top-right), so
+      // open near the top-right instead of the old bottom-left default.
+      const isDesktop = window.innerWidth >= 769
+      const defaultX = isDesktop ? 264 : maxX
+      const defaultY = isDesktop ? Math.max(8, maxY - 100) : 64
+      const curX = x.get()
+      const curY = y.get()
+      const isUnset = useDefaultIfUnset && calculatorPosition.x === 0 && calculatorPosition.y === 0
+      const targetX = isUnset ? defaultX : useDefaultIfUnset ? calculatorPosition.x : curX
+      const targetY = isUnset ? defaultY : useDefaultIfUnset ? calculatorPosition.y : curY
+      x.set(Math.min(Math.max(targetX, 8), maxX))
+      y.set(Math.min(Math.max(targetY, 8), maxY))
+    }
+
+    clampPosition(true)
+    const handleResize = () => clampPosition(false)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

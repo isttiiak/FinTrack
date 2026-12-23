@@ -303,4 +303,11 @@
   .itl-cell-muted {
     white-space: normal;
   }
+  .itl-edit-btn,
+  .itl-del-btn {
+    width: 30px;
+    height: 30px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+  }
 }

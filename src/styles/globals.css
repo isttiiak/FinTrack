@@ -298,7 +298,7 @@ div,
 h1,
 h2,
 h3 {
-  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 /* ── Required field star ─────────────────────────── */
@@ -387,28 +387,35 @@ h3 {
 
 /* ── Mobile — general (≤640px) ── */
 @media (max-width: 640px) {
+  /* Prevent iOS Safari input auto-zoom on focus */
+  .input-base,
+  .ef-input,
+  .ef-select,
+  .evf-input,
+  .qle-input,
+  .qle-select,
+  .lef-input,
+  .payf-input,
+  .pf-input,
+  .pf-select,
+  .invf-input,
+  .invf-select,
+  .ipf-input,
+  .retf-input,
+  .retf-select,
+  .rf-input,
+  .hh-input:not(.hh-weight-input),
+  .auth-input,
+  .cp-input,
+  .aih-input,
+  .aih-chat-input {
+    font-size: 16px;
+  }
+
   /* Ensure panels / overlays fill screen width */
   .qle-panel,
   .payf-panel {
     max-width: 100% !important;
-  }
-
-  /* PersonCard action buttons: always visible on touch devices */
-  .pc-actions,
-  .personcard-pc-actions {
-    position: static !important;
-    transform: none !important;
-    opacity: 1 !important;
-    display: flex;
-    gap: 6px;
-    padding: 0 16px 12px;
-    justify-content: flex-end;
-    pointer-events: auto !important;
-  }
-
-  /* Collapse PersonCard main button padding on mobile */
-  .pc-main {
-    padding: 12px 12px 4px !important;
   }
 
   /* Investment action buttons wrap on small screens */
@@ -422,37 +429,9 @@ h3 {
     gap: 8px;
   }
 
-  /* Ledger tabs: horizontal scroll */
-  .ledger-tabs,
-  .ledgerpage-ledger-tabs {
-    flex-wrap: nowrap !important;
-    overflow-x: auto;
-    padding-bottom: 4px;
-    scrollbar-width: none;
-  }
-  .ledger-tabs::-webkit-scrollbar,
-  .ledgerpage-ledger-tabs::-webkit-scrollbar {
-    display: none;
-  }
-  .ledger-tab,
-  .ledgerpage-ledger-tab {
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-
   /* Dashboard KPI grid: 2 columns */
   .dash-kpi-grid {
     grid-template-columns: 1fr 1fr !important;
-  }
-
-  /* Analytics tabs: scroll */
-  .analytics-tabs {
-    overflow-x: auto;
-    flex-wrap: nowrap !important;
-  }
-  [class*="analytics-tab"] {
-    white-space: nowrap;
-    flex-shrink: 0;
   }
 
   /* Settings sections: tighter padding */
@@ -537,7 +516,8 @@ h3 {
 .expense-card {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   padding: 12px 14px;
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -644,7 +624,40 @@ h3 {
 
 .expense-card-actions {
   display: flex;
+  align-items: center;
   gap: 4px;
+  flex-shrink: 0;
+}
+@media (min-width: 769px) and (hover: hover) {
+  .expense-card-actions {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+  }
+  .expense-card:hover .expense-card-actions,
+  .expense-card:focus-within .expense-card-actions,
+  .expense-card-actions-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (max-width: 768px), (hover: none) {
+  .expense-card-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (max-width: 540px) {
+  .expense-card-actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+    padding-top: 8px;
+    border-top: 1px solid rgba(33, 42, 36, 0.55);
+  }
+  .expense-action-btn {
+    height: 30px;
+    padding: 0 10px;
+  }
 }
 .expense-action-btn {
   height: 26px;
@@ -715,12 +728,12 @@ h3 {
 /* ── QuickAddFAB (components/expenses/QuickAddFAB.tsx) ─────────────── */
 .fab {
   position: fixed;
-  bottom: 88px;
-  right: 24px;
+  bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+  right: 14px;
   z-index: 20;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
   background: linear-gradient(135deg, #3e9b72, #4fa981 60%, #c2a24e);
   border: none;
   color: #fff;
@@ -816,8 +829,8 @@ h3 {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 4px 2px;
-  font-size: 9px;
+  padding: 5px 2px;
+  font-size: 10px;
   font-weight: 500;
   color: var(--text-muted);
   text-decoration: none;

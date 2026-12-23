@@ -318,6 +318,7 @@ export default function HouseholdReportModal({
               {/* 3. Member Balance Sheet & Settlement Instructions */}
               <div className="hhr-section">
                 <h2 className="hhr-section-title">Member Balance Sheet</h2>
+                <div className="hhr-table-wrap">
                 <table className="hhr-table">
                   <thead>
                     <tr>
@@ -362,6 +363,7 @@ export default function HouseholdReportModal({
                     ))}
                   </tbody>
                 </table>
+                </div>
 
                 <div className="hhr-settle-box">
                   <strong>To Settle Up (Verified Balances):</strong>
@@ -438,6 +440,7 @@ export default function HouseholdReportModal({
                 {report.filteredExpenses.length === 0 ? (
                   <p className="hhr-muted">No shared expenses recorded in {period.label}.</p>
                 ) : (
+                  <div className="hhr-table-wrap">
                   <table className="hhr-table">
                     <thead>
                       <tr>
@@ -477,6 +480,7 @@ export default function HouseholdReportModal({
                       })}
                     </tbody>
                   </table>
+                  </div>
                 )}
               </div>
 
@@ -488,6 +492,7 @@ export default function HouseholdReportModal({
                 {ledgerPayments.length === 0 ? (
                   <p className="hhr-muted">No verified or voided payments in {period.label}.</p>
                 ) : (
+                  <div className="hhr-table-wrap">
                   <table className="hhr-table">
                     <thead>
                       <tr>
@@ -536,6 +541,7 @@ export default function HouseholdReportModal({
                       })}
                     </tbody>
                   </table>
+                  </div>
                 )}
               </div>
 

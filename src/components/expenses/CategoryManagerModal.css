@@ -281,3 +281,25 @@
   border-color: rgba(79, 169, 129, 0.3);
   color: var(--accent-teal);
 }
+
+@media (max-width: 640px) {
+  .cmm-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .cmm-modal {
+    border-radius: 20px 20px 0 0;
+    max-height: 92vh;
+    max-height: 92dvh;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+@media (max-width: 480px) {
+  .cmm-header,
+  .cmm-add-section,
+  .cmm-search-row,
+  .cmm-categories {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}

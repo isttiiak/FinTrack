@@ -105,11 +105,17 @@
   border: 1px solid var(--border);
   border-radius: 10px;
 }
+.budget-row > div:first-child {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
 .budget-row-name {
   font-size: 14px;
   font-weight: 500;
   color: var(--text-primary);
-  margin-right: 8px;
 }
 .budget-row-group {
   font-size: 11px;
@@ -339,6 +345,32 @@
 .budget-suggest-apply-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+  .budget-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px;
+  }
+  .budget-row-right {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .budget-suggest-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .budget-suggest-right {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .budget-add-inner > div {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
 }
 
 .export-grid {

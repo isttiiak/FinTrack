@@ -18,6 +18,7 @@ export default function QuickAddFAB({ defaultEventId = null }: QuickAddFABProps)
         whileHover={{ scale: 1.08, boxShadow: '0 8px 30px rgba(79, 169, 129,0.55)' }}
         whileTap={{ scale: 0.93 }}
         title="Add transaction"
+        aria-label="Add transaction"
       >
         <motion.div
           animate={{ rotate: open ? 45 : 0 }}

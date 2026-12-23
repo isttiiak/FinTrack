@@ -1,4 +1,4 @@
-import { Link, useRouterState } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard,
@@ -41,13 +41,16 @@ const BOTTOM_ITEMS = [
 
 export default function Sidebar() {
   const location = useRouterState({ select: (s) => s.location.pathname })
+  const navigate = useNavigate()
   const { profile } = useAuthStore()
   const { isDemo, exitDemo } = useDemoStore()
   const { sidebarOpen, setSidebarOpen, setPaletteOpen } = useUIStore()
 
   async function handleSignOut() {
+    setSidebarOpen(false)
     if (isDemo) {
       exitDemo()
+      navigate({ to: '/', replace: true })
     } else {
       await supabase.auth.signOut()
     }

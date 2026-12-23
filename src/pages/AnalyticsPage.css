@@ -269,6 +269,10 @@
 .nsc-no-spend .nsc-day-num {
   color: var(--accent-teal);
 }
+.nsc-future {
+  background: rgba(255, 255, 255, 0.02);
+  opacity: 0.45;
+}
 .nsc-spend-low {
   background: rgba(201, 115, 110, 0.1);
 }
@@ -346,6 +350,27 @@
   flex-shrink: 0;
   width: 70px;
   text-align: right;
+}
+
+@media (max-width: 480px) {
+  .analytics-tabs {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .analytics-tab {
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+  .analytics-card {
+    padding: 14px;
+  }
+  .analytics-top-day-date {
+    width: 82px;
+    font-size: 11px;
+  }
+  .analytics-top-day-amount {
+    width: 62px;
+  }
 }
 
 .analytics-tab-ai {

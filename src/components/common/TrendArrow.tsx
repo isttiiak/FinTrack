@@ -10,5 +10,5 @@ interface TrendArrowProps {
 // already carries a +/− sign for screen readers.
 export default function TrendArrow({ positive, size = 16 }: TrendArrowProps) {
   const Icon = positive ? TrendingUp : TrendingDown
-  return <Icon size={size} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 6, flexShrink: 0 }} />
+  return <Icon size={size} aria-hidden="true" style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 6, flexShrink: 0 }} />
 }

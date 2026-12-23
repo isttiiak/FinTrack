@@ -188,7 +188,7 @@ export default function LedgerPage() {
           </p>
           <p style={{ color: 'var(--text-muted)', fontSize: 13, margin: '4px 0 0' }}>
             {persons.length === 0
-              ? 'Click "Add person" to start tracking lent money and debts.'
+              ? 'Click "Add entry" to start tracking lent money and debts.'
               : 'Switch tabs to see other entries.'}
           </p>
           {persons.length === 0 && (

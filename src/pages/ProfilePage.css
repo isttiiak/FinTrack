@@ -196,6 +196,10 @@
   gap: 12px;
 }
 @media (max-width: 480px) {
+  .profile-avatar-card,
+  .profile-form-card {
+    padding: 16px;
+  }
   .pf-row {
     grid-template-columns: 1fr;
   }
