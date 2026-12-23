@@ -1253,7 +1253,7 @@ function SettingsBody({
             <div className="hh-field">
               <span className="hh-label">Transfer ownership</span>
               {transferCandidates.length === 0 ? (
-                <p className="hh-note">At least one other member with a FinTrack account is needed before you can transfer ownership.</p>
+                <p className="hh-note">At least one other member with a Pencekeep account is needed before you can transfer ownership.</p>
               ) : (
                 <div className="hh-inline hh-inline-wrap">
                   <select

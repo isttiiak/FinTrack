@@ -12,9 +12,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'FinTrack — Personal Finance Manager',
-        short_name: 'FinTrack',
-        description: 'Track expenses, lent & debt, and investments with AI-powered insights.',
+        name: 'Pencekeep — Personal Finance Manager',
+        short_name: 'Pencekeep',
+        description: 'Track expenses, lent & debt, household splits, and investments with AI-powered insights.',
         theme_color: '#0C0F0D',
         background_color: '#0C0F0D',
         display: 'standalone',

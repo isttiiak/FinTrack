@@ -1,4 +1,4 @@
-// Regional presets. FinTrack is for Bangladesh *and* everyone else: BD users
+// Regional presets. Pencekeep is for Bangladesh *and* everyone else: BD users
 // keep bKash/Nagad/Rocket, BD banks and ৳ as first-class defaults, and anyone
 // else gets equally sensible global ones. The region follows the profile's
 // currency (BDT → 'bd'), so changing currency in Profile switches presets, and
@@ -44,7 +44,7 @@ export function formatPaymentMeta(method?: string | null, account?: string | nul
 
 // ── Detection (used once, on a new account's first sign-in) ──────────────
 
-// ISO 3166 country → ISO 4217 currency for the countries FinTrack users most
+// ISO 3166 country → ISO 4217 currency for the countries Pencekeep users most
 // often come from. Anything unmapped falls back to USD; the user can change it.
 const COUNTRY_CURRENCY: Record<string, string> = {
   BD: 'BDT', IN: 'INR', PK: 'PKR', NP: 'NPR', LK: 'LKR',

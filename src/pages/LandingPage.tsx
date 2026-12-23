@@ -307,9 +307,15 @@ export default function LandingPage() {
         <div className="lp-footer-inner">
           <div className="lp-footer-brand">
             <Logo size={22} />
-            <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>FinTrack</span>
+            <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>Pencekeep</span>
           </div>
           <div className="lp-footer-links">
+            <a href="https://bustandeen.com" target="_blank" rel="noopener noreferrer" className="lp-footer-link">
+              BustanDeen
+            </a>
+            <a href="https://foldline.bustandeen.com" target="_blank" rel="noopener noreferrer" className="lp-footer-link">
+              Foldline
+            </a>
             <a href="https://github.com/isttiiak/FinTrack" target="_blank" rel="noopener noreferrer" className="lp-footer-link">
               ⭐ GitHub
             </a>
@@ -322,7 +328,7 @@ export default function LandingPage() {
               </>
             )}
           </div>
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>MIT License · Built with ❤ in Bangladesh</span>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Part of BustanDeen · MIT License · Built with ❤ in Bangladesh</span>
         </div>
       </footer>
 

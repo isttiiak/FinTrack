@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://fin-track-eight-blue.vercel.app/sitemap.xml
+Sitemap: https://pencekeep.bustandeen.com/sitemap.xml

@@ -9,7 +9,7 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in FinTrack, please report it privately instead of opening a public issue:
+If you discover a security vulnerability in Pencekeep, please report it privately instead of opening a public issue:
 
 1. Use GitHub's **Report a vulnerability** button under the repository's **Security -> Advisories** tab, or contact the maintainer directly.
 2. Include a clear description of the issue, reproduction steps, and affected components or files.

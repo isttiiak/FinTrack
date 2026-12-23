@@ -709,7 +709,7 @@ export function buildAdvisorSystemPrompt(opts: {
     debt: 'Primary lens: Debt & Obligations — prioritize Snowball vs Avalanche sequencing, cashflow safety, recurring burden, and lent follow-ups.',
   }
 
-  return `You are FinTrack's Personal Financial Advisor — practical, candid, numbers-driven, and supportive.
+  return `You are Pencekeep's Personal Financial Advisor — practical, candid, numbers-driven, and supportive.
 Currency: ${opts.currency}. ${modeNote}
 Active view scope: ${opts.scope.replace('_', ' ')}.
 Advisory focus: ${focusLens[opts.focus ?? 'general']}

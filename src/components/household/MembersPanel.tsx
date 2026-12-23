@@ -125,7 +125,7 @@ export default function MembersPanel({
         <form className="hh-panel" onSubmit={handleAdd}>
           <h2 className="hh-panel-title">Add someone without an account</h2>
           <p className="hh-note">
-            For a parent, partner, or flatmate who won’t use FinTrack yet. If they sign up later, they can join via invite link and claim their name.
+            For a parent, partner, or flatmate who won’t use Pencekeep yet. If they sign up later, they can join via invite link and claim their name.
           </p>
           <div className="hh-inline">
             <input

@@ -154,16 +154,16 @@ export async function exportEventExcel(
       })
   XLSX.utils.book_append_sheet(wb, txnSheet, 'Transactions')
 
-  XLSX.writeFile(wb, `fintrack-event-${slugifyFilename(event.name)}.xlsx`)
+  XLSX.writeFile(wb, `pencekeep-event-${slugifyFilename(event.name)}.xlsx`)
 }
 
 export function exportEventCsv(event: FinEvent, transactions: Transaction[]) {
   const hydratedTxns = transactions.map((t) => (t.event ? t : { ...t, event }))
   const csv = buildTransactionCsvText(hydratedTxns)
-  downloadText(csv, `fintrack-event-${slugifyFilename(event.name)}.csv`, 'text/csv')
+  downloadText(csv, `pencekeep-event-${slugifyFilename(event.name)}.csv`, 'text/csv')
 }
 
-export async function exportTransactionsExcel(transactions: Transaction[], filename = 'fintrack-expenses') {
+export async function exportTransactionsExcel(transactions: Transaction[], filename = 'pencekeep-expenses') {
   const XLSX = await import('xlsx')
   const rows = buildTransactionExportRows(transactions)
 
@@ -173,7 +173,7 @@ export async function exportTransactionsExcel(transactions: Transaction[], filen
   XLSX.writeFile(wb, `${filename}.xlsx`)
 }
 
-export function exportTransactionsCSV(transactions: Transaction[], filename = 'fintrack-expenses') {
+export function exportTransactionsCSV(transactions: Transaction[], filename = 'pencekeep-expenses') {
   const csv = buildTransactionCsvText(transactions)
   downloadText(csv, `${filename}.csv`, 'text/csv')
 }
@@ -184,7 +184,7 @@ export async function exportFullExcel(
   ledgers: PersonLedger[],
   payments: LedgerPayment[],
   investments: Investment[],
-  filename = 'fintrack-full-export',
+  filename = 'pencekeep-full-export',
   events: FinEvent[] = [],
   budgets: BudgetLimit[] = [],
   recurringRules: RecurringRule[] = [],

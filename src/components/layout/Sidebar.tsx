@@ -92,8 +92,8 @@ export default function Sidebar() {
         <div className="sidebar-brand">
           <Logo size={30} />
           <div>
-            <div className="sidebar-brand-name">FinTrack</div>
-            <div className="sidebar-brand-tagline">Finance, Tracked</div>
+            <div className="sidebar-brand-name">Pencekeep</div>
+            <div className="sidebar-brand-tagline">Every pence, kept</div>
           </div>
         </div>
 

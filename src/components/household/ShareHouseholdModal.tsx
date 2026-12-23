@@ -90,8 +90,8 @@ export default function ShareHouseholdModal({
   async function shareNative() {
     try {
       await navigator.share({
-        title: `Join ${household.name} on FinTrack`,
-        text: `Join "${household.name}" on FinTrack to track shared costs:`,
+        title: `Join ${household.name} on Pencekeep`,
+        text: `Join "${household.name}" on Pencekeep to track shared costs:`,
         url: link,
       })
     } catch {

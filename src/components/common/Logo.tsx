@@ -4,7 +4,7 @@ export function Logo({ size = 32, withWordmark = false, className }: LogoProps) 
   const gradId = 'ftShieldGrad'
   return (
     <span className={className} style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
-      <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label="FinTrack">
+      <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label="Pencekeep">
         <defs>
           <linearGradient id={gradId} x1="0" y1="1" x2="1" y2="0">
             <stop offset="0" stopColor="#3E9B72" />
@@ -28,7 +28,7 @@ export function Logo({ size = 32, withWordmark = false, className }: LogoProps) 
           className="logo-wordmark"
           style={{ fontSize: size * 0.9, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.5px', lineHeight: 1, whiteSpace: 'nowrap' }}
         >
-          Fin<span className="text-grad">Track</span>
+          Pence<span className="text-grad">keep</span>
         </span>
       )}
     </span>

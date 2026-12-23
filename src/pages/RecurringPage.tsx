@@ -471,7 +471,7 @@ export default function RecurringPage() {
       ) : rules.length === 0 ? (
         <div className="rp-empty">
           <Repeat size={28} strokeWidth={1.5} />
-          <p>No recurring rules yet. Add rent, subscriptions, or your salary and FinTrack will log them for you.</p>
+          <p>No recurring rules yet. Add rent, subscriptions, or your salary and Pencekeep will log them for you.</p>
         </div>
       ) : (
         <motion.div className="rp-list" variants={staggerContainer} initial="initial" animate="animate">

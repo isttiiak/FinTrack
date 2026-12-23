@@ -101,7 +101,7 @@ export default function SignupPage() {
             </motion.div>
             <h2 className="signuppage-auth-title" style={{ marginTop: 16 }}>Check your inbox</h2>
             <p className="auth-subtitle" style={{ maxWidth: 300, margin: '8px auto 0' }}>
-              We sent a confirmation link to your email. Click it to activate your FinTrack account.
+              We sent a confirmation link to your email. Click it to activate your Pencekeep account.
             </p>
             <Link to="/login" className="auth-submit-btn" style={{ display: 'inline-flex', marginTop: 24, textDecoration: 'none', justifyContent: 'center' }}>
               Back to sign in
