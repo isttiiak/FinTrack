@@ -83,10 +83,16 @@ _(If `_dmarc` already exists in Porkbun for `bustandeen.com`, keep the existing 
 - [x] **Supabase Secret:** Set `RESEND_FROM_EMAIL="Pencekeep <pencekeep@mail.bustandeen.com>"` on `pqaehnscdhmgnwiqapiy` (`updated_at: 2026-12-23T18:42:18.274Z`)
       _(Optional)_ Configure Resend as Custom SMTP in Supabase Auth so signup/password-reset emails come from `mail.bustandeen.com`, and point `Reply-To` to your existing Zoho address (e.g. `support@bustandeen.com`).
 - [x] **`cron-job.org`:** Update **`FinTrack Supabase Keep-Alive`** (ID `9079303`) title to `Pencekeep Supabase Keep-Alive` and URL to `https://pencekeep.bustandeen.com/api/keep-alive` _(Test Run verified `200 OK`)_
-- [x] **Google Cloud OAuth Consent Screen (`optical-precept-405506` / `My First Project`, `authuser=1`):**
-  - Renamed OAuth client `FinTrack` (`115150067205-vdn1...`) → **`Pencekeep`**, added Authorized JS origin `https://pencekeep.bustandeen.com`, kept redirect URI `https://pqaehnscdhmgnwiqapiy.supabase.co/auth/v1/callback` intact _(left `Foldline` client `115150067205-e9ip...` untouched)_
-  - Updated shared Branding **App name** `Foldline` → **`Bustandeen`** and **Application home page** `https://myfoldline.vercel.app` → **`https://bustandeen.com`** (verified persisted after reload; all authorized domains preserved)
-  - _(Optional later)_ If you ever want the Google login consent screen to show `"Pencekeep"` alone instead of `"Bustandeen"`, move Pencekeep's OAuth client into its own dedicated GCP project.
+- [x] **Legal Pages:** Added public `/privacy` ([PrivacyPage.tsx](src/pages/PrivacyPage.tsx)) and `/terms` ([TermsPage.tsx](src/pages/TermsPage.tsx)) pages, linked from Sign-Up, Landing footer, and `public/sitemap.xml` (`d2c94aa`)
+- [x] **Dedicated `Pencekeep` GCP Project (`pencekeep` / `113948562499`, `authuser=1`):**
+  - Publishing status: **`In production`** (External)
+  - Branding: App name **`Pencekeep`**, Home `https://pencekeep.bustandeen.com`, Privacy `https://pencekeep.bustandeen.com/privacy`, Terms `https://pencekeep.bustandeen.com/terms`, Authorized domains `bustandeen.com` + `pqaehnscdhmgnwiqapiy.supabase.co`
+  - OAuth Client: **`Pencekeep`** (`113948562499-9c7sk6cgr1qm8uuit298qmsv6hij4jln.apps.googleusercontent.com`), JS origin `https://pencekeep.bustandeen.com`, Redirect URI `https://pqaehnscdhmgnwiqapiy.supabase.co/auth/v1/callback`
+  - Supabase Google Provider (`pqaehnscdhmgnwiqapiy`): updated directly in-browser and verified persisted after reload _(Client Secret never stored in git)_
+- [x] **Dedicated `Foldline` GCP Project (`optical-precept-405506`, `authuser=1`):**
+  - Renamed project `My First Project` → **`Foldline`**
+  - Branding: App name **`Foldline`**, Home `https://foldline.bustandeen.com`, removed `pqaehnscdhmgnwiqapiy.supabase.co` from Authorized domains _(kept `ugfyxuhuxyzxxeckqgcx.supabase.co`, `myfoldline.vercel.app`, `bustandeen.com`)_
+  - Deleted old `Pencekeep` client (`115150067205-vdn1...`); only `Foldline` client (`115150067205-e9ip...`) remains (`In production`)
 - [ ] **Verify Live Production:**
   - Test Google OAuth login, email/password login, and password reset on `https://pencekeep.bustandeen.com`
   - Test household invite link & QR code generation
