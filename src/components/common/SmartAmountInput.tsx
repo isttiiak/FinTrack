@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cn, round2 } from '@/lib/utils'
 import { evaluate, hasOperator } from '@/lib/calculator'
 
@@ -43,6 +43,7 @@ export default function SmartAmountInput({
   const [focused, setFocused] = useState(false)
   const lastEmitted = useRef<number | null | undefined>(value)
   const inputRef = useRef<HTMLInputElement>(null)
+  const pendingCursor = useRef<number | null>(null)
 
   // Sync in external resets (e.g. edit-mode defaultValues) without fighting
   // this component's own emitted updates.
@@ -52,6 +53,14 @@ export default function SmartAmountInput({
       lastEmitted.current = value
     }
   }, [value])
+
+  useLayoutEffect(() => {
+    if (pendingCursor.current !== null && inputRef.current) {
+      const pos = pendingCursor.current
+      pendingCursor.current = null
+      inputRef.current.setSelectionRange(pos, pos)
+    }
+  })
 
   function commit(text: string) {
     const result = evaluate(text)
@@ -103,11 +112,14 @@ export default function SmartAmountInput({
     const start = el.selectionStart ?? rawText.length
     const end = el.selectionEnd ?? rawText.length
     const next = rawText.slice(0, start) + char + rawText.slice(end)
+    const pos = start + char.length
+    el.focus()
+    if (next === rawText) {
+      el.setSelectionRange(pos, pos)
+    } else {
+      pendingCursor.current = pos
+    }
     handleChange(next)
-    requestAnimationFrame(() => {
-      el.focus()
-      el.setSelectionRange(start + char.length, start + char.length)
-    })
   }
 
   const evalResult = evaluate(rawText)
