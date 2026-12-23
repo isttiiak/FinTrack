@@ -54,6 +54,7 @@ const TermsPage            = lazyRouteComponent(() => import('@/pages/TermsPage'
 import AppShell from '@/components/layout/AppShell'
 import RoutePendingFallback from '@/components/common/RoutePendingFallback'
 import { stashPendingInvite, getPendingInvite } from '@/lib/householdInvite'
+import { getAuthenticatedRedirectTarget, isProtectedPath } from '@/lib/authRouting'
 import { detectSettings } from '@/lib/region'
 import './App.css'
 
@@ -106,63 +107,91 @@ function Root() {
       setProfile(data as UserProfile)
     }
 
-    // Protected-route prefixes used for post-getSession redirect
-    const PROTECTED = ['/dashboard', '/expenses', '/events', '/ledger', '/analytics', '/advisor', '/settings', '/profile', '/investments', '/investment', '/household']
+    let cancelled = false
+    let initialSessionResolved = false
 
-    // Initial session check — await profile so splash hides only when data is ready
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      setSession(session)
-      if (session?.user) await loadProfile(session.user.id)
-      setLoading(false)
+    async function initSession() {
+      try {
+        const { data: { session: initialSession } } = await supabase.auth.getSession()
+        if (cancelled) return
 
-      // If no session and on a protected route, send to login now that we know for certain
-      if (!session && !useDemoStore.getState().isDemo) {
+        // Prefer a session already delivered by a concurrent live auth event if getSession returned null.
+        const resolvedSession = initialSession ?? useAuthStore.getState().session
+        setSession(resolvedSession)
+        if (resolvedSession?.user) {
+          await loadProfile(resolvedSession.user.id)
+        }
+        if (cancelled) return
+
         const { pathname } = router.state.location
-        if (PROTECTED.some((p) => pathname === p || pathname.startsWith(p + '/'))) {
+        const isDemo = useDemoStore.getState().isDemo
+        const authRedirect = getAuthenticatedRedirectTarget({
+          pathname,
+          hash: window.location.hash,
+          hasSession: Boolean(resolvedSession),
+          isDemo,
+          hasPendingInvite: Boolean(getPendingInvite()),
+        })
+
+        if (authRedirect) {
+          await router.navigate({ to: authRedirect, replace: true })
+        } else if (!resolvedSession && !isDemo && isProtectedPath(pathname)) {
           stashPendingInvite()
-          router.navigate({ to: '/login', replace: true })
+          await router.navigate({ to: '/login', replace: true })
+        }
+      } catch {
+        // Always clear the splash screen in finally even if session/profile loading fails.
+      } finally {
+        if (!cancelled) {
+          initialSessionResolved = true
+          setLoading(false)
         }
       }
-    })
-
-    // Auth pages — only navigate away from these
-    const AUTH_PATHS = ['/', '/login', '/signup', '/forgot-password']
+    }
+    void initSession()
 
     // Listen to all auth events and drive navigation from here
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'INITIAL_SESSION') return
+
       setSession(session)
-      setLoading(false)
 
       if (event === 'PASSWORD_RECOVERY') {
-        router.navigate({ to: '/reset-password', replace: true })
+        if (initialSessionResolved) setLoading(false)
+        void router.navigate({ to: '/reset-password', replace: true })
         return
       }
 
       if (event === 'SIGNED_IN') {
-        if (session?.user) loadProfile(session.user.id)
-        // Only redirect when on a public/auth page and not handling a password recovery link.
-        // Token refreshes also fire SIGNED_IN — don't kick the user to /dashboard mid-session.
-        const currentPath = router.state.location.pathname
-        const isRecoveryHash = window.location.hash.includes('type=recovery')
-        if (getPendingInvite() && currentPath !== '/household') {
-          // Signed in after opening a household invite link (the OAuth return
-          // lands on /dashboard) — finish what they came for. The page
-          // consumes the stash, so later token refreshes don't re-trigger this.
-          router.navigate({ to: '/household', replace: true })
-        } else if (AUTH_PATHS.includes(currentPath) && !isRecoveryHash && currentPath !== '/reset-password') {
-          router.navigate({ to: '/dashboard', replace: true })
+        if (!initialSessionResolved) return
+        setLoading(false)
+        if (session?.user) void loadProfile(session.user.id)
+
+        const target = getAuthenticatedRedirectTarget({
+          pathname: router.state.location.pathname,
+          hash: window.location.hash,
+          hasSession: Boolean(session),
+          isDemo: useDemoStore.getState().isDemo,
+          hasPendingInvite: Boolean(getPendingInvite()),
+        })
+        if (target) {
+          void router.navigate({ to: target, replace: true })
         }
       } else if (event === 'SIGNED_OUT') {
         useAuthStore.getState().clear()
         queryClient.clear()
         clearLocalUserData()
+        if (initialSessionResolved) setLoading(false)
         if (router.state.location.pathname !== '/reset-password') {
-          router.navigate({ to: '/login', replace: true })
+          void router.navigate({ to: '/login', replace: true })
         }
       }
     })
 
-    return () => subscription.unsubscribe()
+    return () => {
+      cancelled = true
+      subscription.unsubscribe()
+    }
   }, [setSession, setLoading, setProfile])
 
   async function handleRestoreAccount() {
@@ -292,9 +321,24 @@ function Root() {
 }
 
 // ── Public routes — redirect to /dashboard if already signed in ───
+function redirectIfAuthenticated({ location }: { location: { pathname: string; hash: string } }) {
+  const { session, loading } = useAuthStore.getState()
+  const { isDemo } = useDemoStore.getState()
+  if (loading) return // wait for getSession to resolve
+  const target = getAuthenticatedRedirectTarget({
+    pathname: location.pathname,
+    hash: location.hash || window.location.hash,
+    hasSession: Boolean(session),
+    isDemo,
+    hasPendingInvite: Boolean(getPendingInvite()),
+  })
+  if (target) throw redirect({ to: target, replace: true })
+}
+
 const landingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
+  beforeLoad: redirectIfAuthenticated,
   component: LandingPage,
 })
 
@@ -313,30 +357,21 @@ const termsRoute = createRoute({
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
-  beforeLoad: () => {
-    const { session, loading } = useAuthStore.getState()
-    const { isDemo } = useDemoStore.getState()
-    if (loading) return  // wait for getSession to resolve
-    if (session || isDemo) throw redirect({ to: '/dashboard' })
-  },
+  beforeLoad: redirectIfAuthenticated,
   component: LoginPage,
 })
 
 const signupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/signup',
-  beforeLoad: () => {
-    const { session, loading } = useAuthStore.getState()
-    const { isDemo } = useDemoStore.getState()
-    if (loading) return
-    if (session || isDemo) throw redirect({ to: '/dashboard' })
-  },
+  beforeLoad: redirectIfAuthenticated,
   component: SignupPage,
 })
 
 const forgotPasswordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/forgot-password',
+  beforeLoad: redirectIfAuthenticated,
   component: ForgotPasswordPage,
 })
 
@@ -356,7 +391,7 @@ const appRoute = createRoute({
     if (loading) return  // Root shows splash screen; getSession callback handles redirect
     if (!session && !isDemo) {
       stashPendingInvite()
-      throw redirect({ to: '/login' })
+      throw redirect({ to: '/login', replace: true })
     }
   },
   component: AppShell,
