@@ -216,8 +216,13 @@ export function useDeletePerson() {
         .eq('user_id', userId!)
       if (error) throw error
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['persons'] })
+    onSuccess: async (_data, deletedId) => {
+      qc.setQueriesData<PersonWithLedgers[]>(
+        { queryKey: ['persons'] },
+        (old) => old?.filter((p) => p.id !== deletedId),
+      )
+      qc.removeQueries({ queryKey: ['person', deletedId] })
+      await qc.invalidateQueries({ queryKey: ['persons'] })
       addToast({ type: 'success', message: 'Person removed' })
     },
     onError: (err: Error) => {

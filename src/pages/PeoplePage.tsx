@@ -1,10 +1,11 @@
 import { useState, useMemo } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, Plus, Edit2, Users, Trash2, ChevronDown } from 'lucide-react'
+import { ArrowLeft, Plus, Edit2, Users, Trash2 } from 'lucide-react'
 import { fadeUp } from '@/lib/animations'
 import ErrorBanner from '@/components/common/ErrorBanner'
 import SearchToggle from '@/components/common/SearchToggle'
+import SelectDropdown from '@/components/common/SelectDropdown'
 import { usePersons, useDeletePerson } from '@/hooks/useLedger'
 import PersonForm from '@/components/ledger/PersonForm'
 import { useConfirmStore } from '@/stores/confirmStore'
@@ -207,17 +208,16 @@ export default function PeoplePage() {
             </button>
           ))}
         </div>
-        <div className="pmp-rel-filter-wrap">
-          <select aria-label="Filter by relationship"
-            className="pmp-rel-filter"
-            value={relFilter}
-            onChange={(e) => setRelFilter(e.target.value)}
-          >
-            <option value="">All relationships</option>
-            {relationshipOptions.map((r) => <option key={r} value={r}>{r}</option>)}
-          </select>
-          <ChevronDown size={13} className="pmp-rel-filter-icon" />
-        </div>
+        <SelectDropdown
+          ariaLabel="Filter by relationship"
+          className="pmp-rel-trigger"
+          value={relFilter}
+          onChange={setRelFilter}
+          options={[
+            { value: '', label: 'All relationships' },
+            ...relationshipOptions.map((r) => ({ value: r, label: r })),
+          ]}
+        />
         <SearchToggle value={search} onChange={setSearch} placeholder="Search people…" />
       </div>
 

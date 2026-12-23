@@ -15,6 +15,7 @@ import {
 } from '@/lib/paymentMethodPrefs'
 import { supabase } from '@/lib/supabase'
 import ErrorBanner from '@/components/common/ErrorBanner'
+import SelectDropdown from '@/components/common/SelectDropdown'
 import { fadeUp } from '@/lib/animations'
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
 import { REGION_PRESETS, regionForCurrency, formatPaymentMethod, WALLET_PREFIX, type Region } from '@/lib/region'
@@ -173,14 +174,17 @@ function CategoriesTab({ categories }: { categories: Category[] }) {
           )}
         </AnimatePresence>
 
-        <div className="dsc-type-filter-wrap">
-          <select aria-label="Filter by type" className="dsc-type-filter" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as TypeFilter)}>
-            <option value="All">All types</option>
-            <option value="Expense">Expense only</option>
-            {!isExpensesOnly && <option value="Income">Income only</option>}
-          </select>
-          <ChevronDown size={13} className="dsc-type-filter-icon" />
-        </div>
+        <SelectDropdown
+          ariaLabel="Filter by type"
+          className="dsc-type-trigger"
+          value={typeFilter}
+          onChange={(v) => setTypeFilter(v as TypeFilter)}
+          options={[
+            { value: 'All', label: 'All types' },
+            { value: 'Expense', label: 'Expense only' },
+            ...(!isExpensesOnly ? [{ value: 'Income', label: 'Income only' }] : []),
+          ]}
+        />
       </div>
 
       {visibleGrouped.map(([group, cats]) => {

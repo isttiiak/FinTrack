@@ -139,35 +139,15 @@
 }
 
 /* Type filter */
-.dsc-type-filter-wrap {
-  position: relative;
+.dsc-type-trigger {
   flex-shrink: 0;
-}
-.dsc-type-filter {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  cursor: pointer;
-  padding: 9px 30px 9px 14px;
+  padding: 9px 14px;
   border-radius: 10px;
   height: 100%;
-  background: var(--bg-card);
   border: 2px dashed var(--border);
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 500;
-}
-.dsc-type-filter:focus {
-  outline: none;
-  border-color: var(--border-focus);
-}
-.dsc-type-filter-icon {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-muted);
-  pointer-events: none;
 }
 
 /* Sub-category rows */
