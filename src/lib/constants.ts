@@ -151,13 +151,13 @@ export interface GroqModelOption {
 export const GROQ_MODELS: GroqModelOption[] = [
   {
     id: 'openai/gpt-oss-20b',
-    label: 'GPT-OSS 20B — fast',
-    description: 'Default. Fast and free-tier friendly — best for quick suggestions, digests, and analysis.',
+    label: 'GPT-OSS 20B (Fast)',
+    description: 'Default. Fast and free-tier friendly. Best for quick suggestions, digests, and analysis.',
   },
   {
     id: 'openai/gpt-oss-120b',
-    label: 'GPT-OSS 120B — smarter',
-    description: 'Larger, more capable model — better for Chat and the Goal Planner. Slower and lower free-tier throughput.',
+    label: 'GPT-OSS 120B (Smarter)',
+    description: 'Larger, more capable model. Better for Chat and the Goal Planner, though slower with lower free-tier throughput.',
   },
 ]
 

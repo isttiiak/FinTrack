@@ -15,12 +15,12 @@ const CORE_FEATURES = [
   {
     icon: Receipt, color: '#4FA981',
     label: 'Expense Tracking',
-    desc: 'Log income and expenses by category. Smart payment method picker — Cash, MFS (bKash/Nagad), Card, Bank Transfer — auto-fills the account.',
+    desc: 'Log income and expenses by category. Smart payment method picker (Cash, MFS like bKash/Nagad, Card, Bank Transfer) auto-fills the account.',
   },
   {
     icon: Users, color: '#4FA981',
     label: 'Lent & Debt Ledger',
-    desc: 'Full timeline per person. Track payments, partial settlements, net position, and status — all in one place.',
+    desc: 'Full timeline per person. Track payments, partial settlements, net position, and status, all in one place.',
   },
   {
     icon: TrendingUp, color: '#C2A24E',
@@ -45,7 +45,7 @@ const CORE_FEATURES = [
 ]
 
 const AI_FEATURES = [
-  { icon: '✨', label: 'Smart Categorization',    desc: 'AI suggests the category as you type the description — one click to accept.' },
+  { icon: '✨', label: 'Smart Categorization',    desc: 'AI suggests the category as you type the description, with one click to accept.' },
   { icon: '⚡', label: 'Natural-Language Quick Fill', desc: 'Type a sentence in personal or shared expenses to populate the form instantly.' },
   { icon: '🏅', label: 'Health Score & Brief',    desc: '0–100 financial health score with an executive AI monthly briefing.' },
   { icon: '🚨', label: 'Anomaly Detection',       desc: 'Flags spending spikes and brand-new categories vs your prior 3-month average.' },
@@ -63,7 +63,7 @@ const AI_FEATURES = [
 
 const STEPS = [
   { num: '01', title: 'Create your account', desc: 'Sign up with email or Google. Your categories, budgets, and defaults are created automatically.' },
-  { num: '02', title: 'Log your first transaction', desc: 'Enter an amount, pick a category — or let AI suggest one from your description. Done in 5 seconds.' },
+  { num: '02', title: 'Log your first transaction', desc: 'Enter an amount and pick a category, or let AI suggest one from your description. Done in 5 seconds.' },
   { num: '03', title: 'Let AI do the heavy lifting', desc: 'Add your free Groq key in Settings and get anomaly alerts, spending digests, and a chat assistant.' },
 ]
 
@@ -138,7 +138,7 @@ export default function LandingPage() {
           </motion.h1>
 
           <motion.p className="lp-sub" variants={staggerItem}>
-            Track expenses, lent money, investments, and debts — all in a beautiful dark UI.
+            Track expenses, lent money, investments, and debts in a calm dark UI.
             Powered by AI. Your data lives in your own Supabase project.
           </motion.p>
 
@@ -160,7 +160,7 @@ export default function LandingPage() {
           </motion.div>
 
           <motion.p className="lp-cta-note" variants={staggerItem}>
-            {isLoggedIn ? "You're already signed in — pick up where you left off." : 'No credit card. No setup for the hosted version.'}
+            {isLoggedIn ? "You're already signed in. Pick up where you left off." : 'No credit card. No setup for the hosted version.'}
           </motion.p>
 
           {/* Stats strip */}
@@ -237,7 +237,7 @@ export default function LandingPage() {
 
           <motion.div variants={fadeUp} style={{ textAlign: 'center', marginTop: 32 }}>
             <span className="lp-ai-cta-note">
-              <MessageSquare size={13} /> All AI runs directly from your browser to Groq — no server, no data shared with us.
+              <MessageSquare size={13} /> All AI runs directly from your browser to Groq. No server, no data shared with us.
             </span>
           </motion.div>
 
@@ -274,7 +274,7 @@ export default function LandingPage() {
             </h2>
             <p className="lp-final-sub">
               {isLoggedIn
-                ? "You're all set — jump back into your dashboard."
+                ? "You're all set. Jump back into your dashboard."
                 : 'Free to use. Free to self-host. Free AI with your own Groq key. Your data stays in your own database.'}
             </p>
             <div className="lp-cta-row">

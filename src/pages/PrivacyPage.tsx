@@ -58,7 +58,7 @@ export default function PrivacyPage() {
             AI features are optional and require explicit consent plus your own Groq API key. Your
             Groq key is stored only in your browser&apos;s <code>localStorage</code> and cleared on
             sign-out. When enabled, AI requests are sent directly from your browser to{' '}
-            <code>api.groq.com</code> — never proxied through a Pencekeep server.
+            <code>api.groq.com</code>, never proxied through a Pencekeep server.
           </p>
 
           <h2>4. Optional Email Notifications</h2>

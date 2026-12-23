@@ -274,7 +274,7 @@ export default function SignupPage() {
           whileTap={{ scale: 0.97 }}
         >
           <Sparkles size={15} />
-          <span>Explore demo first — no signup needed</span>
+          <span>Explore demo first (no signup needed)</span>
         </motion.button>
 
         <p className="auth-terms">

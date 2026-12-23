@@ -164,7 +164,7 @@ export function buildPersonalTxnFromSettlement(params: {
       : `Settlement from ${counterparty}`
   const trimmedNote = params.note?.trim()
   const description = trimmedNote
-    ? `${base} — ${trimmedNote} (Household: ${household})`
+    ? `${base}: ${trimmedNote} (Household: ${household})`
     : `${base} (Household: ${household})`
 
   return {

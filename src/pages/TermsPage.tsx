@@ -32,8 +32,8 @@ export default function TermsPage() {
           <h2>1. Not Financial, Tax, or Legal Advice</h2>
           <p>
             Pencekeep helps you organize and analyze personal and household financial records.
-            Nothing in the app — including charts, forecasts, budgets, or optional AI-generated
-            insights — constitutes licensed financial, investment, tax, or legal advice.
+            Nothing in the app, including charts, forecasts, budgets, or optional AI-generated
+            insights, constitutes licensed financial, investment, tax, or legal advice.
           </p>
 
           <h2>2. Your Responsibilities</h2>

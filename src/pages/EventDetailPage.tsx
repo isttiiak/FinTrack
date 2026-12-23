@@ -315,7 +315,7 @@ export default function EventDetailPage() {
           <ArrowLeft size={15} /> Back to Events
         </button>
         <ErrorBanner
-          message="Couldn't load this event — your connection or session may have hiccuped."
+          message="Couldn't load this event. Your connection or session may have hiccuped."
           onRetry={() => { refetchEvents(); refetchTxns() }}
         />
       </div>
@@ -608,8 +608,8 @@ export default function EventDetailPage() {
             {budgetAlertLevel === 'exceeded'
               ? summary.budgetRemaining < 0
                 ? `Over budget by ${formatCurrency(Math.abs(summary.budgetRemaining))} (${Math.round(summary.budgetUsedPct)}% of budget used).`
-                : `Budget reached — ${Math.round(summary.budgetUsedPct)}% of ${formatCurrency(event.budget ?? 0)} used.`
-              : `Approaching budget — ${Math.round(summary.budgetUsedPct)}% used, ${formatCurrency(summary.budgetRemaining)} remaining.`}
+                : `Budget reached: ${Math.round(summary.budgetUsedPct)}% of ${formatCurrency(event.budget ?? 0)} used.`
+              : `Approaching budget: ${Math.round(summary.budgetUsedPct)}% used, ${formatCurrency(summary.budgetRemaining)} remaining.`}
           </span>
         </div>
       )}
@@ -723,7 +723,7 @@ export default function EventDetailPage() {
           <div className="edp-kpi-icon"><Tag size={16} /></div>
           <div className="edp-kpi-label">Top Category</div>
           <div className="edp-kpi-value edp-kpi-value-sm">
-            {topCategory ? topCategory.name : '—'}
+            {topCategory ? topCategory.name : '-'}
           </div>
           <div className="edp-kpi-sub">
             {topCategory
@@ -864,7 +864,7 @@ export default function EventDetailPage() {
           <div>
             <h2 className="edp-section-title">Event categories</h2>
             <p className="edp-cats-sub">
-              Custom categories just for this event — or promote any to your main list
+              Custom categories just for this event, or promote any to your main list
             </p>
           </div>
           {!catFormOpen && (
@@ -1035,7 +1035,7 @@ export default function EventDetailPage() {
           <EmptyState
             icon={<Receipt size={40} />}
             title="No expenses for this event yet"
-            description="Add your first expense for this event — it will count toward its month and appear right here."
+            description="Add your first expense for this event. It will count toward its month and appear right here."
             action={
               <button
                 className="btn-primary"

@@ -45,7 +45,7 @@ export default function SpendingForecast({ transactions, budgets }: SpendingFore
         {ordinal(forecast.daysInMonth)}
         {hasBudget && (
           <>
-            {' — '}
+            {', '}
             {forecast.budgetDelta > 0 ? (
               <span className="sf-over">{formatCurrency(Math.round(forecast.budgetDelta))} over budget</span>
             ) : (
@@ -56,7 +56,7 @@ export default function SpendingForecast({ transactions, budgets }: SpendingFore
         .
       </p>
       {forecast.lowConfidence && (
-        <p className="sf-note">Only {forecast.daysElapsed} day{forecast.daysElapsed === 1 ? '' : 's'} of data so far — this will firm up as the month goes on.</p>
+        <p className="sf-note">Only {forecast.daysElapsed} day{forecast.daysElapsed === 1 ? '' : 's'} of data so far. This will firm up as the month goes on.</p>
       )}
 
       <div className="sf-stats">
@@ -80,7 +80,7 @@ export default function SpendingForecast({ transactions, budgets }: SpendingFore
 
       {rows.length > 0 && (
         <div className="sf-burndown">
-          <p className="sf-burndown-title">{budgeted.length > 0 ? 'Budget burn-down' : 'Biggest categories — projected'}</p>
+          <p className="sf-burndown-title">{budgeted.length > 0 ? 'Budget burn-down' : 'Biggest categories (projected)'}</p>
           {rows.map((c) => {
             const scale = Math.max(c.limit ?? 0, c.projected, 1)
             const status = statusOf(c)

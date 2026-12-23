@@ -45,7 +45,7 @@ export function buildHouseholdSummaryText(
   const fmt = (n: number) => formatMoney(n, report.household.currency)
   const statusTag = report.household.status === 'disabled' ? ' [Closed]' : ''
   const lines: string[] = [
-    `${report.household.name}${statusTag} — ${report.period.label}`,
+    `${report.household.name}${statusTag} (${report.period.label})`,
     `Total spend: ${fmt(report.kpis.totalSpend)} (${report.kpis.expenseCount} expense${report.kpis.expenseCount === 1 ? '' : 's'})`,
     `Verified settled: ${fmt(report.kpis.verifiedSettledVolume)}`,
   ]

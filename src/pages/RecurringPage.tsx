@@ -387,7 +387,7 @@ export default function RecurringPage() {
       <div className="rp-header-row">
         <div>
           <h1 className="rp-title">Recurring transactions</h1>
-          <p className="rp-sub">Bills and income that repeat on a schedule — added for you automatically each time they're due.</p>
+          <p className="rp-sub">Bills and income that repeat on a schedule, added for you automatically each time they&apos;re due.</p>
         </div>
         <button className="btn-primary rp-add-btn" onClick={openAdd}>
           <Plus size={15} /> New rule

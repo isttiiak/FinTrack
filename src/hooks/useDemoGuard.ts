@@ -6,7 +6,7 @@ import { useUIStore } from '@/stores/uiStore'
 // instead of surfacing it as a generic error.
 export class DemoBlockedError extends Error {
   constructor() {
-    super('Demo mode — changes are not saved')
+    super('Demo mode: changes are not saved')
     this.name = 'DemoBlockedError'
   }
 }
@@ -20,7 +20,7 @@ export function useDemoGuard() {
 
   return function guardDemo() {
     if (isDemo) {
-      addToast({ type: 'info', message: 'Demo mode — changes are not saved' })
+      addToast({ type: 'info', message: 'Demo mode: changes are not saved' })
       throw new DemoBlockedError()
     }
   }

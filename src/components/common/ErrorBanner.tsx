@@ -8,7 +8,7 @@ interface ErrorBannerProps {
 }
 
 export default function ErrorBanner({
-  message = "Couldn't load some of your data — your connection or session may have hiccuped.",
+  message = "Couldn't load some of your data. Your connection or session may have hiccuped.",
   onRetry,
 }: ErrorBannerProps) {
   return (

@@ -213,7 +213,7 @@ export default function LoginPage() {
           whileTap={{ scale: 0.97 }}
         >
           <Sparkles size={15} />
-          <span>Try demo — no signup needed</span>
+          <span>Try demo (no signup needed)</span>
         </motion.button>
 
         {/* Feature pills */}

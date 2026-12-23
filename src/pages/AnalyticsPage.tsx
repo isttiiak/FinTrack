@@ -270,7 +270,7 @@ export default function AnalyticsPage() {
 
           {/* Monthly trend */}
           <motion.div className="analytics-card analytics-card-wide" variants={staggerItem}>
-            <h2 className="analytics-card-title">Monthly trend — last 12 months</h2>
+            <h2 className="analytics-card-title">Monthly trend (last 12 months)</h2>
             {trendData.length === 0 ? (
               <div className="analytics-empty">No transactions yet.</div>
             ) : (

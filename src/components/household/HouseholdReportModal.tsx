@@ -161,7 +161,7 @@ export default function HouseholdReportModal({
     }
 
     doc.open()
-    doc.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${h.name.replace(/[<>&"]/g, '')} — Pencekeep Report</title><style>${PRINT_STYLES}</style></head><body>${sheetEl.outerHTML}</body></html>`)
+    doc.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${h.name.replace(/[<>&"]/g, '')} | Pencekeep Report</title><style>${PRINT_STYLES}</style></head><body>${sheetEl.outerHTML}</body></html>`)
     doc.close()
 
     const cleanup = () => {
@@ -309,7 +309,7 @@ export default function HouseholdReportModal({
                     <div className="hhr-kpi-label">Monthly Budget</div>
                     <div className="hhr-kpi-val">{fmt(report.kpis.monthlyBudget)}</div>
                     <div className="hhr-kpi-sub">
-                      {report.kpis.budgetUtilizationPct !== null ? `${report.kpis.budgetUtilizationPct}% utilized` : '—'}
+                      {report.kpis.budgetUtilizationPct !== null ? `${report.kpis.budgetUtilizationPct}% utilized` : '-'}
                     </div>
                   </div>
                 )}
@@ -514,7 +514,7 @@ export default function HouseholdReportModal({
                               {memberName(s.from_member)} → {memberName(s.to_member)}
                             </td>
                             <td>
-                              <div>{s.payment_method ?? '—'}</div>
+                              <div>{s.payment_method ?? '-'}</div>
                               {s.reference_code && <div className="hhr-muted">TrxID: {s.reference_code}</div>}
                             </td>
                             <td>
@@ -527,7 +527,7 @@ export default function HouseholdReportModal({
                             </td>
                             <td className="hhr-muted">
                               {isVoided
-                                ? `Voided: ${s.void_reason ?? '—'}`
+                                ? `Voided: ${s.void_reason ?? '-'}`
                                 : s.verified_at
                                   ? `Verified ${formatDate(s.verified_at)}`
                                   : 'Verified'}

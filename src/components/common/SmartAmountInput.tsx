@@ -161,7 +161,7 @@ export default function SmartAmountInput({
 
       {invalidOnBlur ? (
         <p className="sai-error-hint" style={{ fontSize: 11, color: 'var(--accent-red)', margin: '4px 0 0' }}>
-          Invalid expression — finish typing or clear
+          Invalid expression. Finish typing or clear.
         </p>
       ) : preview && (
         <p className={cn('sai-preview', !preview.ok && 'sai-preview-error')}>

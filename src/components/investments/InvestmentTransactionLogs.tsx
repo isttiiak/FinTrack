@@ -161,7 +161,7 @@ export default function InvestmentTransactionLogs({ investments }: { investments
             {/* Remaining to pay */}
             <div className="itl-cell" data-label="Remaining due">
               {row.remainingToPay === null ? (
-                <span className="itl-cell-muted">—</span>
+                <span className="itl-cell-muted">-</span>
               ) : row.remainingToPay > 0 ? (
                 <span className="itl-remaining">{formatCurrency(row.remainingToPay)}</span>
               ) : (
@@ -178,7 +178,7 @@ export default function InvestmentTransactionLogs({ investments }: { investments
 
             {/* Notes */}
             <div className="itl-cell" data-label="Notes">
-              <span className="itl-cell-muted">{details || '—'}</span>
+              <span className="itl-cell-muted">{details || '-'}</span>
             </div>
 
             {/* Edit / Delete */}

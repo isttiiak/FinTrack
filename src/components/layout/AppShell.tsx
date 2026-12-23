@@ -39,7 +39,7 @@ export default function AppShell() {
               exit={{ height: 0, opacity: 0 }}
             >
               <div className="demo-banner-inner">
-                <span>Demo mode — data is not saved.</span>
+                <span>Demo mode: data is not saved.</span>
                 <Link to="/signup" className="demo-banner-cta" onClick={() => exitDemo()}>Sign up to keep your data →</Link>
               </div>
             </motion.div>

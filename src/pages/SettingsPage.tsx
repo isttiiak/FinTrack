@@ -332,7 +332,7 @@ function BudgetSection() {
               <label className="budget-rollover-check">
                 <input type="checkbox" {...register('rollover')} />
                 Roll unspent over
-                <span className="budget-rollover-hint">Last month's leftover is added to this month — one month only</span>
+                <span className="budget-rollover-hint">Last month&apos;s leftover is added to this month (one month only)</span>
               </label>
 
               <div style={{ display: 'flex', gap: 8, alignSelf: 'flex-end' }}>
@@ -482,7 +482,7 @@ function ExportSection() {
 
         <div className="export-card export-card-full">
           <div className="export-card-title">Full export</div>
-          <div className="export-card-sub">Transactions + Events + Budgets + Recurring Rules + Ledger + Persons + Investments — all sheets in one Excel file</div>
+          <div className="export-card-sub">Transactions, Events, Budgets, Recurring Rules, Ledger, Persons, and Investments (all sheets in one Excel file)</div>
           <div className="export-card-actions">
             <button
               className="export-btn"
@@ -627,9 +627,9 @@ function ImportSection() {
 
           if (validRows.length === 0) {
             setError(
-              skippedDates > 0 ? 'No valid rows — all dates must be in YYYY-MM-DD format.'
-              : skippedAmounts > 0 ? 'No valid rows — amounts must be greater than zero.'
-              : skippedDuplicates > 0 ? 'No valid rows — every row already exists in your data.'
+              skippedDates > 0 ? 'No valid rows: all dates must be in YYYY-MM-DD format.'
+              : skippedAmounts > 0 ? 'No valid rows: amounts must be greater than zero.'
+              : skippedDuplicates > 0 ? 'No valid rows: every row already exists in your data.'
               : 'No valid rows to import.',
             )
             setImporting(false)
@@ -718,9 +718,9 @@ function ImportSection() {
               ? `Import stopped after ${insertedCount} of ${txns.length} rows: ${dbErrorMessage}`
               : `Import failed: ${dbErrorMessage}`)
           }
-          if (skippedDates > 0) messages.push(`${skippedDates} row${skippedDates !== 1 ? 's' : ''} skipped — invalid date format (use YYYY-MM-DD).`)
-          if (skippedAmounts > 0) messages.push(`${skippedAmounts} row${skippedAmounts !== 1 ? 's' : ''} skipped — amount must be greater than zero.`)
-          if (skippedDuplicates > 0) messages.push(`${skippedDuplicates} row${skippedDuplicates !== 1 ? 's' : ''} skipped — already in your data.`)
+          if (skippedDates > 0) messages.push(`${skippedDates} row${skippedDates !== 1 ? 's' : ''} skipped: invalid date format (use YYYY-MM-DD).`)
+          if (skippedAmounts > 0) messages.push(`${skippedAmounts} row${skippedAmounts !== 1 ? 's' : ''} skipped: amount must be greater than zero.`)
+          if (skippedDuplicates > 0) messages.push(`${skippedDuplicates} row${skippedDuplicates !== 1 ? 's' : ''} skipped: already in your data.`)
           setError(messages.length > 0 ? messages.join(' ') : null)
 
           if (!dbErrorMessage) {
@@ -818,7 +818,7 @@ function ImportSection() {
                     checked={skipDuplicates}
                     onChange={(e) => setSkipDuplicates(e.target.checked)}
                   />
-                  {duplicateInfo.duplicates} of {duplicateInfo.total} row{duplicateInfo.total !== 1 ? 's' : ''} look{duplicateInfo.total === 1 ? 's' : ''} like duplicate{duplicateInfo.duplicates !== 1 ? 's' : ''} already in your data — skip {duplicateInfo.duplicates !== 1 ? 'them' : 'it'}?
+                  {duplicateInfo.duplicates} of {duplicateInfo.total} row{duplicateInfo.total !== 1 ? 's' : ''} look{duplicateInfo.total === 1 ? 's' : ''} like duplicate{duplicateInfo.duplicates !== 1 ? 's' : ''} already in your data. Skip {duplicateInfo.duplicates !== 1 ? 'them' : 'it'}?
                 </label>
               )}
 
@@ -910,7 +910,7 @@ function AISection() {
         <div style={{ flex: 1 }}>
           <h2 className="settings-section-title"><Sparkles size={16} /> AI Insights</h2>
           <p className="settings-section-desc">
-            Powered by <strong style={{ color: 'var(--accent-teal)' }}>Groq</strong> — free tier, no credit card.
+            Powered by <strong style={{ color: 'var(--accent-teal)' }}>Groq</strong> (free tier, no credit card).
             Smart analysis, anomaly detection, goal planning, quick fill, and chat across the app.
           </p>
         </div>
@@ -1003,7 +1003,7 @@ function AISection() {
               </select>
               <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: 0 }}>
                 {GROQ_MODELS.find((m) => m.id === model)?.description}
-                {' '}Groq occasionally retires free-tier models — if a feature starts erroring, try switching here.
+                {' '}Groq occasionally retires free-tier models. If a feature starts erroring, try switching here.
               </p>
             </div>
 
@@ -1132,7 +1132,7 @@ function NotificationsSection() {
 
 // ── Transaction Tracking Mode ───────────────────────────────────────────────
 const TRACKING_MODES: { value: 'both' | 'expenses_only'; label: string; desc: string }[] = [
-  { value: 'both',          label: 'Both income & expenses', desc: 'Track money coming in and going out — the default.' },
+  { value: 'both',          label: 'Both income & expenses', desc: 'Track money coming in and going out (the default).' },
   { value: 'expenses_only', label: 'Expenses only',          desc: 'No income to track? Hide income entry, summaries and charts app-wide.' },
 ]
 
@@ -1208,7 +1208,7 @@ function TrackingModeSection() {
             exit={{ opacity: 0, height: 0 }}
           >
             <p className="tracking-mode-warn-text">
-              You have <strong>{incomeCount}</strong> income transaction{incomeCount !== 1 ? 's' : ''} —
+              You have <strong>{incomeCount}</strong> income transaction{incomeCount !== 1 ? 's' : ''}, and
               they&apos;ll stay in your data but won&apos;t appear in summaries or charts. Switch anyway?
             </p>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -1391,7 +1391,7 @@ function DangerSection() {
         {step === 'confirm' && (
           <motion.div key="confirm" className="danger-confirm-card" variants={fadeUp} initial="initial" animate="animate">
             <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 16 }}>
-              Before you go — you have <strong style={{ color: 'var(--text-primary)' }}>{transactions.length} transactions</strong>. Export your data first?
+              Before you go: you have <strong style={{ color: 'var(--text-primary)' }}>{transactions.length} transactions</strong>. Export your data first?
             </p>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
               <button
@@ -1502,7 +1502,7 @@ export default function SettingsPage() {
           <div style={{ flex: '1 1 260px', minWidth: 0 }}>
             <h2 className="settings-section-title">🔁 Recurring transactions</h2>
             <p className="settings-section-desc">
-              Bills and income that repeat on a schedule — rent, subscriptions, salary.
+              Bills and income that repeat on a schedule (rent, subscriptions, salary).
             </p>
           </div>
           <button

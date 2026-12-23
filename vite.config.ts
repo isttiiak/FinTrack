@@ -12,7 +12,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Pencekeep — Personal Finance Manager',
+        name: 'Pencekeep: Personal Finance Manager',
         short_name: 'Pencekeep',
         description: 'Track expenses, lent & debt, household splits, and investments with AI-powered insights.',
         theme_color: '#0C0F0D',
@@ -33,7 +33,7 @@ export default defineConfig({
       // serving stale cached financial data as if it were current would be worse
       // than the existing ErrorBanner/retry UX for a real network failure.
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,woff2}'],
       },
     }),
   ],

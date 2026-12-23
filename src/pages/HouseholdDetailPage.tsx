@@ -100,7 +100,7 @@ export default function HouseholdDetailPage() {
     const ok = await confirm({
       title: 'Delete this expense?',
       description: 'It will be removed for everyone in the household and balances will update.',
-      itemName: `${e.description} — ${formatMoney(e.amount, detail.household.currency)}`,
+      itemName: `${e.description} (${formatMoney(e.amount, detail.household.currency)})`,
       confirmLabel: 'Delete expense',
     })
     if (!ok) return

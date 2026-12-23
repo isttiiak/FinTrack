@@ -331,9 +331,9 @@ describe('buildRecurringContext', () => {
     // Weekly 600 * (52/12) = 2600 + Yearly 1200/12 = 100 => 2700
     expect(ctx).toContain('Estimated monthly recurring expenses: ৳2,700')
     expect(ctx).toContain('Estimated monthly recurring income: ৳50,000')
-    expect(ctx).toContain('- Expense: Weekly groceries (Food) — ৳600/weekly')
-    expect(ctx).toContain('- Expense: Domain renewal (Utility) — ৳1,200/yearly')
-    expect(ctx).toContain('- Income: Salary — ৳50,000/monthly')
+    expect(ctx).toContain('- Expense: Weekly groceries (Food) - ৳600/weekly')
+    expect(ctx).toContain('- Expense: Domain renewal (Utility) - ৳1,200/yearly')
+    expect(ctx).toContain('- Income: Salary - ৳50,000/monthly')
   })
 
   it('omits recurring income rules when expensesOnly is true', () => {

@@ -89,10 +89,10 @@ describe('ExpenseForm', () => {
 
     // Selecting an active event makes Category optional
     await user.click(screen.getByRole('button', { name: /Cox's Bazar Trip/i }))
-    expect(screen.getByText(/optional — uses Cox's Bazar Trip/i)).toBeInTheDocument()
+    expect(screen.getByText(/optional, uses Cox's Bazar Trip/i)).toBeInTheDocument()
 
     // Pick an event-scoped category ('Hotel', id 'evc1')
-    await user.click(screen.getByRole('button', { name: /Optional — defaults to Cox's Bazar Trip/i }))
+    await user.click(screen.getByRole('button', { name: /Optional \(defaults to Cox's Bazar Trip\)/i }))
     await user.click(await screen.findByRole('button', { name: 'Hotel' }))
     await waitFor(() => {
       expect(screen.queryByPlaceholderText('Search categories…')).not.toBeInTheDocument()
@@ -155,7 +155,7 @@ describe('ExpenseForm', () => {
     await user.click(screen.getByRole('button', { name: 'Fill' }))
 
     await waitFor(() => {
-      expect(screen.getByText(/Filled — review & save below/i)).toBeInTheDocument()
+      expect(screen.getByText(/Filled\. Review & save below/i)).toBeInTheDocument()
     })
     expect(screen.queryByRole('button', { name: /Make this recurring/i })).not.toBeInTheDocument()
     expect(screen.getByPlaceholderText('0.00')).toHaveValue('1200')

@@ -147,7 +147,7 @@ export default function ReturnForm({ investment, editing, onClose }: ReturnFormP
             <div className="retf-field">
               <label className="retf-label">Type <span className="retf-optional">(optional)</span></label>
               <select aria-label="Return type" {...register('return_type', { setValueAs: (v) => v || undefined })} className="retf-select">
-                <option value="">— None —</option>
+                <option value="">None</option>
                 {RETURN_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>

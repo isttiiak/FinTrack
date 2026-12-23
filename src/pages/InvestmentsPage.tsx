@@ -107,7 +107,7 @@ export default function InvestmentsPage() {
             <div className="inv-sum-sub">
               {estimatedCount === 0
                 ? 'current value'
-                : `${estimatedCount} of ${investments.length} valued at cost — add a market value for accuracy`}
+                : `${estimatedCount} of ${investments.length} valued at cost. Add a market value for accuracy.`}
             </div>
           </motion.div>
         </motion.div>

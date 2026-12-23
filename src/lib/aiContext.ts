@@ -164,7 +164,7 @@ export function buildAnomalySummary(
       }
       const avg = avgMap[cat] ?? 0
       if (avg === 0) {
-        return `  ${cat}: ${formatCurrency(val)} (NEW — no spending in this category in the prior ${prevMonths.length} month${prevMonths.length === 1 ? '' : 's'})`
+        return `  ${cat}: ${formatCurrency(val)} (NEW: no spending in this category in the prior ${prevMonths.length} month${prevMonths.length === 1 ? '' : 's'})`
       }
       const pct = Math.round(((val - avg) / avg) * 100)
       return `  ${cat}: ${formatCurrency(val)} (avg: ${formatCurrency(Math.round(avg))}, ${pct >= 0 ? '+' : ''}${pct}%)`
@@ -326,7 +326,7 @@ export function buildInvestmentDeepContext(investments: Investment[], today: str
     'Portfolio summary:',
     `  Holdings: ${investments.length} total (${activeCount} active)`,
     `  Total invested: ${formatCurrency(totalInvested)}`,
-    `  Current value: ${formatCurrency(totalValue)}${estimatedCount > 0 ? ` (${estimatedCount} valued at cost — no market value entered)` : ''}`,
+    `  Current value: ${formatCurrency(totalValue)}${estimatedCount > 0 ? ` (${estimatedCount} valued at cost, no market value entered)` : ''}`,
     `  Realized returns: ${formatCurrency(totalReturned)}`,
     `  Overall P&L: ${totalProfit >= 0 ? '+' : ''}${formatCurrency(totalProfit)}${overallRoi !== null ? ` (${overallRoi >= 0 ? '+' : ''}${overallRoi.toFixed(1)}% ROI)` : ''}`,
   ]
@@ -430,7 +430,7 @@ export function buildEventDeepContext(
     }
     if (ev.budget != null && ev.budget > 0 && s.budgetUsedPct !== null && s.budgetRemaining !== null) {
       lines.push(
-        `  Budget (gross): ${formatCurrency(ev.budget)} — ${Math.round(s.budgetUsedPct)}% used, ${s.budgetRemaining >= 0 ? `${formatCurrency(s.budgetRemaining)} remaining` : `${formatCurrency(Math.abs(s.budgetRemaining))} over`}`,
+        `  Budget (gross): ${formatCurrency(ev.budget)} (${Math.round(s.budgetUsedPct)}% used, ${s.budgetRemaining >= 0 ? `${formatCurrency(s.budgetRemaining)} remaining` : `${formatCurrency(Math.abs(s.budgetRemaining))} over`})`,
       )
     } else {
       lines.push('  Budget: none set')
@@ -499,7 +499,7 @@ export function buildRecurringContext(
       desc && catName && desc.toLowerCase() !== catName.toLowerCase()
         ? `${desc} (${catName})`
         : desc || catName || 'Recurring'
-    lines.push(`  - ${r.type}: ${label} — ${formatCurrency(r.amount)}/${r.cadence.toLowerCase()}`)
+    lines.push(`  - ${r.type}: ${label} - ${formatCurrency(r.amount)}/${r.cadence.toLowerCase()}`)
   }
 
   return lines.join('\n')
@@ -569,7 +569,7 @@ export function buildRecurringAuditContext(
           : ''
       const monthlyEst = round2(monthlyEquivalent(c.amount, c.cadence))
       lines.push(
-        `  - ${c.type}: ${label}${catPart} — ~${formatCurrency(c.amount)}/${c.cadence.toLowerCase()} (~${formatCurrency(monthlyEst)}/mo), seen ${c.occurrences}x`,
+        `  - ${c.type}: ${label}${catPart} - ~${formatCurrency(c.amount)}/${c.cadence.toLowerCase()} (~${formatCurrency(monthlyEst)}/mo), seen ${c.occurrences}x`,
       )
     }
   }

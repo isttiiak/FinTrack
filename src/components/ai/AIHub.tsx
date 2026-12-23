@@ -680,14 +680,14 @@ export default function AIHub({
 
     return groqChat(
       `Create a specific, achievable monthly savings plan to meet the user's financial goal.
-The category breakdown below is a different, partial-month figure than the monthly averages above it — that's expected, they won't sum to match. Use the averages for the savings math and the categories only for realistic examples of what to trim.
+The category breakdown below is a different, partial-month figure than the monthly averages above it. That's expected, so they won't sum to match. Use the averages for the savings math and the categories only for realistic examples of what to trim.
 ${
   alreadyCovered
-    ? "The user's average monthly savings already covers the amount needed for this goal — say that plainly up front, and frame the rest as optional guidance (e.g. how to reach it faster, or a buffer), not mandatory cuts."
+    ? "The user's average monthly savings already covers the amount needed for this goal. Say that plainly up front, and frame the rest as optional guidance (e.g. how to reach it faster, or a buffer), not mandatory cuts."
     : 'Show exactly which categories to cut and by how much to close the gap.'
 }
 Be realistic and encouraging. Use bullet points and show before/after amounts, never a markdown table.`,
-      `Goal: Save ${formatCurrency(amount)} in ${months} months (${formatCurrency(neededPerMonth)}/month needed)\nTypical monthly income (${baseline.monthLabel}): ${formatCurrency(baseline.avgIncome)}\nTypical monthly spending (${baseline.monthLabel}): ${formatCurrency(baseline.avgExpense)}\nTypical monthly savings: ${formatCurrency(baseline.avgIncome - baseline.avgExpense)}\n\nMost recent category breakdown (${selectedMonth}, partial month, for examples only):\n${spendingList || '  No expenses yet'}${extraContext ? `\n\nAdditional context (for feasibility awareness — do not double-count against the monthly averages above):\n${extraContext}` : ''}`,
+      `Goal: Save ${formatCurrency(amount)} in ${months} months (${formatCurrency(neededPerMonth)}/month needed)\nTypical monthly income (${baseline.monthLabel}): ${formatCurrency(baseline.avgIncome)}\nTypical monthly spending (${baseline.monthLabel}): ${formatCurrency(baseline.avgExpense)}\nTypical monthly savings: ${formatCurrency(baseline.avgIncome - baseline.avgExpense)}\n\nMost recent category breakdown (${selectedMonth}, partial month, for examples only):\n${spendingList || '  No expenses yet'}${extraContext ? `\n\nAdditional context (for feasibility awareness; do not double-count against the monthly averages above):\n${extraContext}` : ''}`,
       { maxTokens: 1400, signal },
     )
   }
@@ -704,7 +704,7 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
       .map(([k, v]) => `  ${k}: ${formatCurrency(v)}`)
       .join('\n')
     return groqChat(
-      `Give the user a rough, general impression of how their spending compares to a typical household where they live (their currency is ${getActiveCurrency()} and timezone ${detectTimezone()} — infer the country from these; if unclear, say so and compare generally), using your general knowledge — you do NOT have a real benchmark dataset, so do not invent precise percentages or cite specific statistics as if they were verified. Say plainly this is a general estimate, not verified data. Be encouraging for areas that look reasonable and specific about areas that look high. Use a simple bullet format, never a markdown table.`,
+      `Give the user a rough, general impression of how their spending compares to a typical household where they live (their currency is ${getActiveCurrency()} and timezone ${detectTimezone()}; infer the country from these, and if unclear, say so and compare generally), using your general knowledge. You do NOT have a real benchmark dataset, so do not invent precise percentages or cite specific statistics as if they were verified. Say plainly this is a general estimate, not verified data. Be encouraging for areas that look reasonable and specific about areas that look high. Use a simple bullet format, never a markdown table. Write in plain language and avoid em-dashes.`,
       `User monthly spending:\n${spendingList}\n\nTotal: ${formatCurrency(total)}\n\nContext:\n${ctx}`,
       { maxTokens: 1100, signal },
     )
@@ -716,7 +716,7 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
       return 'No outstanding debts or lent amounts found in your Lent & Debt records.'
     }
     return groqChat(
-      'Analyze the debts/loans and recommend optimal payoff strategies. Compare Snowball vs Avalanche approaches. Estimate time to payoff. Be specific with monthly payment recommendations. Use bullet points, never a markdown table — this app cannot render tables.',
+      'Analyze the debts/loans and recommend optimal payoff strategies. Compare Snowball vs Avalanche approaches. Estimate time to payoff. Be specific with monthly payment recommendations. Use bullet points, never a markdown table, since this app cannot render tables. Write in plain language and avoid em-dashes.',
       `Outstanding debts and lent amounts:\n${debtCtx}\n\nFinancial context:\n${ctx}`,
       { maxTokens: 1100, signal },
     )
@@ -776,7 +776,7 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
                   <circle cx="40" cy="40" r={32} className="aih-score-ring-bg" />
                 </svg>
                 <div className="aih-score-ring-label">
-                  <span className="aih-score-num">—</span>
+                  <span className="aih-score-num">-</span>
                   <span className="aih-score-den">/100</span>
                 </div>
               </div>
@@ -912,7 +912,7 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
             icon="📋"
             title="Weekly Digest"
             accent="#4FA981"
-            desc="Summary of the last 7 days — highlights, concerns, and a tip."
+            desc="Summary of the last 7 days: highlights, concerns, and a tip."
             resetKey={resetKey}
             disabled={isDataLoading}
             onRun={runWeeklyDigest}
@@ -1021,7 +1021,7 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
         </div>
         {isExpensesOnly ? (
           <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}>
-            This plan is built from income minus spending, so it needs income tracking on —
+            This plan is built from income minus spending, so it needs income tracking on. Please
             switch back to &quot;Both income &amp; expenses&quot; in Settings to use it.
           </p>
         ) : (

@@ -24,7 +24,7 @@ export default function JoinHouseholdModal({ initialCode, onClose, onJoined }: J
   const [invite, setInvite] = useState<InviteLookupResult | null>(null)
   const [lookupError, setLookupError] = useState(() =>
     initialCode && isDemo
-      ? 'Joining a household needs an account — sign up, then open the invite link again.'
+      ? 'Joining a household needs an account. Sign up, then open the invite link again.'
       : '',
   )
   const [looking, setLooking] = useState(Boolean(initialCode && !isDemo))
@@ -56,7 +56,7 @@ export default function JoinHouseholdModal({ initialCode, onClose, onJoined }: J
     if (!normalized) return
     setCode(normalized)
     if (isDemo) {
-      setLookupError('Joining a household needs an account — sign up, then open the invite link again.')
+      setLookupError('Joining a household needs an account. Sign up, then open the invite link again.')
       return
     }
     setLooking(true)
@@ -165,7 +165,7 @@ export default function JoinHouseholdModal({ initialCode, onClose, onJoined }: J
                 Back
               </button>
               <button type="button" className="btn-primary" disabled={joining} onClick={() => handleJoin(null)}>
-                {joining ? 'Joining…' : invite.members.length > 0 ? 'None of these — join as new' : 'Join household'}
+                {joining ? 'Joining…' : invite.members.length > 0 ? 'None of these, join as new' : 'Join household'}
               </button>
             </div>
           </div>

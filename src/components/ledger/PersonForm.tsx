@@ -125,7 +125,7 @@ export default function PersonForm({ editing, onClose }: PersonFormProps) {
                   relationshipField.onChange(e)
                 }}
               >
-                <option value="">— Select —</option>
+                <option value="">Select...</option>
                 {RELATIONSHIPS.map((r) => <option key={r} value={r}>{r}</option>)}
                 <option value="__custom__">✏️ Add custom…</option>
               </select>

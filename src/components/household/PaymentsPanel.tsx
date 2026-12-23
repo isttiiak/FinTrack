@@ -672,7 +672,7 @@ function VerifiedSettlementSyncBox({
       <div className="hh-inline-prompt">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
           <span className="hh-label">
-            {linkedTxn ? 'Already synced — update personal transaction' : `Record as Personal ${txnType}`} ({formatMoney(settlement.amount, household.currency)})
+            {linkedTxn ? 'Already synced: update personal transaction' : `Record as Personal ${txnType}`} ({formatMoney(settlement.amount, household.currency)})
           </span>
         </div>
         <div className="hh-inline hh-inline-wrap">

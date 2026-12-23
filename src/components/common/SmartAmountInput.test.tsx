@@ -49,7 +49,7 @@ describe('SmartAmountInput', () => {
 
     await user.tab()
     await waitFor(() => {
-      expect(screen.getByText('Invalid expression — finish typing or clear')).toBeInTheDocument()
+      expect(screen.getByText('Invalid expression. Finish typing or clear.')).toBeInTheDocument()
     })
 
     await user.clear(input)

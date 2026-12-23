@@ -429,7 +429,7 @@ function EditableList({ items, onChange, onReset, placeholder, toDisplay = (v) =
         })}
         {items.length === 0 && (
           <p style={{ fontSize: 12, color: 'var(--text-muted)', padding: '10px 12px', margin: 0 }}>
-            Nothing here — add one below, or reset to defaults.
+            Nothing here yet. Add one below, or reset to defaults.
           </p>
         )}
         <AnimatePresence>
@@ -476,7 +476,7 @@ function PaymentMethodsTab() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="dsc-tag-card" style={{ padding: '10px 12px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         <span style={{ fontSize: 12, color: 'var(--text-secondary)', flex: '1 1 220px' }}>
-          Start from a preset — replaces both lists below, then edit freely.
+          Start from a preset. This replaces both lists below, and you can edit freely afterwards.
         </span>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className="btn-ghost" onClick={() => loadPreset('bd')}>🇧🇩 Bangladesh (bKash, Nagad…)</button>
@@ -497,7 +497,7 @@ function PaymentMethodsTab() {
           <div className="dsc-sub-row"><span className="dsc-sub-name">Cash</span></div>
         </div>
         <p style={{ fontSize: 11, color: 'var(--text-muted)', padding: '6px 12px 10px', margin: 0 }}>
-          Cash is always a single fixed entry — there's nothing to customize here.
+          Cash is always a single fixed entry, so there&apos;s nothing to customize here.
         </p>
       </div>
 
@@ -507,7 +507,7 @@ function PaymentMethodsTab() {
           <div className="dsc-pm-icon" style={{ background: '#4FA9811c', color: '#4FA981' }}>📱</div>
           <div style={{ flex: 1 }}>
             <div className="dsc-pm-title">{preset.walletLabel}</div>
-            <div className="dsc-pm-sub">Providers — reorder, rename, or remove any of them</div>
+            <div className="dsc-pm-sub">Providers: reorder, rename, or remove any of them</div>
           </div>
         </div>
         <EditableList

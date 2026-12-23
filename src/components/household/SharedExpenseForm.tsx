@@ -218,7 +218,7 @@ export default function SharedExpenseForm({
         canPickAnyPayer,
       })
       if (!parsed) {
-        setQuickError("Couldn't parse that — try including what it was for and an amount.")
+        setQuickError("Couldn't parse that. Try including what it was for and an amount.")
         return
       }
       if (parsed.description !== undefined) setDescription(parsed.description)
@@ -233,7 +233,7 @@ export default function SharedExpenseForm({
       }
       setQuickFilled(true)
     } catch (e: unknown) {
-      setQuickError(e instanceof Error ? e.message : 'Quick fill failed — try again.')
+      setQuickError(e instanceof Error ? e.message : 'Quick fill failed. Try again.')
     } finally {
       setQuickLoading(false)
     }
@@ -487,7 +487,7 @@ export default function SharedExpenseForm({
               {quickError && <p className="hh-error" style={{ margin: 0, fontSize: 11 }}>{quickError}</p>}
               {quickFilled && !quickError && (
                 <p className="hh-note" style={{ margin: 0, fontSize: 11, color: 'var(--accent-primary)' }}>
-                  Filled — review splits &amp; save below
+                  Filled. Review splits &amp; save below
                 </p>
               )}
             </div>
@@ -588,7 +588,7 @@ export default function SharedExpenseForm({
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
               >
-                <option value="">—</option>
+                <option value="">None</option>
                 {availableCategories.map((c) => (
                   <option key={c} value={c}>{c}</option>
                 ))}
@@ -708,7 +708,7 @@ export default function SharedExpenseForm({
                           <span className="hh-member-dot" style={{ background: m.color_hex }} />
                           <span>{m.name}{m.id === meId && ' (you)'}</span>
                         </label>
-                        <span className="hh-split-amt">{share !== undefined ? fmt(share) : '—'}</span>
+                        <span className="hh-split-amt">{share !== undefined ? fmt(share) : '-'}</span>
                       </>
                     ) : mode === 'shares' ? (
                       <>
@@ -717,7 +717,7 @@ export default function SharedExpenseForm({
                           <span>{m.name}{m.id === meId && ' (you)'}</span>
                         </label>
                         <span className="hh-split-amt hh-split-preview">
-                          {share !== undefined ? fmt(share) : '—'}
+                          {share !== undefined ? fmt(share) : '-'}
                         </span>
                         <input
                           className="hh-input hh-split-share"
@@ -738,7 +738,7 @@ export default function SharedExpenseForm({
                           <span>{m.name}{m.id === meId && ' (you)'}</span>
                         </label>
                         <span className="hh-split-amt hh-split-preview">
-                          {share !== undefined ? fmt(share) : '—'}
+                          {share !== undefined ? fmt(share) : '-'}
                         </span>
                         <div className="hh-pct-input-wrap">
                           <input
@@ -836,7 +836,7 @@ export default function SharedExpenseForm({
                   <span className="hh-bridge-hint">
                     {logToPersonal
                       ? 'Updates your existing linked personal transaction.'
-                      : 'Already linked — unchecking leaves your existing personal transaction as-is.'}
+                      : 'Already linked. Unchecking leaves your existing personal transaction as-is.'}
                   </span>
                 )}
                 {logToPersonal && (
