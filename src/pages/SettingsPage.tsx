@@ -27,6 +27,7 @@ import { useDemoStore } from '@/stores/demoStore'
 import { supabase } from '@/lib/supabase'
 import { exportTransactionsExcel, exportTransactionsCSV, exportFullExcel } from '@/lib/export'
 import { suggestBudgetsFromHistory } from '@/lib/budgetSuggestions'
+import { isValidIsoDate, prepareCsvImport, txnKey } from '@/lib/csvImport'
 import { clearLocalUserData, getCurrentMonthRange, toISODateString } from '@/lib/utils'
 import ErrorBanner from '@/components/common/ErrorBanner'
 import { formatCurrency, getActiveCurrencySymbol } from '@/lib/utils'
@@ -390,8 +391,8 @@ function ExportSection() {
   // Current month
   const transactionsQ = useExpenses()
   const { data: transactions = [] } = transactionsQ
-  // All-time
-  const { data: allTransactions = [] } = useExpenses({ from: '2000-01-01', to: toISODateString(new Date()) })
+  // All-time (including future-dated event bookings)
+  const { data: allTransactions = [] } = useExpenses({ from: null, to: null })
   // Persons with nested ledgers + payments
   const personsQ = usePersons()
   const { data: persons = [] } = personsQ
@@ -493,32 +494,17 @@ function ExportSection() {
 
 // ── Import Section ────────────────────────────────────────────────────────────
 
-const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
-
-function isValidIsoDate(value: string): boolean {
-  const match = ISO_DATE_RE.exec(value)
-  if (!match) return false
-  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3])
-  const date = new Date(year, month - 1, day)
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
-}
-
-// Likely-duplicate key: same date + amount + description as an already-
-// imported row. Not a guarantee (two genuinely separate ৳280 lunches on the
-// same day collide), just a heuristic to flag before the user commits.
-function txnKey(date: string, amount: number, description: string | null): string {
-  return `${date}|${amount}|${(description ?? '').trim().toLowerCase()}`
-}
-
 const CSV_HEADERS = ['Date', 'Type', 'Amount', 'Category', 'Description', 'Payment Method', 'Account']
 const TEMPLATE_CSV = [
-  CSV_HEADERS.join(','),
-  '2026-04-01,Expense,500,Food,Lunch at restaurant,Cash,Cash',
-  '2026-04-02,Income,15000,Income,Monthly salary,Bank Transfer,BRAC Bank Savings',
+  [...CSV_HEADERS, 'Event'].join(','),
+  '2026-04-01,Expense,500,Food,Lunch at restaurant,Cash,Cash,',
+  "2026-04-02,Expense,1500,,Hotel advance,MFS - bKash,bKash,Cox's Bazar Trip",
+  '2026-04-02,Income,15000,Income,Monthly salary,Bank Transfer,BRAC Bank Savings,',
 ].join('\n')
 
 function ImportSection() {
   const { data: allCategories = [] } = useCategories()
+  const { data: events = [] } = useEvents()
   const qc = useQueryClient()
   const userId = useAuthStore((s) => s.user?.id)
   const isDemo = useDemoStore((s) => s.isDemo)
@@ -526,10 +512,11 @@ function ImportSection() {
   // Existing transactions to check incoming rows against for likely
   // duplicates. Same all-time query shape ExportSection uses, so it shares
   // that cache entry rather than issuing a second fetch.
-  const { data: existingTxns = [] } = useExpenses({ from: '2000-01-01', to: toISODateString(new Date()) })
+  const { data: existingTxns = [] } = useExpenses({ from: null, to: null })
 
   const fileRef = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState<Record<string, string>[]>([])
+  const [hasEventColumn, setHasEventColumn] = useState(false)
   const [fileName, setFileName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
@@ -550,7 +537,7 @@ function ImportSection() {
   }
 
   function handleFile(file: File) {
-    setError(null); setImported(null); setPreview([]); setDuplicateInfo(null); setSkipDuplicates(true)
+    setError(null); setImported(null); setPreview([]); setDuplicateInfo(null); setSkipDuplicates(true); setHasEventColumn(false)
     setFileName(file.name)
     Papa.parse<Record<string, string>>(file, {
       header: true,
@@ -558,11 +545,13 @@ function ImportSection() {
       complete: (results) => {
         const rows = results.data
         if (rows.length === 0) { setError('No data rows found in the file.'); return }
-        const missing = CSV_HEADERS.filter((h) => !(h in (rows[0] ?? {})))
+        const firstRow = rows[0] ?? {}
+        const missing = CSV_HEADERS.filter((h) => !(h in firstRow))
         if (missing.length > 0) {
           setError(`Missing columns: ${missing.join(', ')}. Use the template.`)
           return
         }
+        setHasEventColumn('Event' in firstRow)
         setPreview(rows.slice(0, 5))
 
         // Duplicate check against existing data — informational at this
@@ -598,45 +587,30 @@ function ImportSection() {
       complete: async (results) => {
         try {
           const rows = results.data
-          const catMap: Record<string, string> = {}
-          allCategories.forEach((c) => { catMap[c.name.toLowerCase()] = c.id })
-          const othersId = allCategories.find((c) => c.name === 'Others')?.id ?? null
+          // Fetch all user categories (including event-scoped ones) so CSV imports
+          // exported from FinTrack preserve event category mappings accurately.
+          const { data: dbCategories } = await supabase
+            .from('categories')
+            .select('*')
+            .eq('user_id', userId)
+          const categoriesForImport = (dbCategories && dbCategories.length > 0 ? dbCategories : allCategories) as typeof allCategories
 
-          const parsed = rows.map((r) => {
-            const txn_date = r['Date']?.trim() ?? ''
-            const amount = parseFloat(r['Amount']?.replace(/,/g, '') ?? '0') || 0
-            return {
-              validDate: isValidIsoDate(txn_date),
-              validAmount: amount > 0,
-              txn: {
-                user_id: userId,
-                txn_date,
-                // Case-insensitive — a lowercase "income" in the source file
-                // shouldn't silently file as an Expense.
-                type: r['Type']?.trim().toLowerCase() === 'income' ? 'Income' : 'Expense',
-                amount,
-                category_id: catMap[r['Category']?.trim().toLowerCase() ?? ''] ?? othersId,
-                description: r['Description']?.trim() || null,
-                payment_method: r['Payment Method']?.trim() || null,
-                account: r['Account']?.trim() || null,
-              },
-            }
+          const {
+            validRows,
+            eventsToCreate,
+            skippedDates,
+            skippedAmounts,
+            skippedDuplicates,
+          } = prepareCsvImport({
+            rows,
+            categories: categoriesForImport,
+            events,
+            existingTxns,
+            skipDuplicates,
+            userId,
           })
 
-          const skippedDates = parsed.filter((p) => !p.validDate).length
-          const skippedAmounts = parsed.filter((p) => p.validDate && !p.validAmount).length
-          const validParsed = parsed.filter((p) => p.validDate && p.validAmount)
-
-          let skippedDuplicates = 0
-          const existingKeys = new Set(existingTxns.map((t) => txnKey(t.txn_date, t.amount, t.description)))
-          const txns = validParsed.filter((p) => {
-            if (!skipDuplicates) return true
-            const isDup = existingKeys.has(txnKey(p.txn.txn_date, p.txn.amount, p.txn.description))
-            if (isDup) skippedDuplicates++
-            return !isDup
-          }).map((p) => p.txn)
-
-          if (txns.length === 0) {
+          if (validRows.length === 0) {
             setError(
               skippedDates > 0 ? 'No valid rows — all dates must be in YYYY-MM-DD format.'
               : skippedAmounts > 0 ? 'No valid rows — amounts must be greater than zero.'
@@ -646,6 +620,35 @@ function ImportSection() {
             setImporting(false)
             return
           }
+
+          const createdEventIdByName = new Map<string, string>()
+          const createdEventIds: string[] = []
+          for (const ev of eventsToCreate) {
+            const { data: createdEv, error: evErr } = await supabase
+              .from('events')
+              .insert({
+                user_id: userId,
+                name: ev.name,
+                start_date: ev.start_date,
+                end_date: null,
+                color_hex: ev.color_hex,
+                budget: null,
+                status: 'active',
+                description: null,
+              })
+              .select('id')
+              .single()
+            if (evErr) throw evErr
+            if (createdEv?.id) {
+              createdEventIdByName.set(ev.name.toLowerCase(), createdEv.id)
+              createdEventIds.push(createdEv.id)
+            }
+          }
+
+          const txns = validRows.map(({ pending_event_name, ...row }) => ({
+            ...row,
+            event_id: row.event_id ?? (pending_event_name ? (createdEventIdByName.get(pending_event_name.toLowerCase()) ?? null) : null),
+          }))
 
           // Batch so a large file can't time out or get rejected as one huge
           // insert — and so a mid-file failure still keeps whatever landed
@@ -665,19 +668,29 @@ function ImportSection() {
           }
           setImportProgress(null)
 
-          if (insertedCount > 0) {
+          if (insertedCount > 0 || createdEventIds.length > 0) {
             await qc.invalidateQueries({ queryKey: ['expenses'] })
-            setImported(insertedCount)
-            if (insertedIds.length > 0) {
+            await qc.invalidateQueries({ queryKey: ['events'] })
+            if (insertedCount > 0) setImported(insertedCount)
+            if (insertedIds.length > 0 || createdEventIds.length > 0) {
+              const eventNote = createdEventIds.length > 0
+                ? ` and created ${createdEventIds.length} event${createdEventIds.length !== 1 ? 's' : ''}`
+                : ''
               addToast({
                 type: 'success',
-                message: `${insertedCount} transaction${insertedCount !== 1 ? 's' : ''} imported`,
+                message: `${insertedCount} transaction${insertedCount !== 1 ? 's' : ''} imported${eventNote}`,
                 duration: 8000,
                 action: {
                   label: 'Undo',
                   onClick: async () => {
-                    await supabase.from('transactions').delete().in('id', insertedIds)
+                    if (insertedIds.length > 0) {
+                      await supabase.from('transactions').delete().in('id', insertedIds)
+                    }
+                    if (createdEventIds.length > 0) {
+                      await supabase.from('events').delete().in('id', createdEventIds)
+                    }
                     qc.invalidateQueries({ queryKey: ['expenses'] })
+                    qc.invalidateQueries({ queryKey: ['events'] })
                   },
                 },
               })
@@ -770,13 +783,13 @@ function ImportSection() {
                 <table className="import-preview-table">
                   <thead>
                     <tr>
-                      {CSV_HEADERS.map((h) => <th key={h}>{h}</th>)}
+                      {(hasEventColumn ? [...CSV_HEADERS, 'Event'] : CSV_HEADERS).map((h) => <th key={h}>{h}</th>)}
                     </tr>
                   </thead>
                   <tbody>
                     {preview.map((row, i) => (
                       <tr key={i}>
-                        {CSV_HEADERS.map((h) => <td key={h}>{row[h] ?? ''}</td>)}
+                        {(hasEventColumn ? [...CSV_HEADERS, 'Event'] : CSV_HEADERS).map((h) => <td key={h}>{row[h] ?? ''}</td>)}
                       </tr>
                     ))}
                   </tbody>
@@ -1101,7 +1114,7 @@ function DangerSection() {
   const [activeOp, setActiveOp]     = useState<string | null>(null)
   const { profile }                 = useAuthStore()
   const userId                      = useAuthStore((s) => s.user?.id)
-  const { data: transactions = [] } = useExpenses({ from: '2000-01-01', to: toISODateString(new Date()) })   // all-time for export count
+  const { data: transactions = [] } = useExpenses({ from: null, to: null })   // all-time for export count (incl. future-dated event bookings)
   const { data: persons = [] } = usePersons()
   const { data: investments = [] } = useInvestments()
   const { data: events = [] } = useEvents()

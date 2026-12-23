@@ -403,8 +403,15 @@
   flex-shrink: 0;
 }
 .dash-event-budget-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: 11px;
   color: var(--text-muted);
+}
+.dash-event-warn {
+  color: var(--accent-gold);
+  font-weight: 600;
 }
 .dash-event-over {
   color: var(--accent-coral);

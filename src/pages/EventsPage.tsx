@@ -1,11 +1,18 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, CalendarDays, Edit2, Receipt, Sparkles, History } from 'lucide-react'
-import { useEvents } from '@/hooks/useEvents'
+import { Plus, CalendarDays, Edit2, Receipt, Sparkles, History, Copy, AlertTriangle } from 'lucide-react'
+import { useEvents, useDuplicateEvent } from '@/hooks/useEvents'
 import { useExpenses } from '@/hooks/useExpenses'
-import { computeEventSummary, formatEventDateRange } from '@/lib/events'
-import { formatCurrency } from '@/lib/utils'
+import {
+  computeEventSummary,
+  formatEventDateRange,
+  getEventBudgetAlertLevel,
+  safeEventColor,
+  sortEventList,
+  type EventSort,
+} from '@/lib/events'
+import { formatCurrency, round2 } from '@/lib/utils'
 import { fadeUp, staggerContainer, staggerItem } from '@/lib/animations'
 import EventForm from '@/components/events/EventForm'
 import ExpenseForm from '@/components/expenses/ExpenseForm'
@@ -14,37 +21,53 @@ import ErrorBanner from '@/components/common/ErrorBanner'
 import SearchToggle from '@/components/common/SearchToggle'
 import AnimatedNumber from '@/components/common/AnimatedNumber'
 import type { FinEvent } from '@/types/event.types'
+import type { Transaction } from '@/types/expense.types'
 import './EventsPage.css'
+
+type StatusFilter = 'all' | 'active' | 'completed'
 
 export default function EventsPage() {
   const navigate = useNavigate()
   const eventsQ = useEvents()
-  const txnsQ = useExpenses({ from: null, to: null })
+  const txnsQ = useExpenses({ from: null, to: null, event_filter: 'Events' })
   const { data: events = [], isLoading } = eventsQ
-  const { data: allTxns = [] } = txnsQ
+  const { data: eventTxns = [] } = txnsQ
+  const { mutateAsync: duplicateEvent, isPending: duplicating } = useDuplicateEvent()
 
   const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [sort, setSort] = useState<EventSort>('newest')
   const [createOpen, setCreateOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState<FinEvent | null>(null)
   const [quickExpenseEventId, setQuickExpenseEventId] = useState<string | null>(null)
 
   const summariesById = useMemo(() => {
+    const byEvent = new Map<string, Transaction[]>()
+    for (const t of eventTxns) {
+      if (!t.event_id) continue
+      const list = byEvent.get(t.event_id)
+      if (list) list.push(t)
+      else byEvent.set(t.event_id, [t])
+    }
     const map = new Map<string, ReturnType<typeof computeEventSummary>>()
     for (const ev of events) {
-      map.set(ev.id, computeEventSummary(ev, allTxns))
+      map.set(ev.id, computeEventSummary(ev, byEvent.get(ev.id) ?? []))
     }
     return map
-  }, [events, allTxns])
+  }, [events, eventTxns])
 
   const filteredEvents = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return events
-    return events.filter(
-      (ev) =>
+    const matched = events.filter((ev) => {
+      if (statusFilter !== 'all' && ev.status !== statusFilter) return false
+      if (!q) return true
+      return (
         ev.name.toLowerCase().includes(q) ||
-        (ev.description?.toLowerCase().includes(q) ?? false),
-    )
-  }, [events, search])
+        (ev.description?.toLowerCase().includes(q) ?? false)
+      )
+    })
+    return sortEventList(matched, summariesById, sort)
+  }, [events, search, statusFilter, sort, summariesById])
 
   const ongoingEvents = useMemo(
     () => filteredEvents.filter((ev) => ev.status === 'active'),
@@ -60,31 +83,54 @@ export default function EventsPage() {
     let activeSpend = 0
     let pastCount = 0
     let totalSpend = 0
+    let totalIncome = 0
     let totalTxns = 0
 
     for (const ev of events) {
       const s = summariesById.get(ev.id)
       const spent = s?.totalSpent ?? 0
+      const income = s?.totalIncome ?? 0
       const count = s?.transactionCount ?? 0
-      totalSpend += spent
-      totalTxns += count
       if (ev.status === 'active') {
         activeCount += 1
-        activeSpend += spent
+        activeSpend = round2(activeSpend + spent)
       } else {
         pastCount += 1
       }
+      totalSpend = round2(totalSpend + spent)
+      totalIncome = round2(totalIncome + income)
+      totalTxns += count
     }
 
-    return { activeCount, activeSpend, pastCount, totalSpend, totalTxns }
+    return {
+      activeCount,
+      activeSpend,
+      pastCount,
+      totalSpend,
+      totalIncome,
+      netSpend: round2(totalSpend - totalIncome),
+      totalTxns,
+    }
   }, [events, summariesById])
+
+  async function handleDuplicate(ev: FinEvent) {
+    if (duplicating) return
+    try {
+      const created = await duplicateEvent(ev)
+      setEditingEvent(created)
+    } catch {
+      // useDuplicateEvent already surfaces error toast
+    }
+  }
 
   function renderEventCard(ev: FinEvent) {
     const summary = summariesById.get(ev.id)
     const totalSpent = summary?.totalSpent ?? 0
     const txnCount = summary?.transactionCount ?? 0
     const budgetPct = summary?.budgetUsedPct ?? null
+    const alertLevel = summary ? getEventBudgetAlertLevel(summary) : 'ok'
     const isOngoing = ev.status === 'active'
+    const eventColor = safeEventColor(ev.color_hex)
 
     return (
       <motion.div
@@ -92,10 +138,11 @@ export default function EventsPage() {
         role="button"
         tabIndex={0}
         className="ev-card"
-        style={{ borderLeftColor: ev.color_hex }}
+        style={{ borderLeftColor: eventColor }}
         variants={staggerItem}
         onClick={() => navigate({ to: '/events/$eventId', params: { eventId: ev.id } })}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
             navigate({ to: '/events/$eventId', params: { eventId: ev.id } })
@@ -104,17 +151,28 @@ export default function EventsPage() {
       >
         <div className="ev-card-top">
           <div className="ev-card-title-row">
-            <span className="ev-color-dot" style={{ backgroundColor: ev.color_hex }} />
+            <span className="ev-color-dot" style={{ backgroundColor: eventColor }} />
             <h3 className="ev-card-name">{ev.name}</h3>
             <span
               className={`ev-status-pill ${isOngoing ? 'ev-status-ongoing' : 'ev-status-past'}`}
-              style={isOngoing ? { borderColor: `${ev.color_hex}55`, color: ev.color_hex, backgroundColor: `${ev.color_hex}18` } : undefined}
+              style={isOngoing ? { borderColor: `${eventColor}55`, color: eventColor, backgroundColor: `${eventColor}18` } : undefined}
             >
               {isOngoing ? 'Ongoing' : 'Past'}
             </span>
+            {alertLevel !== 'ok' && (
+              <span
+                className={`ev-alert-badge ${alertLevel === 'exceeded' ? 'ev-alert-badge-exceeded' : 'ev-alert-badge-warning'}`}
+              >
+                <AlertTriangle size={10} /> {alertLevel === 'exceeded' ? 'Over' : '80%+'}
+              </span>
+            )}
           </div>
 
-          <div className="ev-card-actions" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="ev-card-actions"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
             {isOngoing && (
               <button
                 type="button"
@@ -125,6 +183,16 @@ export default function EventsPage() {
                 <Plus size={13} /> Expense
               </button>
             )}
+            <button
+              type="button"
+              className="ev-card-btn"
+              onClick={() => handleDuplicate(ev)}
+              disabled={duplicating}
+              aria-label={`Duplicate ${ev.name}`}
+              title="Duplicate event"
+            >
+              <Copy size={13} />
+            </button>
             <button
               type="button"
               className="ev-card-btn"
@@ -163,7 +231,7 @@ export default function EventsPage() {
             <div className="ev-card-budget">
               <div className="ev-card-budget-labels">
                 <span>Budget {formatCurrency(ev.budget)}</span>
-                <span className={summary?.isOverBudget ? 'ev-over' : ''}>
+                <span className={summary?.isOverBudget ? 'ev-over' : alertLevel === 'warning' ? 'ev-warn' : ''}>
                   {Math.round(budgetPct)}%
                 </span>
               </div>
@@ -172,7 +240,11 @@ export default function EventsPage() {
                   className="ev-progress-fill"
                   style={{
                     width: `${Math.min(100, budgetPct)}%`,
-                    backgroundColor: summary?.isOverBudget ? 'var(--accent-coral)' : ev.color_hex,
+                    backgroundColor: summary?.isOverBudget
+                      ? 'var(--accent-coral)'
+                      : alertLevel === 'warning'
+                        ? 'var(--accent-gold)'
+                        : eventColor,
                   }}
                 />
               </div>
@@ -218,7 +290,9 @@ export default function EventsPage() {
             <div className="ev-kpi-label">Total Event Spend</div>
             <AnimatedNumber value={kpis.totalSpend} className="ev-kpi-value" />
             <div className="ev-kpi-sub">
-              {kpis.totalTxns} {kpis.totalTxns === 1 ? 'transaction' : 'transactions'} across {events.length} {events.length === 1 ? 'event' : 'events'}
+              {kpis.totalIncome > 0
+                ? `Net: ${formatCurrency(kpis.netSpend)} after ${formatCurrency(kpis.totalIncome)} contributions`
+                : `${kpis.totalTxns} ${kpis.totalTxns === 1 ? 'transaction' : 'transactions'} across ${events.length} ${events.length === 1 ? 'event' : 'events'}`}
             </div>
           </motion.div>
 
@@ -233,7 +307,38 @@ export default function EventsPage() {
 
       {events.length > 0 && (
         <div className="ev-toolbar">
-          <SearchToggle value={search} onChange={setSearch} placeholder="Search events…" />
+          <div className="ev-status-tabs" role="tablist" aria-label="Filter events by status">
+            {([
+              ['all', `All (${events.length})`],
+              ['active', `Ongoing (${kpis.activeCount})`],
+              ['completed', `Past (${kpis.pastCount})`],
+            ] as const).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === val}
+                className={`ev-tab-btn${statusFilter === val ? ' ev-tab-btn-active' : ''}`}
+                onClick={() => setStatusFilter(val)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="ev-toolbar-right">
+            <select
+              aria-label="Sort events"
+              className="ev-sort-select"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as EventSort)}
+            >
+              <option value="newest">Newest</option>
+              <option value="highest_spend">Highest Spend</option>
+              <option value="budget_pct">Budget % Used</option>
+            </select>
+            <SearchToggle value={search} onChange={setSearch} placeholder="Search events…" />
+          </div>
         </div>
       )}
 
@@ -261,46 +366,50 @@ export default function EventsPage() {
         <EmptyState
           icon={<CalendarDays size={40} />}
           title="No matching events"
-          description="No events match your current search."
+          description="No events match your current search or filter."
           action={
-            <button className="btn-ghost" onClick={() => setSearch('')}>
-              Clear search
+            <button className="btn-ghost" onClick={() => { setSearch(''); setStatusFilter('all') }}>
+              Clear filters
             </button>
           }
         />
       ) : (
         <div className="ev-sections">
-          <section className="ev-section">
-            <div className="ev-section-header">
-              <h2 className="ev-section-title">Ongoing events</h2>
-              <span className="ev-section-count">{ongoingEvents.length}</span>
-            </div>
-            {ongoingEvents.length === 0 ? (
-              <div className="ev-section-empty">
-                No ongoing events right now. Start one when a trip, hangout, or occasion begins.
+          {(statusFilter === 'all' || statusFilter === 'active') && (
+            <section className="ev-section">
+              <div className="ev-section-header">
+                <h2 className="ev-section-title">Ongoing events</h2>
+                <span className="ev-section-count">{ongoingEvents.length}</span>
               </div>
-            ) : (
-              <motion.div className="ev-card-grid" variants={staggerContainer} initial="initial" animate="animate">
-                {ongoingEvents.map(renderEventCard)}
-              </motion.div>
-            )}
-          </section>
+              {ongoingEvents.length === 0 ? (
+                <div className="ev-section-empty">
+                  No ongoing events right now. Start one when a trip, hangout, or occasion begins.
+                </div>
+              ) : (
+                <motion.div className="ev-card-grid" variants={staggerContainer} initial="initial" animate="animate">
+                  {ongoingEvents.map(renderEventCard)}
+                </motion.div>
+              )}
+            </section>
+          )}
 
-          <section className="ev-section">
-            <div className="ev-section-header">
-              <h2 className="ev-section-title">Past events</h2>
-              <span className="ev-section-count">{pastEvents.length}</span>
-            </div>
-            {pastEvents.length === 0 ? (
-              <div className="ev-section-empty">
-                Completed events will appear here once you mark an ongoing event as past.
+          {(statusFilter === 'all' || statusFilter === 'completed') && (
+            <section className="ev-section">
+              <div className="ev-section-header">
+                <h2 className="ev-section-title">Past events</h2>
+                <span className="ev-section-count">{pastEvents.length}</span>
               </div>
-            ) : (
-              <motion.div className="ev-card-grid" variants={staggerContainer} initial="initial" animate="animate">
-                {pastEvents.map(renderEventCard)}
-              </motion.div>
-            )}
-          </section>
+              {pastEvents.length === 0 ? (
+                <div className="ev-section-empty">
+                  Completed events will appear here once you mark an ongoing event as past.
+                </div>
+              ) : (
+                <motion.div className="ev-card-grid" variants={staggerContainer} initial="initial" animate="animate">
+                  {pastEvents.map(renderEventCard)}
+                </motion.div>
+              )}
+            </section>
+          )}
         </div>
       )}
 

@@ -224,6 +224,7 @@ export default function AIHub({ selectedMonth, excludeEvents = false }: { select
   const { data: persons   = [] } = usePersons()
   const { data: investments = [] } = useInvestments()
   const { data: events = [] } = useEvents()
+  const { data: allEventTxns = [] } = useExpenses({ from: null, to: null, event_filter: 'Events' })
   const { data: recurringRules = [] } = useRecurringRules()
   const hasError = allTxnsQ.isError || thisTxnsQ.isError
   const retryAll = () => { allTxnsQ.refetch(); thisTxnsQ.refetch() }
@@ -233,12 +234,12 @@ export default function AIHub({ selectedMonth, excludeEvents = false }: { select
     const sections: string[] = []
     const investmentsCtx = buildInvestmentsContext(investments)
     if (investmentsCtx) sections.push(`Investments portfolio:\n${investmentsCtx}`)
-    const eventsCtx = excludeEvents ? '' : buildEventsContext(events, rawAllTxns)
+    const eventsCtx = excludeEvents ? '' : buildEventsContext(events, allEventTxns)
     if (eventsCtx) sections.push(`Active events:\n${eventsCtx}`)
     const recurringCtx = buildRecurringContext(recurringRules)
     if (recurringCtx) sections.push(`Recurring commitments:\n${recurringCtx}`)
     return sections.join('\n\n')
-  }, [investments, events, rawAllTxns, recurringRules, excludeEvents])
+  }, [investments, events, allEventTxns, recurringRules, excludeEvents])
   const fullCtx = extraContext ? `${ctx}\n\n${extraContext}` : ctx
 
   // Chat state

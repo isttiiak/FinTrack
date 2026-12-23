@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { motion } from 'framer-motion'
+import type { FinEvent } from '@/types/event.types'
 import type { Transaction } from '@/types/expense.types'
 import ExpenseCard from './ExpenseCard'
 import { formatCurrency, formatDateLabel } from '@/lib/utils'
@@ -11,9 +12,10 @@ interface ExpenseListProps {
   transactions: Transaction[]
   onEdit: (txn: Transaction) => void
   sort?: ExpenseSort
+  activeEvents?: FinEvent[]
 }
 
-export default function ExpenseList({ transactions, onEdit, sort = 'newest' }: ExpenseListProps) {
+export default function ExpenseList({ transactions, onEdit, sort = 'newest', activeEvents }: ExpenseListProps) {
   const byAmount = sort === 'highest' || sort === 'lowest'
 
   const grouped = useMemo(() => {
@@ -43,7 +45,7 @@ export default function ExpenseList({ transactions, onEdit, sort = 'newest' }: E
         <motion.div className="expense-group" variants={staggerItem}>
           <div className="expense-group-items">
             {flat.map((txn) => (
-              <ExpenseCard key={txn.id} txn={txn} onEdit={onEdit} />
+              <ExpenseCard key={txn.id} txn={txn} onEdit={onEdit} activeEvents={activeEvents} />
             ))}
           </div>
         </motion.div>
@@ -71,7 +73,7 @@ export default function ExpenseList({ transactions, onEdit, sort = 'newest' }: E
             </div>
             <div className="expense-group-items">
               {txns.map((txn) => (
-                <ExpenseCard key={txn.id} txn={txn} onEdit={onEdit} />
+                <ExpenseCard key={txn.id} txn={txn} onEdit={onEdit} activeEvents={activeEvents} />
               ))}
             </div>
           </motion.div>

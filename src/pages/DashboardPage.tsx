@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { motion } from 'framer-motion'
 import {
-  Wallet, TrendingUp, Zap, Repeat, CalendarDays,
+  Wallet, TrendingUp, Zap, Repeat, CalendarDays, AlertTriangle,
   ArrowUpRight, ArrowDownRight, Users, ArrowRightLeft, ChevronRight,
 } from 'lucide-react'
 import { staggerContainer, staggerItem } from '@/lib/animations'
@@ -13,7 +13,12 @@ import { useEvents } from '@/hooks/useEvents'
 import { usePersons } from '@/hooks/useLedger'
 import { useNoSpendStreak } from '@/hooks/useNoSpendStreak'
 import { useRecurringRules, useMaterializeRecurring } from '@/hooks/useRecurring'
-import { computeEventSummary, formatEventDateRange } from '@/lib/events'
+import {
+  computeEventSummary,
+  formatEventDateRange,
+  getEventBudgetAlertLevel,
+  safeEventColor,
+} from '@/lib/events'
 import { generateOccurrences } from '@/lib/recurring'
 import { useAuthStore } from '@/stores/authStore'
 import { useUIStore } from '@/stores/uiStore'
@@ -51,6 +56,7 @@ export default function DashboardPage() {
 
   // All-time for streak
   const allTxnsQ = useExpenses({ from: '2000-01-01', to: toISODateString(new Date()) })
+  const eventTxnsQ = useExpenses({ from: null, to: null, event_filter: 'Events' })
   const thisTxnsQ = useExpenses(thisMonth)
   const lastTxnsQ = useExpenses(lastMonth)
   const yearTxnsQ = useExpenses({ from: yearFrom, to: yearTo })
@@ -59,6 +65,7 @@ export default function DashboardPage() {
   const eventsQ = useEvents()
 
   const { data: allTxns = [] } = allTxnsQ
+  const { data: eventTxns = [] } = eventTxnsQ
   const { data: thisTxns = [], isLoading: loadingThis } = thisTxnsQ
   const { data: lastTxns = [] } = lastTxnsQ
   const { data: yearTxns = [] } = yearTxnsQ
@@ -69,7 +76,7 @@ export default function DashboardPage() {
   // A failed fetch renders pixel-identical to "genuinely zero transactions"
   // otherwise — this dashboard alone fires concurrent queries, so it's the
   // page most exposed to a single transient failure looking like missing data.
-  const queries = [allTxnsQ, thisTxnsQ, lastTxnsQ, yearTxnsQ, personsQ, recurringRulesQ, eventsQ]
+  const queries = [allTxnsQ, eventTxnsQ, thisTxnsQ, lastTxnsQ, yearTxnsQ, personsQ, recurringRulesQ, eventsQ]
   const hasError = queries.some((q) => q.isError)
   const retryAll = () => queries.forEach((q) => q.refetch())
 
@@ -114,9 +121,9 @@ export default function DashboardPage() {
   // Biggest expense category this month
   const topCategory = useMemo(() => {
     const map: Record<string, { name: string; amount: number }> = {}
-    thisTxns.filter((t) => t.type === 'Expense' && t.category).forEach((t) => {
-      const key = t.category_id ?? ''
-      const name = t.category?.name ?? 'Unknown'
+    thisTxns.filter((t) => t.type === 'Expense').forEach((t) => {
+      const key = t.category_id ?? (t.event_id ? `__event__:${t.event_id}` : '__uncat__')
+      const name = t.category?.name ?? (t.event ? `${t.event.name} (Event)` : 'Uncategorised')
       if (!map[key]) map[key] = { name, amount: 0 }
       map[key].amount += t.amount
     })
@@ -158,10 +165,10 @@ export default function DashboardPage() {
         .filter((e) => e.status === 'active')
         .map((ev) => ({
           event: ev,
-          summary: computeEventSummary(ev, allTxns),
+          summary: computeEventSummary(ev, eventTxns),
           dateRange: formatEventDateRange(ev.start_date, ev.end_date),
         })),
-    [events, allTxns],
+    [events, eventTxns],
   )
 
   return (
@@ -334,8 +341,8 @@ export default function DashboardPage() {
                       : 'linear-gradient(135deg,#C9736E,#C25B55)',
                   }} />
                   <div className="dash-recent-info">
-                    <span className="dash-recent-desc">{t.description || t.category?.name || 'No description'}</span>
-                    <span className="dash-recent-cat">{t.category?.name ?? '—'} · {t.txn_date}</span>
+                    <span className="dash-recent-desc">{t.description || t.category?.name || t.event?.name || 'No description'}</span>
+                    <span className="dash-recent-cat">{t.category?.name ?? t.event?.name ?? '—'} · {t.txn_date}</span>
                   </div>
                   <div className={`dash-recent-amount ${t.type === 'Income' ? 'dash-amount-income' : 'dash-amount-expense'}`}>
                     {t.type === 'Income' ? '+' : '−'}{formatCurrency(t.amount)}
@@ -417,18 +424,24 @@ export default function DashboardPage() {
                   params={{ eventId: ev.id }}
                   className="dash-recent-row dash-event-row"
                 >
-                  <div className="dash-recent-cat-dot" style={{ background: ev.color_hex }} />
+                  <div className="dash-recent-cat-dot" style={{ background: safeEventColor(ev.color_hex) }} />
                   <div className="dash-recent-info">
                     <span className="dash-recent-desc">{ev.name}</span>
                     <span className="dash-recent-cat">{dateRange}</span>
                   </div>
                   <div className="dash-event-right">
                     <span className="dash-recent-amount dash-amount-expense">{formatCurrency(summary.totalSpent)}</span>
-                    {summary.budgetUsedPct !== null && (
-                      <span className={`dash-event-budget-pct${summary.isOverBudget ? ' dash-event-over' : ''}`}>
-                        {Math.round(summary.budgetUsedPct)}% of budget
-                      </span>
-                    )}
+                    {summary.budgetUsedPct !== null && (() => {
+                      const alertLevel = getEventBudgetAlertLevel(summary)
+                      return (
+                        <span
+                          className={`dash-event-budget-pct${alertLevel === 'exceeded' ? ' dash-event-over' : alertLevel === 'warning' ? ' dash-event-warn' : ''}`}
+                        >
+                          {alertLevel !== 'ok' && <AlertTriangle size={10} />}
+                          {Math.round(summary.budgetUsedPct)}% of budget
+                        </span>
+                      )
+                    })()}
                   </div>
                 </Link>
               ))}

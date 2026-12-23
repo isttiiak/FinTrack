@@ -7,7 +7,7 @@ import { useEvents } from '@/hooks/useEvents'
 import { useBudgets } from '@/hooks/useBudgets'
 import { useCategories } from '@/hooks/useCategories'
 import { useNoSpendStreak } from '@/hooks/useNoSpendStreak'
-import { splitMonthlySpend } from '@/lib/events'
+import { splitMonthlySpend, safeEventColor } from '@/lib/events'
 import ExpenseList, { type ExpenseSort } from '@/components/expenses/ExpenseList'
 import ExpenseForm from '@/components/expenses/ExpenseForm'
 import BudgetIndicator from '@/components/expenses/BudgetIndicator'
@@ -21,7 +21,7 @@ import SearchToggle from '@/components/common/SearchToggle'
 import type { Transaction, TransactionFilters } from '@/types/expense.types'
 import { getMfsProviders } from '@/lib/paymentMethodPrefs'
 import { formatPaymentMethod } from '@/lib/region'
-import { formatCurrency, toISODateString } from '@/lib/utils'
+import { formatCurrency, round2, toISODateString } from '@/lib/utils'
 import { fadeUp, staggerContainer, staggerItem } from '@/lib/animations'
 import { cn } from '@/lib/utils'
 import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
@@ -108,9 +108,26 @@ export default function ExpensesPage() {
 
   const transactionsQ = useExpenses(filters)
   const { data: transactions = [], isLoading } = transactionsQ
-  const { data: events = [] } = useEvents()
+  const eventsQ = useEvents()
+  const { data: events = [] } = eventsQ
+  const eventTxnsQ = useExpenses({ from: null, to: null, event_filter: 'Events' })
+  const { data: eventTxns = [] } = eventTxnsQ
   const { data: budgets = [] } = useBudgets(month)
   const { data: allCategories = [] } = useCategories()
+
+  useEffect(() => {
+    if (
+      eventFilter === 'All' ||
+      eventFilter === 'Regular' ||
+      eventFilter === 'Events' ||
+      !eventsQ.isFetched
+    ) {
+      return
+    }
+    if (!events.some((ev) => ev.id === eventFilter)) {
+      setEventFilter('All')
+    }
+  }, [eventFilter, events, eventsQ.isFetched])
 
   // Category multi-select choices follow the Type filter, so "Income" doesn't
   // offer expense categories that could never match.
@@ -203,16 +220,22 @@ export default function ExpensesPage() {
     () => events.filter((ev) => ev.status === 'active'),
     [events],
   )
+  const filteredEventId =
+    eventFilter !== 'All' && eventFilter !== 'Regular' && eventFilter !== 'Events'
+      ? eventFilter
+      : null
 
   const eventSpendById = useMemo(() => {
     const map = new Map<string, number>()
-    for (const t of allTxns) {
+    for (const t of eventTxns) {
       if (t.type === 'Expense' && t.event_id) {
-        map.set(t.event_id, (map.get(t.event_id) ?? 0) + t.amount)
+        const amt = Number(t.amount)
+        if (!Number.isFinite(amt) || amt <= 0) continue
+        map.set(t.event_id, round2((map.get(t.event_id) ?? 0) + amt))
       }
     }
     return map
-  }, [allTxns])
+  }, [eventTxns])
 
   const budgetsWithSpend = budgets.map((b) => ({
     ...b,
@@ -244,8 +267,8 @@ export default function ExpensesPage() {
         </motion.button>
       </div>
 
-      {(transactionsQ.isError || allTxnsQ.isError) && (
-        <ErrorBanner onRetry={() => { transactionsQ.refetch(); allTxnsQ.refetch() }} />
+      {(transactionsQ.isError || allTxnsQ.isError || eventTxnsQ.isError) && (
+        <ErrorBanner onRetry={() => { transactionsQ.refetch(); allTxnsQ.refetch(); eventTxnsQ.refetch() }} />
       )}
 
       {/* Summary cards */}
@@ -290,11 +313,13 @@ export default function ExpensesPage() {
             </Link>
           </div>
           <div className="ongoing-events-chips">
-            {activeEvents.map((ev) => (
+            {activeEvents.map((ev) => {
+              const eventColor = safeEventColor(ev.color_hex)
+              return (
               <div
                 key={ev.id}
                 className="ongoing-event-pill"
-                style={{ borderColor: `${ev.color_hex}55` }}
+                style={{ borderColor: `${eventColor}55` }}
               >
                 <button
                   type="button"
@@ -302,7 +327,7 @@ export default function ExpensesPage() {
                   onClick={() => navigate({ to: '/events/$eventId', params: { eventId: ev.id } })}
                   title={`Open ${ev.name}`}
                 >
-                  <span className="ongoing-event-dot" style={{ backgroundColor: ev.color_hex }} />
+                  <span className="ongoing-event-dot" style={{ backgroundColor: eventColor }} />
                   <span className="ongoing-event-name">{ev.name}</span>
                   <span className="ongoing-event-amt">
                     {formatCurrency(eventSpendById.get(ev.id) ?? 0)}
@@ -311,15 +336,16 @@ export default function ExpensesPage() {
                 <button
                   type="button"
                   className="ongoing-event-add"
-                  style={{ color: ev.color_hex }}
+                  style={{ color: eventColor }}
                   onClick={() => setQuickEventId(ev.id)}
                   aria-label={`Add expense to ${ev.name}`}
                   title={`Quick add expense to ${ev.name}`}
                 >
-                  <Plus size={13} />
+                  <Plus size={12} /> Add
                 </button>
               </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       )}
@@ -473,7 +499,7 @@ export default function ExpensesPage() {
                         className={cn('filter-chip filter-chip-event', eventFilter === ev.id && 'filter-chip-active')}
                         onClick={() => setEventFilter(ev.id)}
                       >
-                        <span className="filter-chip-dot" style={{ backgroundColor: ev.color_hex }} />
+                        <span className="filter-chip-dot" style={{ backgroundColor: safeEventColor(ev.color_hex) }} />
                         {ev.name}
                       </button>
                     ))}
@@ -610,13 +636,18 @@ export default function ExpensesPage() {
             />
           )
         ) : (
-          <ExpenseList transactions={displayedTransactions} onEdit={setEditingTxn} sort={sort} />
+          <ExpenseList
+            transactions={displayedTransactions}
+            onEdit={setEditingTxn}
+            sort={sort}
+            activeEvents={activeEvents}
+          />
         )}
       </div>
 
       {/* Add / Edit form modal */}
       <AnimatePresence>
-        {addOpen && <ExpenseForm onClose={() => setAddOpen(false)} />}
+        {addOpen && <ExpenseForm defaultEventId={filteredEventId} onClose={() => setAddOpen(false)} />}
         {quickEventId && (
           <ExpenseForm
             defaultEventId={quickEventId}
@@ -629,7 +660,7 @@ export default function ExpensesPage() {
       </AnimatePresence>
 
       {/* FAB */}
-      <QuickAddFAB />
+      <QuickAddFAB defaultEventId={filteredEventId} />
 
     </motion.div>
   )

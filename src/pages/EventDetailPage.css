@@ -623,3 +623,199 @@
   background: rgba(194, 91, 85, 0.16);
   color: var(--accent-red);
 }
+
+/* Budget alert banner */
+.edp-alert-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
+}
+.edp-alert-warning {
+  background: rgba(194, 162, 78, 0.1);
+  border-color: rgba(194, 162, 78, 0.35);
+  color: var(--accent-gold);
+}
+.edp-alert-exceeded {
+  background: rgba(201, 115, 110, 0.12);
+  border-color: rgba(201, 115, 110, 0.4);
+  color: var(--accent-coral);
+}
+
+/* Daily spend & burn-rate insights */
+.edp-insights-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.edp-insights-days {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.edp-insight-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.edp-insight-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.edp-insight-label {
+  color: var(--text-muted);
+}
+
+.edp-insight-val {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.edp-daily-chart {
+  width: 100%;
+  padding-top: 4px;
+}
+
+.edp-method-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.edp-method-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.edp-method-pill strong {
+  color: var(--text-primary);
+}
+
+/* In-event filters */
+.edp-history-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.edp-filter-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+/* Complete event modal */
+.edp-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.edp-modal-panel {
+  width: 100%;
+  max-width: 420px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.edp-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.edp-modal-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.edp-modal-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.edp-modal-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.edp-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.edp-modal-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.edp-modal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.edp-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.edp-modal-submit {
+  padding: 8px 14px;
+  font-size: 13px;
+}

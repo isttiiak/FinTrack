@@ -80,9 +80,10 @@ export function useCreateCategory() {
         useDemoStore.getState().addCategory(created)
         return created
       }
+      if (!userId) throw new Error('You must be signed in')
       const { data, error } = await supabase
         .from('categories')
-        .insert({ ...payload, user_id: userId! })
+        .insert({ ...payload, user_id: userId })
         .select()
         .single()
       if (error) throw error
@@ -115,7 +116,8 @@ export function useUpdateCategory() {
         useDemoStore.getState().updateCategory(id, fields)
         return
       }
-      const { error } = await supabase.from('categories').update(fields).eq('id', id).eq('user_id', userId!)
+      if (!userId) throw new Error('You must be signed in')
+      const { error } = await supabase.from('categories').update(fields).eq('id', id).eq('user_id', userId)
       if (error) throw error
     },
     onSuccess: () => invalidateCategoryViews(qc),
@@ -136,7 +138,8 @@ export function useDeleteCategory() {
         useDemoStore.getState().removeCategory(id)
         return
       }
-      const { error } = await supabase.from('categories').delete().eq('id', id).eq('user_id', userId!)
+      if (!userId) throw new Error('You must be signed in')
+      const { error } = await supabase.from('categories').delete().eq('id', id).eq('user_id', userId)
       if (error) throw error
     },
     onSuccess: () => invalidateCategoryViews(qc),
@@ -152,17 +155,45 @@ export function usePromoteEventCategory() {
   const addToast = useUIStore((s) => s.addToast)
 
   return useMutation({
-    mutationFn: async (id: string) => {
-      const fields = { event_id: null, main_group: 'Others' }
+    mutationFn: async (cat: Pick<Category, 'id' | 'name' | 'type'>) => {
+      const targetName = cat.name.trim().toLowerCase()
+      const fields = {
+        event_id: null,
+        main_group: cat.type === 'Income' ? 'Income' : 'Others',
+      }
       if (useDemoStore.getState().isDemo) {
-        useDemoStore.getState().updateCategory(id, fields)
+        const duplicate = useDemoStore.getState().categories.some(
+          (c) =>
+            !c.event_id &&
+            c.id !== cat.id &&
+            c.type === cat.type &&
+            c.name.trim().toLowerCase() === targetName,
+        )
+        if (duplicate) {
+          throw new Error(`Main category "${cat.name.trim()}" already exists`)
+        }
+        useDemoStore.getState().updateCategory(cat.id, fields)
         return
+      }
+      if (!userId) throw new Error('You must be signed in')
+      const { data: existingMain, error: lookupError } = await supabase
+        .from('categories')
+        .select('id, name')
+        .eq('user_id', userId)
+        .is('event_id', null)
+        .eq('type', cat.type)
+      if (lookupError) throw lookupError
+      const duplicate = (existingMain ?? []).some(
+        (c) => c.id !== cat.id && String(c.name ?? '').trim().toLowerCase() === targetName,
+      )
+      if (duplicate) {
+        throw new Error(`Main category "${cat.name.trim()}" already exists`)
       }
       const { error } = await supabase
         .from('categories')
         .update(fields)
-        .eq('id', id)
-        .eq('user_id', userId!)
+        .eq('id', cat.id)
+        .eq('user_id', userId)
       if (error) throw error
     },
     onSuccess: () => {
@@ -186,10 +217,11 @@ export function useRenameMainGroup() {
         useDemoStore.getState().renameMainGroup(oldName, newName)
         return
       }
+      if (!userId) throw new Error('You must be signed in')
       const { error } = await supabase
         .from('categories')
         .update({ main_group: newName })
-        .eq('user_id', userId!)
+        .eq('user_id', userId)
         .is('event_id', null)
         .eq('main_group', oldName)
       if (error) throw error
@@ -212,10 +244,11 @@ export function useDeleteMainGroup() {
         useDemoStore.getState().deleteMainGroup(groupName)
         return
       }
+      if (!userId) throw new Error('You must be signed in')
       const { error } = await supabase
         .from('categories')
         .delete()
-        .eq('user_id', userId!)
+        .eq('user_id', userId)
         .is('event_id', null)
         .eq('main_group', groupName)
       if (error) throw error

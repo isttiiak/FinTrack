@@ -174,6 +174,69 @@ async function runBudgetAlerts(supabase: SupabaseClient) {
         failed++
       }
     }
+
+    // Active event budget threshold alerts (80% warning / 100% exceeded)
+    const { data: activeEvents } = await supabase
+      .from('events')
+      .select('id, name, budget')
+      .eq('user_id', user.id)
+      .eq('status', 'active')
+      .gt('budget', 0)
+
+    if (activeEvents?.length) {
+      const eventIds = activeEvents.map((ev) => ev.id)
+      const { data: evTxns } = await supabase
+        .from('transactions')
+        .select('event_id, amount')
+        .eq('user_id', user.id)
+        .eq('type', 'Expense')
+        .in('event_id', eventIds)
+
+      const spentByEvent = new Map<string, number>()
+      for (const t of evTxns ?? []) {
+        if (!t.event_id) continue
+        spentByEvent.set(t.event_id, (spentByEvent.get(t.event_id) ?? 0) + Number(t.amount))
+      }
+
+      for (const ev of activeEvents) {
+        const budget = Number(ev.budget)
+        if (!Number.isFinite(budget) || budget <= 0) continue
+        const spent = spentByEvent.get(ev.id) ?? 0
+        const threshold = spent >= budget ? 100 : spent >= budget * 0.8 ? 80 : null
+        if (!threshold) continue
+
+        const { data: existingEvAlert, error: logErr } = await supabase
+          .from('event_budget_alert_log')
+          .select('id')
+          .eq('user_id', user.id)
+          .eq('event_id', ev.id)
+          .eq('threshold', threshold)
+          .maybeSingle()
+        if (logErr || existingEvAlert) continue
+
+        const pct = Math.round((spent / budget) * 100)
+        const eventNameHtml = escapeHtml(String(ev.name))
+        const subject = threshold === 100
+          ? `Event budget exceeded: ${ev.name}`
+          : `Event budget warning (${pct}%): ${ev.name}`
+        const body = threshold === 100
+          ? `<p>Your event <strong>${eventNameHtml}</strong> has reached <strong>${formatMoney(spent, user.currency)}</strong> — ${pct}% of its ${formatMoney(budget, user.currency)} budget.</p><p>— FinTrack</p>`
+          : `<p>Your event <strong>${eventNameHtml}</strong> is at <strong>${formatMoney(spent, user.currency)}</strong> (${pct}% of its ${formatMoney(budget, user.currency)} budget).</p><p>— FinTrack</p>`
+
+        try {
+          await sendEmail(user.email, subject, body)
+          await supabase.from('event_budget_alert_log').insert({
+            user_id: user.id,
+            event_id: ev.id,
+            threshold,
+          })
+          sent++
+        } catch (err) {
+          console.error(`event budget alert failed for user ${user.id}:`, err)
+          failed++
+        }
+      }
+    }
   }
   return { sent, failed }
 }

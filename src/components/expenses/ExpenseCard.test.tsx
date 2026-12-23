@@ -76,4 +76,29 @@ describe('ExpenseCard', () => {
     })
     expect(await screen.findByText('Transaction restored')).toBeInTheDocument()
   })
+
+  it('supports 1-click assigning an untagged expense to an open event', async () => {
+    const user = userEvent.setup()
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const txn = useDemoStore.getState().transactions.find((t) => t.id === 't2')!
+    const openEvents = useDemoStore.getState().events.filter((e) => e.status === 'active')
+
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <ExpenseCard txn={txn} onEdit={vi.fn()} activeEvents={openEvents} />
+        <ToastContainer />
+      </QueryClientProvider>,
+    )
+
+    const card = container.querySelector('.expense-card')!
+    fireEvent.touchStart(card)
+
+    await user.click(await screen.findByRole('button', { name: /Event/i }))
+    await user.click(await screen.findByRole('menuitem', { name: /Cox's Bazar Trip/i }))
+
+    await waitFor(() => {
+      const updated = useDemoStore.getState().transactions.find((t) => t.id === txn.id)
+      expect(updated?.event_id).toBe('ev1')
+    })
+  })
 })

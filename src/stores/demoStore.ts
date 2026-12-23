@@ -491,9 +491,9 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     )),
   })),
   deleteMainGroup: (groupName) => set((s) => {
-    const removedIds = new Set(s.categories.filter((c) => c.main_group === groupName).map((c) => c.id))
+    const removedIds = new Set(s.categories.filter((c) => !c.event_id && c.main_group === groupName).map((c) => c.id))
     return {
-      categories: s.categories.filter((c) => c.main_group !== groupName),
+      categories: s.categories.filter((c) => !(!c.event_id && c.main_group === groupName)),
       budgets: s.budgets.filter((b) => !removedIds.has(b.category_id)),
       transactions: s.transactions.map((t) => (
         t.category_id && removedIds.has(t.category_id) ? { ...t, category_id: null, category: null } : t
