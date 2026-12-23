@@ -323,21 +323,32 @@ export default function AIHub({
     [rawLast7DaysTxns, excludeEvents],
   )
 
-  const { data: budgetRows = [] } = useBudgets(selectedMonth)
+  const budgetsQ = useBudgets(selectedMonth)
+  const { data: budgetRows = [] } = budgetsQ
   const budgets = useMemo(
     () => budgetRows.map((b) => ({ ...b, monthly_limit: b.effective_limit })),
     [budgetRows],
   )
-  const { data: persons = [] } = usePersons()
-  const { data: investments = [] } = useInvestments()
-  const { data: events = [] } = useEvents()
+  const personsQ = usePersons()
+  const investmentsQ = useInvestments()
+  const eventsQ = useEvents()
+  const recurringRulesQ = useRecurringRules()
+  const { data: persons = [] } = personsQ
+  const { data: investments = [] } = investmentsQ
+  const { data: events = [] } = eventsQ
+  const { data: recurringRules = [] } = recurringRulesQ
   const { data: allEventTxns = [] } = useExpenses(
     { from: null, to: null, event_filter: 'Events' },
     { enabled: configured && consented && !excludeEvents },
   )
-  const { data: recurringRules = [] } = useRecurringRules()
 
   const isDataLoading = allTxnsQ.isLoading || thisTxnsQ.isLoading
+  const isHealthLoading =
+    isDataLoading ||
+    budgetsQ.isLoading ||
+    personsQ.isLoading ||
+    investmentsQ.isLoading ||
+    recurringRulesQ.isLoading
   const hasError = allTxnsQ.isError || thisTxnsQ.isError || last7DaysQ.isError
   const retryAll = () => {
     allTxnsQ.refetch()
@@ -469,7 +480,7 @@ export default function AIHub({
       const text = await groqChat(
         'You are an executive personal finance advisor. Write a crisp monthly financial health briefing: 1) headline assessment referencing the score, 2) top 2 wins, 3) top 2 risks or action items for this month. Keep under 160 words. Use bullet points, never a markdown table.',
         `${health.summaryForAI}\n\n${fullCtx}`,
-        { maxTokens: 450, signal: controller.signal },
+        { maxTokens: 1100, signal: controller.signal },
       )
       if (controller.signal.aborted) return
       setBriefResult(text)
@@ -510,7 +521,7 @@ export default function AIHub({
     return groqChat(
       'You are a financial anomaly detector. Identify unusual spending: spikes over 40% above a category\'s average, AND brand-new categories (marked NEW) with a meaningfully large amount. Be concise and specific. Use bullet points, never a markdown table. Flag top 3 anomalies only. If nothing looks unusual, say so plainly instead of forcing three.',
       `Category spending vs ${summary.baselineMonths.length}-month average (${summary.baselineMonths.join(', ')}):\n${summary.lines}\n\nFull context:\n${ctx}`,
-      { maxTokens: 400, signal },
+      { maxTokens: 900, signal },
     )
   }
 
@@ -536,7 +547,7 @@ export default function AIHub({
     return groqChat(
       'Generate a brief, friendly weekly spending digest. Include 2-3 highlights, 1 concern, and 1 motivational tip. Use emojis. Keep under 180 words. Use bullet points, never a markdown table.',
       `Week summary (${sevenDaysAgo} to ${todayIso}):\nTotal spent: ${formatCurrency(weekTotal)}\nExpense transaction count: ${weekExpenseTxns.length}${incomeLine}\nTop categories:\n${top || '  None'}\n\nMonth context:\n${fullCtx}`,
-      { maxTokens: 400, signal },
+      { maxTokens: 900, signal },
     )
   }
 
@@ -561,7 +572,7 @@ export default function AIHub({
     return groqChat(
       'Analyze budget vs actual spending. Explain WHY over-budget categories are high, suggest specific actions to bring them in line. Be concise and use bullet points, never a markdown table.',
       `Budget performance for ${selectedMonth}:\n${lines}\n\nContext:\n${ctx}`,
-      { maxTokens: 450, signal },
+      { maxTokens: 900, signal },
     )
   }
 
@@ -584,7 +595,7 @@ export default function AIHub({
     return groqChat(
       'Identify recurring spending patterns and habits. Look for expensive habits, daily/weekly patterns, and optimization opportunities. Suggest 3-5 concrete ways to save money. Use bullet points, never a markdown table.',
       `6-month spending trend:\n${trendLines}\n\nCumulative top categories:\n${topAll}\n\nCurrent month:\n${fullCtx}`,
-      { maxTokens: 500, signal },
+      { maxTokens: 1000, signal },
     )
   }
 
@@ -596,7 +607,7 @@ export default function AIHub({
     return groqChat(
       'Based on the user\'s actual spending patterns, suggest realistic monthly budget targets for each category. Aim for 10-20% reductions where possible. Show the recommended budget amount and expected savings. Use bullet points, never a markdown table.',
       `Monthly average spending (${rec.monthsUsed.length}-month avg: ${rec.monthsUsed.join(', ')}):\n${rec.lines}\n\nContext:\n${ctx}`,
-      { maxTokens: 500, signal },
+      { maxTokens: 1000, signal },
     )
   }
 
@@ -610,7 +621,7 @@ export default function AIHub({
     return groqChat(
       'Audit the user\'s fixed recurring costs and unscheduled repeated expenses. Highlight the biggest fixed burn drivers, flag any repeated patterns worth scheduling or reviewing for cancellation/downgrade, and estimate potential annual savings. Use concise bullet points, never a markdown table.',
       `${auditCtx}\n\nCurrent month context:\n${ctx}`,
-      { maxTokens: 500, signal },
+      { maxTokens: 1000, signal },
     )
   }
 
@@ -622,7 +633,7 @@ export default function AIHub({
     return groqChat(
       'You are an objective portfolio analyst (not giving licensed financial advice). Review concentration risk by category, holdings valued at cost vs market value, realized returns & XIRR/ROI where available, and upcoming maturities. Give 3-4 concrete, plain-language observations. Use bullet points, never a markdown table.',
       `${invCtx}\n\nAdd a short closing note that this is informational, not licensed financial advice.`,
-      { maxTokens: 550, signal },
+      { maxTokens: 1100, signal },
     )
   }
 
@@ -637,7 +648,7 @@ export default function AIHub({
     return groqChat(
       'Review the user\'s active and recent events. Compare gross spend vs budget, note any contributions/reimbursements reducing net cost, flag high daily burn rates or over-budget risks, and suggest 2-3 practical adjustments. Use bullet points, never a markdown table.',
       `${evCtx}\n\nCurrent month context:\n${ctx}`,
-      { maxTokens: 500, signal },
+      { maxTokens: 1000, signal },
     )
   }
 
@@ -677,7 +688,7 @@ ${
 }
 Be realistic and encouraging. Use bullet points and show before/after amounts, never a markdown table.`,
       `Goal: Save ${formatCurrency(amount)} in ${months} months (${formatCurrency(neededPerMonth)}/month needed)\nTypical monthly income (${baseline.monthLabel}): ${formatCurrency(baseline.avgIncome)}\nTypical monthly spending (${baseline.monthLabel}): ${formatCurrency(baseline.avgExpense)}\nTypical monthly savings: ${formatCurrency(baseline.avgIncome - baseline.avgExpense)}\n\nMost recent category breakdown (${selectedMonth}, partial month, for examples only):\n${spendingList || '  No expenses yet'}${extraContext ? `\n\nAdditional context (for feasibility awareness — do not double-count against the monthly averages above):\n${extraContext}` : ''}`,
-      { maxTokens: 1000, signal },
+      { maxTokens: 1400, signal },
     )
   }
 
@@ -695,7 +706,7 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
     return groqChat(
       `Give the user a rough, general impression of how their spending compares to a typical household where they live (their currency is ${getActiveCurrency()} and timezone ${detectTimezone()} — infer the country from these; if unclear, say so and compare generally), using your general knowledge — you do NOT have a real benchmark dataset, so do not invent precise percentages or cite specific statistics as if they were verified. Say plainly this is a general estimate, not verified data. Be encouraging for areas that look reasonable and specific about areas that look high. Use a simple bullet format, never a markdown table.`,
       `User monthly spending:\n${spendingList}\n\nTotal: ${formatCurrency(total)}\n\nContext:\n${ctx}`,
-      { maxTokens: 600, signal },
+      { maxTokens: 1100, signal },
     )
   }
 
@@ -707,7 +718,7 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
     return groqChat(
       'Analyze the debts/loans and recommend optimal payoff strategies. Compare Snowball vs Avalanche approaches. Estimate time to payoff. Be specific with monthly payment recommendations. Use bullet points, never a markdown table — this app cannot render tables.',
       `Outstanding debts and lent amounts:\n${debtCtx}\n\nFinancial context:\n${ctx}`,
-      { maxTokens: 550, signal },
+      { maxTokens: 1100, signal },
     )
   }
 
@@ -758,22 +769,45 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
       {/* Financial Health Score & Executive Brief */}
       <div className="aih-card aih-health-card">
         <div className="aih-health-top">
-          <HealthScoreRing score={health.score} tone={health.tone} />
-          <div className="aih-health-info">
-            <div className="aih-health-title-row">
-              <span className="aih-card-title" style={{ margin: 0 }}>Financial Health Score</span>
-              <span className={`aih-grade-badge aih-grade-${health.tone}`}>{health.grade}</span>
-            </div>
-            <div className="aih-health-pills">
-              {health.metrics.map((m) => (
-                <div key={m.id} className={`aih-metric-pill aih-metric-${m.tone}`} title={m.detail}>
-                  <span className="aih-metric-name">{m.label}</span>
-                  <span className="aih-metric-score">{m.score}</span>
-                  <span className="aih-metric-detail">{m.detail}</span>
+          {isHealthLoading ? (
+            <>
+              <div className="aih-score-ring-wrap" role="status" aria-label="Loading financial health score">
+                <svg viewBox="0 0 80 80" className="aih-score-ring">
+                  <circle cx="40" cy="40" r={32} className="aih-score-ring-bg" />
+                </svg>
+                <div className="aih-score-ring-label">
+                  <span className="aih-score-num">—</span>
+                  <span className="aih-score-den">/100</span>
                 </div>
-              ))}
-            </div>
-          </div>
+              </div>
+              <div className="aih-health-info">
+                <div className="aih-health-title-row">
+                  <span className="aih-card-title" style={{ margin: 0 }}>Financial Health Score</span>
+                  <span className="aih-provider-badge">Calculating…</span>
+                </div>
+                <span className="aih-header-sub">Loading your financial health metrics…</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <HealthScoreRing score={health.score} tone={health.tone} />
+              <div className="aih-health-info">
+                <div className="aih-health-title-row">
+                  <span className="aih-card-title" style={{ margin: 0 }}>Financial Health Score</span>
+                  <span className={`aih-grade-badge aih-grade-${health.tone}`}>{health.grade}</span>
+                </div>
+                <div className="aih-health-pills">
+                  {health.metrics.map((m) => (
+                    <div key={m.id} className={`aih-metric-pill aih-metric-${m.tone}`} title={m.detail}>
+                      <span className="aih-metric-name">{m.label}</span>
+                      <span className="aih-metric-score">{m.score}</span>
+                      <span className="aih-metric-detail">{m.detail}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
           <div className="aih-row-actions" style={{ alignSelf: 'flex-start' }}>
             {briefResult && !briefLoading && (
               <>
@@ -805,7 +839,7 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
               type="button"
               className="aih-run-btn"
               onClick={handleRunBrief}
-              disabled={briefLoading || isDataLoading}
+              disabled={briefLoading || isHealthLoading}
               style={{ borderColor: '#4FA98155', color: '#4FA981' }}
             >
               {briefLoading ? (

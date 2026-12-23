@@ -1,11 +1,12 @@
 .advisor-page {
-  height: calc(100dvh - 56px);
+  height: calc(100dvh - 116px);
   display: flex;
   flex-direction: column;
   max-width: 1280px;
   width: 100%;
   margin: 0 auto;
-  min-height: 580px;
+  min-height: 520px;
+  overflow: hidden;
 }
 
 .advisor-page-inner {
@@ -13,11 +14,12 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 @media (max-width: 768px) {
   .advisor-page {
-    height: calc(100dvh - 140px);
-    min-height: 520px;
+    height: calc(100dvh - 180px);
+    min-height: 460px;
   }
 }

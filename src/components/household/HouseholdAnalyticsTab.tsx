@@ -241,7 +241,7 @@ export default function HouseholdAnalyticsTab({
             groqChat(
               'Analyze this shared household report concisely in 3-4 bullet points: top spending drivers, budget status if set, member contribution fairness, and one practical tip. Never use a markdown table.',
               buildHouseholdAnalyticsContext(report, currency),
-              { maxTokens: 420, signal },
+              { maxTokens: 900, signal },
             )
           }
         />

@@ -59,7 +59,7 @@ export default function InvestmentAnalytics({ investments }: { investments: Inve
               groqChat(
                 'You are an objective portfolio analyst (not giving licensed financial advice). Review concentration risk by category, holdings valued at cost vs market value, realized returns & XIRR/ROI, and upcoming maturities. Give 3-4 concise bullet points, never a markdown table.',
                 `${buildInvestmentDeepContext(investments, today)}\n\nAdd a brief closing note that this is informational, not licensed financial advice.`,
-                { maxTokens: 500, signal },
+                { maxTokens: 900, signal },
               )
             }
           />
