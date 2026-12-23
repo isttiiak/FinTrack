@@ -12,7 +12,7 @@
 
 ---
 
-## Part 1 — Today's Code, SEO & Assets (Automated on `rebrand/pencekeep`)
+## Part 1 — Code, SEO & Assets (Completed on `rebrand/pencekeep`, merged to `main`)
 
 - [x] Create branch `rebrand/pencekeep`
 - [x] Update `index.html` (title, description, canonical URL, Open Graph tags, `og:image:alt`, Twitter Card, `apple-mobile-web-app-title`)
@@ -28,7 +28,7 @@
 - [x] Rebrand `supabase/functions/notifications/index.ts` sender fallback & email signatures
 - [x] Update `package.json`, `README.md`, and `SECURITY.md`
 - [x] Run leftover-reference grep, `pnpm test`, `pnpm lint`, `pnpm build`, and inspect `dist/manifest.webmanifest`
-- [x] Commit on `rebrand/pencekeep` and merge into `main` (do **not** push yet — push tomorrow with DNS/Vercel rollout)
+- [x] Commit on `rebrand/pencekeep` and merge into `main`
 
 ### Deliberately Left Untouched
 
@@ -38,81 +38,84 @@
 
 ---
 
-## Part 2 — Tomorrow's Manual Tasks (In Order)
+## Part 2 — Live Migration & Cutover
 
-1. **DNS (`bustandeen.com`)**
-   - Add a `CNAME` record:
-     - **Type:** `CNAME`
-     - **Name:** `pencekeep`
-     - **Target:** `cname.vercel-dns.com`
-2. **Vercel Domains**
-   - Open Vercel Project → **Settings → Domains**.
-   - Add `pencekeep.bustandeen.com` and wait for SSL certificate provisioning.
-   - Set `pencekeep.bustandeen.com` as the **Primary Domain**.
-   - Configure `fin-track-eight-blue.vercel.app` to **308 Permanent Redirect** → `https://pencekeep.bustandeen.com`.
-3. **Deploy Rebranded Code**
-   - Run `git push origin main` (or trigger a Vercel production deploy once `main` is pushed).
-4. **Supabase Auth URL Configuration**
-   - Open Supabase Dashboard → **Authentication → URL Configuration**.
-   - Set **Site URL** to `https://pencekeep.bustandeen.com`.
-   - Add `https://pencekeep.bustandeen.com` and `https://pencekeep.bustandeen.com/**` to **Redirect URLs**.
-   - Remove the old `fin-track-eight-blue.vercel.app` redirect URL after cutover is verified.
-5. **Google Cloud OAuth Consent Screen**
-   - Update **App Name** → `Pencekeep`.
-   - Update **Application Home Page** → `https://pencekeep.bustandeen.com`.
-   - Under **Authorized Domains**, add `bustandeen.com`.
-   - _(Supabase's `*.supabase.co/auth/v1/callback` redirect URI stays unchanged.)_
-6. **Keep-Alive Cron (`cron-job.org`)**
-   - Update the scheduled job URL from `https://fin-track-eight-blue.vercel.app/api/keep-alive` to `https://pencekeep.bustandeen.com/api/keep-alive` (HTTP redirects can strip the `Authorization: Bearer` header).
-7. **Resend Custom Domain & Supabase Emails**
-   - Verify `mail.bustandeen.com` (or `bustandeen.com`) in Resend with the SPF, DKIM, and DMARC DNS records.
-   - Update the Edge Function secret:
-     ```bash
-     supabase secrets set RESEND_FROM_EMAIL="Pencekeep <hello@mail.bustandeen.com>"
-     ```
-   - Redeploy the notifications Edge Function:
-     ```bash
-     supabase functions deploy notifications --project-ref pqaehnscdhmgnwiqapiy --no-verify-jwt
-     ```
-   - _(Optional)_ Configure Resend as Custom SMTP in Supabase Auth so signup and password-reset emails come from `pencekeep` / `bustandeen.com`.
-   - Set up a free Cloudflare Email Routing address (e.g. `support@bustandeen.com`) to use as `Reply-To`.
-8. **Verify Live Production**
-   - Test Google OAuth login, email/password login, and password reset.
-   - Test household invite link & QR code generation.
-   - Verify Open Graph card preview (e.g. `https://www.opengraph.xyz/` for `https://pencekeep.bustandeen.com`).
-   - Verify `https://pencekeep.bustandeen.com/robots.txt` and `https://pencekeep.bustandeen.com/sitemap.xml`.
-   - Test installing the PWA (_Add to Home Screen_) on mobile.
-9. **Send User Rebrand & Domain Migration Email**
-   - **From:** `Pencekeep (formerly FinTrack) <hello@mail.bustandeen.com>`
-   - **Reply-To:** `support@bustandeen.com`
-   - **Subject:** `FinTrack is now Pencekeep — please sign in at pencekeep.bustandeen.com`
-   - **Body:**
-     ```text
-     Assalamu Alaikum / Hi {{full_name}},
+### Already Completed
 
-     FinTrack has a new name and a permanent home: we are now Pencekeep at
-     https://pencekeep.bustandeen.com — part of the open-source BustanDeen suite.
+- [x] Rename GitHub repository `isttiiak/FinTrack` → `isttiiak/pencekeep` and update local git remote `origin`
+- [x] Update GitHub links in `README.md`, `src/pages/LandingPage.tsx`, and `public/llms.txt`
+- [x] Push `main` to `origin` (`f90997e`) — Vercel auto-connected to `isttiiak/pencekeep` and Production deploy is **Ready**
+- [x] Add `pencekeep.bustandeen.com` to Vercel project `fin-track` (kept project slug `fin-track` and left `fin-track-eight-blue.vercel.app` live without 308 redirect until DNS is active)
+- [x] Update Supabase Auth URL Configuration (`pqaehnscdhmgnwiqapiy`, verified after reload):
+  - **Site URL:** `https://pencekeep.bustandeen.com` (was `https://fin-track-eight-blue.vercel.app`)
+  - **Redirect URLs:** kept `http://localhost:5173/**`, `https://fin-track-eight-blue.vercel.app/`, `https://fin-track-eight-blue.vercel.app/**`, and added `https://pencekeep.bustandeen.com` + `https://pencekeep.bustandeen.com/**`
+- [x] Redeploy Supabase `notifications` Edge Function (`--no-verify-jwt`) with new `— Pencekeep` signatures
+- [x] Add `mail.bustandeen.com` in Resend (`Tokyo (ap-northeast-1)`, domain ID `d1a1b256-794f-4233-89c0-48fd5f6aa6a3`, Porkbun detected; Enable sending = ON, Enable receiving = OFF)
+- [x] Inspect `cron-job.org` keep-alive job: **`FinTrack Supabase Keep-Alive`** (ID `9079303`, Enabled, `0 2 */2 * *` `Asia/Dhaka`, currently hitting `https://fin-track-eight-blue.vercel.app/api/keep-alive`, last run `200 OK`)
 
-     All of your data (expenses, budgets, lent & debt ledger, investments, and
-     households) is completely safe and already waiting for you.
+---
 
-     Because the domain changed, please take 30 seconds to do the following:
-     1. Sign in again at https://pencekeep.bustandeen.com using your existing
-        email/password or Google account.
-     2. Reinstall the app (PWA): remove the old FinTrack home-screen icon,
-        open https://pencekeep.bustandeen.com on your phone, and tap
-        "Add to Home Screen".
-     3. If you used AI features: browser security rules don't carry local
-        settings across domains, so please re-enter your Groq API key in
-        Settings once you're signed in.
+### Action Required Now — Add These DNS Records in Porkbun (`bustandeen.com`)
 
-     The old vercel.app link now redirects automatically to Pencekeep.
+| Purpose                              | Type    | Host / Name              | Answer / Value                                                                                                                                                                                                               | TTL              |
+| ------------------------------------ | ------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Vercel (`pencekeep.bustandeen.com`)  | `CNAME` | `pencekeep`              | `dd09904683fe73df.vercel-dns-017.com`                                                                                                                                                                                        | `Auto` / default |
+| Resend DKIM (`mail.bustandeen.com`)  | `TXT`   | `resend._domainkey.mail` | `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDC1yUaDu2Z1g2pT1KgIPkcH4VlQrjG8nvSaE7n/dkz5Tby3Qg09vRwJ1W5/y1V5kewpVfqithRE0vP1VlIMvahENVq6ivzqbiw/0o8RYUydKVYnA7AUjnapyWXxaAfDwF/shKKxuuYH52ETMTwD5gUxOrhSz6iOnbR2ShEK4UNdQIDAQAB` | `Auto`           |
+| Resend SPF 1 (`mail.bustandeen.com`) | `CNAME` | `rsend.mail`             | `rsend-apne1.forge.rmta.net`                                                                                                                                                                                                 | `Auto`           |
+| Resend SPF 2 (`mail.bustandeen.com`) | `CNAME` | `send.mail`              | `send.forge.rmta.net`                                                                                                                                                                                                        | `Auto`           |
+| Resend DMARC (recommended)           | `TXT`   | `_dmarc`                 | `v=DMARC1; p=none;`                                                                                                                                                                                                          | `Auto`           |
 
-     Reply to this email anytime if you run into any issues.
+_(If `_dmarc` already exists in Porkbun for `bustandeen.com`, keep the existing one instead of creating a duplicate. Vercel displays `dd09904683fe73df.vercel-dns-017.com.` with a trailing dot — Porkbun accepts it without the trailing dot.)_
 
-     — Istiak
-     Pencekeep (formerly FinTrack) · Part of BustanDeen
-     ```
-10. **Optional Follow-ups**
-    - Submit `https://pencekeep.bustandeen.com/sitemap.xml` in Google Search Console.
-    - [x] Rename GitHub repository `isttiiak/FinTrack` → `isttiiak/pencekeep` and update GitHub links in `README.md`, `LandingPage.tsx`, and `public/llms.txt`.
+---
+
+### Remaining Steps After Porkbun DNS Is Added
+
+- [ ] **Vercel:** Confirm `pencekeep.bustandeen.com` shows **Valid Configuration** with SSL, then set `pencekeep.bustandeen.com` as the **Primary Domain** and set `fin-track-eight-blue.vercel.app` to **308 Permanent Redirect** → `https://pencekeep.bustandeen.com`
+- [ ] **Resend:** Click **Verify DNS Records** on `mail.bustandeen.com` and confirm status turns **Verified**
+- [ ] **Supabase Secret:** Set `RESEND_FROM_EMAIL` to your new domain sender:
+  ```bash
+  supabase secrets set --remote=pqaehnscdhmgnwiqapiy RESEND_FROM_EMAIL="Pencekeep <hello@mail.bustandeen.com>"
+  ```
+  _(Optional)_ Configure Resend as Custom SMTP in Supabase Auth so signup/password-reset emails come from `mail.bustandeen.com`, and set up a free Cloudflare/Porkbun forwarding address (e.g. `support@bustandeen.com`) as `Reply-To`.
+- [ ] **`cron-job.org`:** Update **`FinTrack Supabase Keep-Alive`** (ID `9079303`) title to `Pencekeep Supabase Keep-Alive` and URL to `https://pencekeep.bustandeen.com/api/keep-alive` (HTTP redirects can strip the `Authorization: Bearer` header)
+- [ ] **Google Cloud OAuth Consent Screen:** Update **App Name** → `Pencekeep`, **Application Home Page** → `https://pencekeep.bustandeen.com`, and add `bustandeen.com` under **Authorized Domains** _(Supabase's `*.supabase.co/auth/v1/callback` redirect URI stays unchanged)_
+- [ ] **Verify Live Production:**
+  - Test Google OAuth login, email/password login, and password reset on `https://pencekeep.bustandeen.com`
+  - Test household invite link & QR code generation
+  - Check Open Graph preview (`https://www.opengraph.xyz/` for `https://pencekeep.bustandeen.com`)
+  - Verify `/robots.txt` and `/sitemap.xml`
+  - Test PWA _Add to Home Screen_ install on mobile
+  - After cutover is verified, optionally remove old `fin-track-eight-blue.vercel.app` entries from Supabase Redirect URLs
+- [ ] **Send User Rebrand & Domain Migration Email:**
+  - **From:** `Pencekeep (formerly FinTrack) <hello@mail.bustandeen.com>`
+  - **Reply-To:** `support@bustandeen.com`
+  - **Subject:** `FinTrack is now Pencekeep — please sign in at pencekeep.bustandeen.com`
+  - **Body:**
+    ```text
+    Assalamu Alaikum / Hi {{full_name}},
+
+    FinTrack has a new name and a permanent home: we are now Pencekeep at
+    https://pencekeep.bustandeen.com — part of the open-source BustanDeen suite.
+
+    All of your data (expenses, budgets, lent & debt ledger, investments, and
+    households) is completely safe and already waiting for you.
+
+    Because the domain changed, please take 30 seconds to do the following:
+    1. Sign in again at https://pencekeep.bustandeen.com using your existing
+       email/password or Google account.
+    2. Reinstall the app (PWA): remove the old FinTrack home-screen icon,
+       open https://pencekeep.bustandeen.com on your phone, and tap
+       "Add to Home Screen".
+    3. If you used AI features: browser security rules don't carry local
+       settings across domains, so please re-enter your Groq API key in
+       Settings once you're signed in.
+
+    The old vercel.app link now redirects automatically to Pencekeep.
+
+    Reply to this email anytime if you run into any issues.
+
+    — Istiak
+    Pencekeep (formerly FinTrack) · Part of BustanDeen
+    ```
+- [ ] **Optional:** Submit `https://pencekeep.bustandeen.com/sitemap.xml` in Google Search Console
