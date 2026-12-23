@@ -28,17 +28,6 @@
   gap: 10px;
   margin-bottom: 16px;
 }
-@media (max-width: 640px) {
-  .ledger-summary-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-@media (max-width: 480px) {
-  .ledger-summary-grid {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-}
 
 .ledger-sum-card {
   border-radius: 14px;
@@ -148,6 +137,32 @@
   margin: 6px 0;
 }
 
+@media (max-width: 640px) {
+  .ledger-summary-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .ledger-sum-card {
+    padding: 13px;
+  }
+  .ledger-sum-value {
+    font-size: clamp(17px, 4.8vw, 22px);
+  }
+  .ledger-sum-people {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+  .ledger-sum-people-divider {
+    width: 1px;
+    height: 28px;
+    margin: 0;
+  }
+}
+
 .ledgerpage-ledger-tabs {
   display: flex;
   gap: 6px;
@@ -177,10 +192,10 @@
   border-color: rgba(79, 169, 129, 0.35) !important;
   background: rgba(79, 169, 129, 0.08) !important;
 }
-@media (max-width: 400px) {
+@media (max-width: 480px) {
   .ledgerpage-ledger-tab {
     font-size: 12px;
-    padding: 6px 10px;
+    padding: 6px 11px;
   }
 }
 .ledgerpage-ledger-tab {

@@ -64,7 +64,8 @@ export default function AnalyticsPage() {
 
   // Data queries
   const twelveAgo = useMemo(() => {
-    const d = new Date(); d.setMonth(d.getMonth() - 11); d.setDate(1)
+    const now = new Date()
+    const d = new Date(now.getFullYear(), now.getMonth() - 11, 1)
     return toISODateString(d)
   }, [])
   const allTxnsQ  = useExpenses({ from: twelveAgo, to: toISODateString(new Date()) })
@@ -506,20 +507,27 @@ function NoSpendCalendar({
           const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`
           const spend = spendMap[dateStr] ?? 0
           const isToday = dateStr === todayStr
+          const isFuture = dateStr > todayStr
           const pct = spend / maxSpend
 
           // The shade alone can't carry the meaning, so each level also has a mark.
           let cls = 'nsc-day'
           let mark: string
           let level = 'no spend'
-          if (spend === 0) { cls += ' nsc-no-spend'; mark = '✓' }
+          let title = spend > 0 ? formatCurrency(spend) : 'No spend'
+          if (isFuture && spend === 0) {
+            cls += ' nsc-future'
+            mark = ''
+            level = 'upcoming'
+            title = 'Upcoming'
+          } else if (spend === 0) { cls += ' nsc-no-spend'; mark = '✓' }
           else if (pct < 0.33) { cls += ' nsc-spend-low'; mark = '•'; level = 'low spend' }
           else if (pct < 0.66) { cls += ' nsc-spend-med'; mark = '••'; level = 'medium spend' }
           else { cls += ' nsc-spend-high'; mark = '•••'; level = 'high spend' }
           if (isToday) cls += ' nsc-today'
 
           return (
-            <div key={day} className={cls} title={spend > 0 ? formatCurrency(spend) : 'No spend'} role="img" aria-label={`Day ${day}: ${level}${spend > 0 ? `, ${formatCurrency(spend)}` : ''}`}>
+            <div key={day} className={cls} title={title} role="img" aria-label={isFuture && spend === 0 ? `Day ${day}: upcoming` : `Day ${day}: ${level}${spend > 0 ? `, ${formatCurrency(spend)}` : ''}`}>
               <span className="nsc-day-num">{day}</span>
               <span className="nsc-day-mark" aria-hidden="true">{mark}</span>
             </div>

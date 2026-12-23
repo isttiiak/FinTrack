@@ -23,6 +23,15 @@
     padding: 12px 16px;
   }
 }
+@media (max-width: 400px) {
+  .lp-nav-right {
+    gap: 8px;
+  }
+  .lp-cta-sm {
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+}
 /* Icon-only brand on narrow phones — the full wordmark next to GitHub/Sign
    in/Get started free doesn't fit below ~420px and would wrap onto 2 lines. */
 @media (max-width: 420px) {
@@ -282,12 +291,31 @@
   font-size: 18px;
   font-weight: 800;
   color: var(--accent-primary);
+  white-space: nowrap;
 }
 .lp-stat-label {
   font-size: 11px;
   color: var(--text-muted);
   font-weight: 500;
   white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .lp-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .lp-stat {
+    padding: 14px 10px;
+    min-width: 0;
+    border-right: none;
+  }
+  .lp-stat:nth-child(odd) {
+    border-right: 1px solid var(--border);
+  }
+  .lp-stat:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--border);
+  }
 }
 
 /* ── Sections ── */
@@ -320,7 +348,7 @@
 /* Core features grid */
 .lp-features-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
   gap: 14px;
 }
 .lp-feature-card {
@@ -411,7 +439,7 @@
 
 .lp-ai-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 10px;
   position: relative;
   z-index: 1;
@@ -588,6 +616,11 @@
 .lp-footer {
   border-top: 1px solid var(--border);
   padding: 22px 32px;
+}
+@media (max-width: 480px) {
+  .lp-footer {
+    padding: 18px 16px;
+  }
 }
 .lp-footer-inner {
   display: flex;

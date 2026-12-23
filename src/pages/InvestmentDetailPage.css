@@ -167,11 +167,16 @@
 @media (max-width: 700px) {
   .idp-kpis {
     grid-template-columns: 1fr 1fr;
+    gap: 8px;
   }
-}
-@media (max-width: 400px) {
-  .idp-kpis {
-    grid-template-columns: 1fr;
+  .idp-kpi:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .idp-kpi {
+    padding: 12px;
+  }
+  .idp-kpi-value {
+    font-size: clamp(15px, 4.2vw, 18px);
   }
 }
 .idp-kpi {
@@ -454,6 +459,19 @@
   border-radius: 14px;
   padding: 16px;
   margin-bottom: 16px;
+}
+@media (max-width: 520px) {
+  .idp-hero {
+    padding: 14px;
+  }
+  .idp-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .idp-row-remaining {
+    align-items: flex-start;
+    min-width: 0;
+  }
 }
 .idp-chart-title {
   font-size: 14px;

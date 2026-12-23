@@ -26,11 +26,6 @@
   gap: 10px;
   margin-bottom: 18px;
 }
-@media (max-width: 680px) {
-  .ev-kpi-grid {
-    grid-template-columns: 1fr;
-  }
-}
 
 .ev-kpi-card {
   border-radius: 14px;
@@ -386,6 +381,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 2px;
 }
@@ -470,5 +466,21 @@
 @keyframes ev-shimmer {
   to {
     background-position: -200% 0;
+  }
+}
+
+@media (max-width: 680px) {
+  .ev-kpi-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .ev-kpi-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .ev-kpi-card {
+    padding: 13px;
+  }
+  .ev-kpi-value {
+    font-size: clamp(17px, 4.8vw, 22px);
   }
 }

@@ -98,6 +98,9 @@
   font-weight: 600;
   color: var(--text-primary);
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dsc-group-type-tag {
   font-size: 10px;
@@ -179,6 +182,9 @@
 }
 .dsc-sub-name {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 13px;
   color: var(--text-secondary);
 }
@@ -417,4 +423,11 @@
 .dsc-reorder-btn:disabled {
   opacity: 0.25;
   cursor: not-allowed;
+}
+
+@media (max-width: 420px) {
+  .dsc-group-header {
+    gap: 6px;
+    padding: 9px 10px;
+  }
 }

@@ -18,13 +18,28 @@
   left: 0;
   bottom: 0;
   width: 240px;
+  max-width: min(260px, 84vw);
   z-index: 40;
   background: var(--bg-card);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  padding: 20px 12px;
+  padding: 20px 12px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   transition: transform 0.25s ease;
+}
+@media (max-height: 720px) {
+  .sidebar {
+    padding: 14px 12px max(14px, env(safe-area-inset-bottom));
+  }
+  .sidebar-brand {
+    padding-bottom: 12px;
+  }
+  .sidebar-nav-item {
+    padding: 8px 12px;
+  }
 }
 @media (max-width: 768px) {
   .sidebar {
@@ -126,7 +141,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  flex: 1;
+  flex: 1 0 auto;
 }
 
 .sidebar-nav-item {

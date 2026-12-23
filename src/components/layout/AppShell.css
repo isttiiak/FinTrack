@@ -11,12 +11,12 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  overflow: hidden;
+  overflow-x: clip;
 }
 @media (max-width: 768px) {
   .app-main {
     margin-left: 0;
-    padding-bottom: 64px;
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -29,15 +29,17 @@
   border-bottom: 1px solid rgba(79, 169, 129, 0.2);
   overflow: hidden;
 }
-.demo-banner > * {
+.demo-banner-inner {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 8px 16px;
-  font-size: 13px;
+  gap: 4px 10px;
+  padding: 6px 12px;
+  font-size: 12px;
+  line-height: 1.35;
   color: var(--text-secondary);
   flex-wrap: wrap;
+  text-align: center;
 }
 .demo-banner-cta {
   color: var(--accent-primary);
@@ -50,6 +52,9 @@
 
 .app-topbar {
   display: none;
+  position: sticky;
+  top: 0;
+  z-index: 25;
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;

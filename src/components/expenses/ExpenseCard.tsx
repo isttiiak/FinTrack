@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { Edit2, CalendarDays, CalendarPlus } from 'lucide-react'
 import DeleteButton from '@/components/common/DeleteButton'
 import { ReceiptBadge } from '@/components/common/ReceiptUploader'
@@ -77,10 +77,6 @@ export default function ExpenseCard({ txn, onEdit, activeEvents }: ExpenseCardPr
       className="expense-card"
       onHoverStart={() => setShowActions(true)}
       onHoverEnd={() => { if (!eventMenuOpen) setShowActions(false) }}
-      onTouchStart={(e) => {
-        if ((e.target as HTMLElement).closest('.expense-card-actions')) return
-        setShowActions((v) => !v)
-      }}
     >
       <div
         className="expense-card-icon"
@@ -131,66 +127,56 @@ export default function ExpenseCard({ txn, onEdit, activeEvents }: ExpenseCardPr
         <div className={`expense-card-amount ${isIncome ? 'expense-amount-income' : 'expense-amount-expense'}`}>
           {isIncome ? '+' : '-'}{formatCurrency(txn.amount)}
         </div>
+      </div>
 
-        <AnimatePresence>
-          {(showActions || eventMenuOpen) && (
-            <motion.div
-              className="expense-card-actions"
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              transition={{ duration: 0.1 }}
+      <div className={`expense-card-actions${showActions || eventMenuOpen ? ' expense-card-actions-open' : ''}`}>
+        {canAssignEvent && (
+          <div className="expense-event-assign-wrap" ref={eventMenuRef}>
+            <button
+              type="button"
+              className="expense-action-btn expense-action-event"
+              aria-haspopup="menu"
+              aria-expanded={eventMenuOpen}
+              disabled={assigningEvent}
+              onClick={(e) => {
+                e.stopPropagation()
+                setEventMenuOpen((v) => !v)
+              }}
+              title="Add to an open event"
             >
-              {canAssignEvent && (
-                <div className="expense-event-assign-wrap" ref={eventMenuRef}>
+              <CalendarPlus size={13} /> Event
+            </button>
+            {eventMenuOpen && (
+              <div className="expense-event-menu" role="menu">
+                {activeEvents!.map((ev) => (
                   <button
+                    key={ev.id}
                     type="button"
-                    className="expense-action-btn expense-action-event"
-                    aria-haspopup="menu"
-                    aria-expanded={eventMenuOpen}
-                    disabled={assigningEvent}
+                    role="menuitem"
+                    className="expense-event-menu-item"
                     onClick={(e) => {
                       e.stopPropagation()
-                      setEventMenuOpen((v) => !v)
+                      handleAssignEvent(ev.id)
                     }}
-                    title="Add to an open event"
                   >
-                    <CalendarPlus size={13} /> Event
+                    <span
+                      className="expense-card-event-dot"
+                      style={{ backgroundColor: safeEventColor(ev.color_hex) }}
+                    />
+                    <span>{ev.name}</span>
                   </button>
-                  {eventMenuOpen && (
-                    <div className="expense-event-menu" role="menu">
-                      {activeEvents!.map((ev) => (
-                        <button
-                          key={ev.id}
-                          type="button"
-                          role="menuitem"
-                          className="expense-event-menu-item"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleAssignEvent(ev.id)
-                          }}
-                        >
-                          <span
-                            className="expense-card-event-dot"
-                            style={{ backgroundColor: safeEventColor(ev.color_hex) }}
-                          />
-                          <span>{ev.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-              <button
-                className="expense-action-btn expense-action-edit edit-btn-purple"
-                onClick={() => onEdit(txn)}
-              >
-                <Edit2 size={13} /> Edit
-              </button>
-              <DeleteButton onConfirm={handleDelete} undoable iconSize={13} />
-            </motion.div>
-          )}
-        </AnimatePresence>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        <button
+          className="expense-action-btn expense-action-edit edit-btn-purple"
+          onClick={() => onEdit(txn)}
+        >
+          <Edit2 size={13} /> Edit
+        </button>
+        <DeleteButton onConfirm={handleDelete} undoable iconSize={13} />
       </div>
     </motion.div>
   )

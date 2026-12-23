@@ -151,3 +151,9 @@
 .cd-btn-final:hover {
   opacity: 0.88;
 }
+
+@media (max-width: 480px) {
+  .cd-card {
+    padding: 24px 16px;
+  }
+}

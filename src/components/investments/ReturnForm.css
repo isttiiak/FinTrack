@@ -16,6 +16,16 @@
   }
   .retf-panel {
     border-radius: 20px 20px 0 0 !important;
+    max-height: 92dvh;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 480px) {
+  .retf-panel {
+    padding: 18px 16px max(20px, env(safe-area-inset-bottom));
+  }
+  .retf-row {
+    grid-template-columns: 1fr;
   }
 }
 .retf-panel {

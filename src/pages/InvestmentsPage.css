@@ -32,11 +32,6 @@
 @media (max-width: 800px) {
   .inv-summary-grid {
     grid-template-columns: 1fr 1fr;
-  }
-}
-@media (max-width: 400px) {
-  .inv-summary-grid {
-    grid-template-columns: 1fr;
     gap: 8px;
   }
 }
@@ -139,6 +134,12 @@
 .inv-tab:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
+}
+@media (max-width: 480px) {
+  .inv-tab {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
 }
 .inv-tab-active {
   background: linear-gradient(135deg, #c2a24e, #c9736e);
@@ -374,4 +375,13 @@
 }
 .inv-action-doc:hover {
   background: rgba(79, 169, 129, 0.12);
+}
+
+@media (max-width: 800px) {
+  .inv-sum-card {
+    padding: 12px;
+  }
+  .inv-sum-value {
+    font-size: clamp(15px, 4.3vw, 20px);
+  }
 }
