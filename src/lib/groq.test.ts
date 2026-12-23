@@ -7,6 +7,7 @@ import {
   isAIReady,
   testGroqConnection,
 } from '@/lib/groq'
+import { grantAIConsent, revokeAIConsent } from '@/lib/aiPrivacy'
 
 function makeStorageMock(): Storage {
   const store = new Map<string, string>()
@@ -184,11 +185,15 @@ describe('AI config helpers & testGroqConnection', () => {
     vi.restoreAllMocks()
   })
 
-  it('tracks isAIEnabled, isAIReady, and clearGroqKey accurately', () => {
+  it('tracks isAIEnabled, consent, isAIReady, and clearGroqKey accurately', () => {
     expect(isAIEnabled()).toBe(true)
     expect(isAIReady()).toBe(false)
 
     localStorage.setItem('groq_api_key', 'gsk_123')
+    // Not ready until explicit consent is granted
+    expect(isAIReady()).toBe(false)
+
+    grantAIConsent()
     expect(isAIReady()).toBe(true)
 
     localStorage.setItem('fintrack_ai_enabled', 'false')
@@ -198,9 +203,24 @@ describe('AI config helpers & testGroqConnection', () => {
     localStorage.setItem('fintrack_ai_enabled', 'true')
     expect(isAIReady()).toBe(true)
 
+    revokeAIConsent()
+    expect(isAIReady()).toBe(false)
+
+    grantAIConsent()
     clearGroqKey()
     expect(localStorage.getItem('groq_api_key')).toBeNull()
     expect(isAIReady()).toBe(false)
+  })
+
+  it('surfaces a friendly message on HTTP 413 payload-too-large errors', async () => {
+    localStorage.setItem('groq_api_key', 'gsk_test')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: 'Request too large for model' } }), { status: 413 }),
+      ),
+    )
+    await expect(groqChat('sys', 'huge prompt')).rejects.toThrow('free-tier size limits')
   })
 
   it('tests Groq connectivity with an override key and surfaces errors', async () => {

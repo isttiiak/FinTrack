@@ -37,6 +37,7 @@ const PeoplePage           = lazyRouteComponent(() => import('@/pages/PeoplePage
 const InvestmentsPage      = lazyRouteComponent(() => import('@/pages/InvestmentsPage'))
 const InvestmentDetailPage = lazyRouteComponent(() => import('@/pages/InvestmentDetailPage'))
 const AnalyticsPage        = lazyRouteComponent(() => import('@/pages/AnalyticsPage'))
+const AdvisorPage          = lazyRouteComponent(() => import('@/pages/AdvisorPage'))
 const HouseholdPage         = lazyRouteComponent(() => import('@/pages/HouseholdPage'))
 const HouseholdDetailPage   = lazyRouteComponent(() => import('@/pages/HouseholdDetailPage'))
 const HouseholdSettingsPage = lazyRouteComponent(() => import('@/pages/HouseholdSettingsPage'))
@@ -104,7 +105,7 @@ function Root() {
     }
 
     // Protected-route prefixes used for post-getSession redirect
-    const PROTECTED = ['/dashboard', '/expenses', '/events', '/ledger', '/analytics', '/settings', '/profile', '/investments', '/investment', '/household']
+    const PROTECTED = ['/dashboard', '/expenses', '/events', '/ledger', '/analytics', '/advisor', '/settings', '/profile', '/investments', '/investment', '/household']
 
     // Initial session check — await profile so splash hides only when data is ready
     supabase.auth.getSession().then(async ({ data: { session } }) => {
@@ -357,6 +358,7 @@ const personDetailRoute   = createRoute({ getParentRoute: () => appRoute, path: 
 const investmentsRoute       = createRoute({ getParentRoute: () => appRoute, path: '/investments',                 component: InvestmentsPage })
 const investmentDetailRoute  = createRoute({ getParentRoute: () => appRoute, path: '/investments/$investmentId',   component: InvestmentDetailPage })
 const analyticsRoute      = createRoute({ getParentRoute: () => appRoute, path: '/analytics',         component: AnalyticsPage })
+const advisorRoute        = createRoute({ getParentRoute: () => appRoute, path: '/advisor',           component: AdvisorPage })
 const householdRoute         = createRoute({ getParentRoute: () => appRoute, path: '/household',                      component: HouseholdPage })
 const householdDetailRoute   = createRoute({ getParentRoute: () => appRoute, path: '/household/$householdId',         component: HouseholdDetailPage })
 const householdSettingsRoute = createRoute({ getParentRoute: () => appRoute, path: '/household/$householdId/settings', component: HouseholdSettingsPage })
@@ -383,6 +385,7 @@ const routeTree = rootRoute.addChildren([
     investmentsRoute,
     investmentDetailRoute,
     analyticsRoute,
+    advisorRoute,
     householdRoute,
     householdDetailRoute,
     householdSettingsRoute,

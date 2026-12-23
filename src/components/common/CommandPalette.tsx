@@ -3,9 +3,10 @@ import { useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Search, Plus, Calculator, LayoutDashboard, Receipt, CalendarDays, Users, TrendingUp, BarChart3, Repeat,
-  Database, Settings, User, ArrowUpRight, ArrowDownLeft, Home,
+  Database, Settings, User, ArrowUpRight, ArrowDownLeft, Home, Sparkles,
 } from 'lucide-react'
 import { useUIStore } from '@/stores/uiStore'
+import { isAIEnabled } from '@/lib/groq'
 import { useExpenses } from '@/hooks/useExpenses'
 import { useEvents } from '@/hooks/useEvents'
 import { usePersons } from '@/hooks/useLedger'
@@ -16,7 +17,7 @@ import { formatCurrency, formatDate, toISODateString } from '@/lib/utils'
 import './CommandPalette.css'
 
 type StaticRoute =
-  | '/dashboard' | '/expenses' | '/events' | '/ledger' | '/ledger/people' | '/investments' | '/analytics' | '/household'
+  | '/dashboard' | '/expenses' | '/events' | '/ledger' | '/ledger/people' | '/investments' | '/analytics' | '/advisor' | '/household'
   | '/settings/recurring' | '/settings/data' | '/settings' | '/profile'
 
 interface PaletteItem {
@@ -52,6 +53,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
   const setQuickAddOpen = useUIStore((s) => s.setQuickAddOpen)
   const setCalculatorOpen = useUIStore((s) => s.setCalculatorOpen)
+  const setAdvisorOpen = useUIStore((s) => s.setAdvisorOpen)
   const setExpenseJump = useUIStore((s) => s.setExpenseJump)
 
   const [query, setQuery] = useState('')
@@ -68,6 +70,18 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
     const go = (to: StaticRoute) => () => { navigate({ to }); onClose() }
 
     const actions: PaletteItem[] = [
+      ...(isAIEnabled()
+        ? [
+            {
+              id: 'a-advisor',
+              group: 'Actions' as const,
+              label: 'Ask AI Financial Advisor',
+              hint: 'Full-context chat',
+              icon: <Sparkles size={15} />,
+              run: () => { setAdvisorOpen(true); onClose() },
+            },
+          ]
+        : []),
       { id: 'a-add', group: 'Actions', label: 'Add expense', hint: 'New transaction', icon: <Plus size={15} />,
         run: () => { setQuickAddOpen(true); navigate({ to: '/expenses' }); onClose() } },
       { id: 'a-calc', group: 'Actions', label: 'Open calculator', icon: <Calculator size={15} />,
@@ -79,6 +93,9 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
       { id: 'g-people', group: 'Actions', label: 'Go to People', icon: <Users size={15} />, run: go('/ledger/people') },
       { id: 'g-inv', group: 'Actions', label: 'Go to Investments', icon: <TrendingUp size={15} />, run: go('/investments') },
       { id: 'g-ana', group: 'Actions', label: 'Go to Analytics', icon: <BarChart3 size={15} />, run: go('/analytics') },
+      ...(isAIEnabled()
+        ? [{ id: 'g-advisor', group: 'Actions' as const, label: 'Go to AI Advisor', hint: 'Full-screen view', icon: <Sparkles size={15} />, run: go('/advisor') }]
+        : []),
       { id: 'g-house', group: 'Actions', label: 'Go to Household', icon: <Home size={15} />, run: go('/household') },
       { id: 'g-rec', group: 'Actions', label: 'Go to Recurring rules', icon: <Repeat size={15} />, run: go('/settings/recurring') },
       { id: 'g-data', group: 'Actions', label: 'Go to Data preferences', icon: <Database size={15} />, run: go('/settings/data') },
@@ -129,7 +146,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
       })
     }
     return [...out, ...actions.filter((a) => tokens.every((t) => a.label.toLowerCase().includes(t)))]
-  }, [query, transactions, events, persons, investments, navigate, onClose, setQuickAddOpen, setCalculatorOpen, setExpenseJump])
+  }, [query, transactions, events, persons, investments, navigate, onClose, setQuickAddOpen, setCalculatorOpen, setAdvisorOpen, setExpenseJump])
 
   // Keep the highlighted row valid as the result list changes under it.
   useEffect(() => { setActive(0) }, [query])

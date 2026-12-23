@@ -1,0 +1,1053 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+  Check,
+  Copy,
+  Download,
+  Edit2,
+  Eye,
+  EyeOff,
+  Maximize2,
+  MessageSquarePlus,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pin,
+  PinOff,
+  RotateCcw,
+  Search,
+  Send,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Square,
+  Trash2,
+  X,
+} from 'lucide-react'
+import {
+  buildFollowUpSuggestions,
+  createAdvisorMessage,
+  filterAdvisorSessions,
+  formatSessionMarkdown,
+  type AdvisorFocus,
+  type AdvisorMessage,
+} from '@/lib/advisorSessions'
+import {
+  buildAdvisorDossier,
+  buildAdvisorStarterPrompts,
+  buildAdvisorSystemPrompt,
+  retrieveQuestionEvidence,
+  type AdvisorDataInput,
+  type AdvisorScope,
+} from '@/lib/aiAdvisorContext'
+import {
+  getMaskContacts,
+  hasAIConsent,
+  setMaskContacts as persistMaskContacts,
+  type ProfileRedactionTokens,
+} from '@/lib/aiPrivacy'
+import { computeFinancialHealth } from '@/lib/financialHealth'
+import {
+  getGroqModel,
+  groqChatStream,
+  isAIEnabled,
+  isGroqConfigured,
+  type GroqMessage,
+} from '@/lib/groq'
+import { useBudgets } from '@/hooks/useBudgets'
+import { useEvents } from '@/hooks/useEvents'
+import { useExpenses } from '@/hooks/useExpenses'
+import { useHouseholdHubSummaries } from '@/hooks/useHousehold'
+import { useInvestments } from '@/hooks/useInvestments'
+import { usePersons } from '@/hooks/useLedger'
+import { useRecurringRules } from '@/hooks/useRecurring'
+import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
+import { useAdvisorStore } from '@/stores/advisorStore'
+import { useAuthStore } from '@/stores/authStore'
+import { getActiveCurrency, relativeTime, toISODateString } from '@/lib/utils'
+import AIConsentCard from './AIConsentCard'
+import { formatAIResult, groqModelLabel } from './aiFormatting'
+import { ModelFooter } from './ModelFooter'
+import './AIHub.css'
+import './FinancialAdvisorChat.css'
+
+const SCOPE_OPTIONS: Array<{ id: AdvisorScope; label: string }> = [
+  { id: 'all_time', label: 'All-Time' },
+  { id: 'this_year', label: 'This Year' },
+  { id: 'selected_month', label: 'Selected Month' },
+]
+
+const FOCUS_OPTIONS: Array<{ id: AdvisorFocus; label: string }> = [
+  { id: 'general', label: 'General' },
+  { id: 'budget', label: 'Budget & Cut' },
+  { id: 'wealth', label: 'Wealth & Invest' },
+  { id: 'debt', label: 'Debt & Cashflow' },
+]
+
+export interface FinancialAdvisorChatProps {
+  variant: 'page' | 'tab' | 'drawer'
+  selectedMonth?: string
+  excludeEvents?: boolean
+  onClose?: () => void
+  onExpand?: () => void
+  onConsentGranted?: () => void
+}
+
+function formatMessageTime(iso: string): string {
+  try {
+    return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  } catch {
+    return ''
+  }
+}
+
+export default function FinancialAdvisorChat({
+  variant,
+  selectedMonth,
+  excludeEvents = false,
+  onClose,
+  onExpand,
+  onConsentGranted,
+}: FinancialAdvisorChatProps) {
+  const aiEnabled = isAIEnabled()
+  const configured = isGroqConfigured()
+  const [consented, setConsented] = useState(() => hasAIConsent())
+  const [maskContacts, setMaskContactsState] = useState(() => getMaskContacts())
+  const [inspectOpen, setInspectOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(variant !== 'drawer')
+  const [historyQuery, setHistoryQuery] = useState('')
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [renameDraft, setRenameDraft] = useState('')
+  const [expandedEvidenceIds, setExpandedEvidenceIds] = useState<Record<string, boolean>>({})
+
+  const {
+    sessions,
+    activeSessionId,
+    ensureInitialized,
+    newSession,
+    selectSession,
+    renameSession,
+    togglePinSession,
+    deleteSession,
+    clearSessionMessages,
+    updateSessionMeta,
+    appendMessage,
+    updateLastAiMessage,
+    removeMessagesFrom,
+  } = useAdvisorStore()
+
+  useEffect(() => {
+    ensureInitialized()
+  }, [ensureInitialized])
+
+  const activeSession = useMemo(
+    () => sessions.find((s) => s.id === activeSessionId) ?? sessions[0],
+    [sessions, activeSessionId],
+  )
+  const scope: AdvisorScope = activeSession?.scope ?? 'all_time'
+  const focus: AdvisorFocus = activeSession?.focus ?? 'general'
+  const msgs = useMemo(() => activeSession?.messages ?? [], [activeSession?.messages])
+
+  const filteredSessions = useMemo(
+    () => filterAdvisorSessions(sessions, historyQuery),
+    [sessions, historyQuery],
+  )
+
+  const defaultMonth = useMemo(() => toISODateString(new Date()).slice(0, 7), [])
+  const activeMonth = selectedMonth ?? defaultMonth
+  const isExpensesOnly = useIsExpensesOnly()
+
+  // Profile fields are read ONLY for local redaction — NEVER sent to Groq.
+  const user = useAuthStore((s) => s.user)
+  const profile = useAuthStore((s) => s.profile)
+  const redact = useMemo<ProfileRedactionTokens>(
+    () => ({
+      fullName: profile?.full_name ?? null,
+      email: profile?.email ?? user?.email ?? null,
+      userId: user?.id ?? null,
+    }),
+    [profile?.full_name, profile?.email, user?.email, user?.id],
+  )
+
+  const dataReady = aiEnabled && configured && consented
+
+  // All-time full data (never bounded to 12 months!)
+  const allTxnsQ = useExpenses({ from: null, to: null }, { enabled: dataReady })
+  const budgetsQ = useBudgets(activeMonth)
+  const personsQ = usePersons()
+  const investmentsQ = useInvestments()
+  const eventsQ = useEvents()
+  const recurringQ = useRecurringRules()
+  const householdsQ = useHouseholdHubSummaries()
+
+  const budgets = useMemo(
+    () => (budgetsQ.data ?? []).map((b) => ({ ...b, monthly_limit: b.effective_limit })),
+    [budgetsQ.data],
+  )
+
+  const advisorInput = useMemo<AdvisorDataInput>(
+    () => ({
+      allTransactions: allTxnsQ.data ?? [],
+      budgets,
+      persons: personsQ.data ?? [],
+      investments: investmentsQ.data ?? [],
+      events: eventsQ.data ?? [],
+      recurringRules: recurringQ.data ?? [],
+      households: householdsQ.data ?? [],
+      scope,
+      selectedMonth: activeMonth,
+      excludeEvents,
+      expensesOnly: isExpensesOnly,
+      maskContacts,
+      redact,
+    }),
+    [
+      allTxnsQ.data,
+      budgets,
+      personsQ.data,
+      investmentsQ.data,
+      eventsQ.data,
+      recurringQ.data,
+      householdsQ.data,
+      scope,
+      activeMonth,
+      excludeEvents,
+      isExpensesOnly,
+      maskContacts,
+      redact,
+    ],
+  )
+
+  const bundle = useMemo(
+    () => (dataReady ? buildAdvisorDossier(advisorInput) : null),
+    [dataReady, advisorInput],
+  )
+
+  const health = useMemo(
+    () =>
+      dataReady
+        ? computeFinancialHealth({
+            thisTxns: (allTxnsQ.data ?? []).filter(
+              (t) => t.txn_date.startsWith(activeMonth) && (!excludeEvents || !t.event_id),
+            ),
+            allTxns: excludeEvents
+              ? (allTxnsQ.data ?? []).filter((t) => !t.event_id)
+              : (allTxnsQ.data ?? []),
+            budgets,
+            persons: personsQ.data ?? [],
+            investments: investmentsQ.data ?? [],
+            recurringRules: recurringQ.data ?? [],
+            selectedMonth: activeMonth,
+            expensesOnly: isExpensesOnly,
+          })
+        : null,
+    [
+      dataReady,
+      allTxnsQ.data,
+      activeMonth,
+      excludeEvents,
+      budgets,
+      personsQ.data,
+      investmentsQ.data,
+      recurringQ.data,
+      isExpensesOnly,
+    ],
+  )
+
+  const starterPrompts = useMemo(
+    () => (dataReady ? buildAdvisorStarterPrompts(advisorInput) : []),
+    [dataReady, advisorInput],
+  )
+
+  const followUps = useMemo(() => {
+    if (msgs.length < 2) return []
+    const last = msgs[msgs.length - 1]
+    if (last.role !== 'ai' || last.isError) return []
+    const prevUser = [...msgs].reverse().find((m) => m.role === 'user')
+    if (!prevUser) return []
+    return buildFollowUpSuggestions(prevUser.text, last.text, { expensesOnly: isExpensesOnly })
+  }, [msgs, isExpensesOnly])
+
+  const [input, setInput] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [streaming, setStreaming] = useState(false)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
+  const endRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    setConsented(hasAIConsent())
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort()
+    }
+  }, [])
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView?.({ behavior: streaming ? 'auto' : 'smooth' })
+  }, [msgs, streaming])
+
+  useEffect(() => {
+    const el = textareaRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 150)}px`
+  }, [input])
+
+  function handleConsentAccepted() {
+    setConsented(true)
+    setMaskContactsState(getMaskContacts())
+    onConsentGranted?.()
+  }
+
+  function handleToggleMask(next: boolean) {
+    setMaskContactsState(next)
+    persistMaskContacts(next)
+  }
+
+  function handleStop() {
+    abortRef.current?.abort()
+    abortRef.current = null
+    setLoading(false)
+    setStreaming(false)
+  }
+
+  function handleNewChat() {
+    handleStop()
+    newSession({ scope, focus })
+    setExpandedEvidenceIds({})
+    setInput('')
+    textareaRef.current?.focus()
+  }
+
+  function handleSelectSession(id: string) {
+    if (id === activeSessionId) return
+    handleStop()
+    selectSession(id)
+    setExpandedEvidenceIds({})
+  }
+
+  function handleDeleteSession(id: string) {
+    if (id === activeSessionId) handleStop()
+    deleteSession(id)
+  }
+
+  function handleClearThread() {
+    if (!activeSession) return
+    handleStop()
+    clearSessionMessages(activeSession.id)
+    setExpandedEvidenceIds({})
+  }
+
+  function startRename(id: string, currentTitle: string) {
+    setRenamingId(id)
+    setRenameDraft(currentTitle)
+  }
+
+  function commitRename() {
+    if (renamingId && renameDraft.trim()) {
+      renameSession(renamingId, renameDraft)
+    }
+    setRenamingId(null)
+    setRenameDraft('')
+  }
+
+  async function handleCopyMsg(id: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedId(id)
+      setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1500)
+    } catch {
+      // Clipboard unavailable
+    }
+  }
+
+  function handleExportMarkdown() {
+    if (!activeSession || activeSession.messages.length === 0) return
+    const md = formatSessionMarkdown(activeSession)
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `fintrack-advisor-${toISODateString(new Date())}.md`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    setTimeout(() => URL.revokeObjectURL(url), 0)
+  }
+
+  async function runTurn(questionText: string, baseMsgs: AdvisorMessage[], appendUser: boolean) {
+    const q = questionText.trim()
+    if (!q || loading || !bundle || !activeSession) return
+    const sessionId = activeSession.id
+
+    const history: GroqMessage[] = baseMsgs
+      .filter((m) => !m.isError && m.text.trim().length > 0)
+      .slice(-8)
+      .map((m) => ({
+        role: m.role === 'ai' ? 'assistant' : 'user',
+        content: m.role === 'user' ? `<user_input>${m.text}</user_input>` : m.text,
+      }))
+
+    const evidence = retrieveQuestionEvidence(q, advisorInput)
+    const systemPrompt = buildAdvisorSystemPrompt({
+      currency: getActiveCurrency(),
+      expensesOnly: isExpensesOnly,
+      scope,
+      focus,
+    })
+    const userPayload = [
+      `User question:\n<user_input>${q}</user_input>`,
+      `ALL-TIME FINANCIAL DOSSIER (profile data excluded):\n${bundle.dossier}`,
+      ...(evidence.text ? [`RETRIEVED RECORDS FOR THIS QUESTION:\n${evidence.text}`] : []),
+    ].join('\n\n')
+
+    if (appendUser) {
+      appendMessage(sessionId, createAdvisorMessage({ role: 'user', text: q, scope, focus }))
+    }
+    setLoading(true)
+    setStreaming(false)
+    const model = getGroqModel()
+    const controller = new AbortController()
+    abortRef.current = controller
+    let started = false
+
+    try {
+      const finalAnswer = await groqChatStream(
+        systemPrompt,
+        userPayload,
+        (chunk) => {
+          if (controller.signal.aborted) return
+          if (!started) {
+            started = true
+            setStreaming(true)
+            appendMessage(
+              sessionId,
+              createAdvisorMessage({
+                role: 'ai',
+                text: chunk,
+                model,
+                matchedCount: evidence.matchedTxnsCount,
+                evidencePreview: evidence.text || undefined,
+                scope,
+                focus,
+              }),
+            )
+          } else {
+            updateLastAiMessage(
+              sessionId,
+              (prev) => ({ ...prev, text: prev.text + chunk }),
+              { persist: false },
+            )
+          }
+        },
+        { maxTokens: 950, signal: controller.signal, history },
+      )
+      if (controller.signal.aborted) return
+      if (started) {
+        updateLastAiMessage(sessionId, (prev) => ({ ...prev, text: finalAnswer }), { persist: true })
+      } else {
+        appendMessage(
+          sessionId,
+          createAdvisorMessage({
+            role: 'ai',
+            text: finalAnswer,
+            model,
+            matchedCount: evidence.matchedTxnsCount,
+            evidencePreview: evidence.text || undefined,
+            scope,
+            focus,
+          }),
+        )
+      }
+    } catch (e: unknown) {
+      if (controller.signal.aborted) return
+      const errText = `Error: ${e instanceof Error ? e.message : 'Unknown error'}`
+      if (started) {
+        updateLastAiMessage(
+          sessionId,
+          (prev) => ({ ...prev, text: errText, isError: true }),
+          { persist: false },
+        )
+      } else {
+        appendMessage(sessionId, createAdvisorMessage({ role: 'ai', text: errText, isError: true }))
+      }
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null
+        setLoading(false)
+        setStreaming(false)
+      }
+    }
+  }
+
+  function handleSend(overrideText?: string) {
+    const q = (overrideText ?? input).trim()
+    if (!q || loading) return
+    if (!overrideText) setInput('')
+    runTurn(q, msgs, true)
+  }
+
+  function handleRegenerate(aiMsgId: string) {
+    if (!activeSession || loading) return
+    const aiIdx = msgs.findIndex((m) => m.id === aiMsgId)
+    if (aiIdx <= 0) return
+    const prevUser = msgs[aiIdx - 1]
+    if (!prevUser || prevUser.role !== 'user') return
+    const priorHistory = msgs.slice(0, aiIdx - 1)
+    removeMessagesFrom(activeSession.id, aiMsgId)
+    runTurn(prevUser.text, priorHistory, false)
+  }
+
+  // Disabled / unconfigured / consent gate states
+  if (!aiEnabled) {
+    return (
+      <div className={`fac-shell fac-${variant} fac-gate`}>
+        {variant === 'drawer' && onClose && (
+          <button type="button" className="fac-close-float" onClick={onClose} aria-label="Close AI Advisor">
+            <X size={16} />
+          </button>
+        )}
+        <Sparkles size={28} style={{ color: 'var(--accent-primary)' }} />
+        <h3 className="fac-gate-title">AI Financial Advisor is turned off</h3>
+        <p className="fac-gate-desc">Enable AI Insights in Settings to chat across your full financial history.</p>
+        <Link to="/settings" className="aih-setup-link" onClick={onClose}>
+          <Settings size={14} /> Go to Settings
+        </Link>
+      </div>
+    )
+  }
+
+  if (!configured) {
+    return (
+      <div className={`fac-shell fac-${variant} fac-gate`}>
+        {variant === 'drawer' && onClose && (
+          <button type="button" className="fac-close-float" onClick={onClose} aria-label="Close AI Advisor">
+            <X size={16} />
+          </button>
+        )}
+        <Sparkles size={28} style={{ color: 'var(--accent-primary)' }} />
+        <h3 className="fac-gate-title">Connect your free Groq key</h3>
+        <p className="fac-gate-desc">Add your free Groq API key in Settings → AI Insights (runs directly in your browser).</p>
+        <Link to="/settings" className="aih-setup-link" onClick={onClose}>
+          <Settings size={14} /> Go to Settings
+        </Link>
+      </div>
+    )
+  }
+
+  if (!consented) {
+    return (
+      <div className={`fac-consent-wrap fac-${variant}`}>
+        {variant === 'drawer' && onClose && (
+          <div className="fac-drawer-topbar">
+            <span className="fac-title"><Sparkles size={15} /> AI Financial Advisor</span>
+            <button type="button" className="aih-action-icon-btn" onClick={onClose} aria-label="Close AI Advisor">
+              <X size={15} />
+            </button>
+          </div>
+        )}
+        <AIConsentCard compact={variant === 'drawer'} onConsentGranted={handleConsentAccepted} />
+      </div>
+    )
+  }
+
+  const stats = bundle?.stats
+  const showSidebarRail = variant !== 'drawer' && historyOpen
+  const coverageText = allTxnsQ.isLoading
+    ? 'Loading full financial history…'
+    : stats && stats.totalTxns > 0
+      ? `${stats.yearsCovered} yr${stats.yearsCovered === 1 ? '' : 's'} · ${stats.totalTxns.toLocaleString()} txns · ${stats.modulesIncluded.join(', ')}`
+      : 'No transactions yet — general finance coaching is ready.'
+
+  return (
+    <div className={`fac-shell fac-${variant}`} role="region" aria-label="AI Financial Advisor">
+      {/* Persistent Chat History Sidebar (page & tab variants) */}
+      {showSidebarRail && (
+        <aside className="fac-rail" aria-label="Chat history">
+          <div className="fac-rail-top">
+            <button type="button" className="fac-new-chat-btn" onClick={handleNewChat}>
+              <MessageSquarePlus size={14} /> New chat
+            </button>
+          </div>
+
+          <div className="fac-rail-search">
+            <Search size={13} className="fac-rail-search-icon" />
+            <input
+              type="text"
+              className="fac-rail-search-input"
+              placeholder="Search chats…"
+              aria-label="Search chat history"
+              value={historyQuery}
+              onChange={(e) => setHistoryQuery(e.target.value)}
+            />
+          </div>
+
+          <div className="fac-rail-list">
+            {filteredSessions.length === 0 ? (
+              <div className="fac-rail-empty">No matching conversations.</div>
+            ) : (
+              filteredSessions.map((s) => {
+                const isActive = s.id === activeSession?.id
+                const isRenaming = renamingId === s.id
+                return (
+                  <div
+                    key={s.id}
+                    className={`fac-session-item${isActive ? ' fac-session-item-active' : ''}`}
+                  >
+                    {isRenaming ? (
+                      <input
+                        className="fac-session-rename"
+                        autoFocus
+                        value={renameDraft}
+                        aria-label="Rename conversation"
+                        onChange={(e) => setRenameDraft(e.target.value)}
+                        onBlur={commitRename}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') commitRename()
+                          if (e.key === 'Escape') {
+                            setRenamingId(null)
+                            setRenameDraft('')
+                          }
+                        }}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        className="fac-session-select"
+                        onClick={() => handleSelectSession(s.id)}
+                      >
+                        <div className="fac-session-title">
+                          {s.pinned && <Pin size={10} className="fac-session-pin-icon" />}
+                          <span>{s.title}</span>
+                        </div>
+                        <div className="fac-session-meta">
+                          <span>{relativeTime(s.updatedAt)}</span>
+                          <span>·</span>
+                          <span>{s.messages.length} msg{s.messages.length === 1 ? '' : 's'}</span>
+                        </div>
+                      </button>
+                    )}
+
+                    {!isRenaming && (
+                      <div className="fac-session-actions">
+                        <button
+                          type="button"
+                          className="fac-session-act-btn"
+                          aria-label={s.pinned ? 'Unpin conversation' : 'Pin conversation'}
+                          title={s.pinned ? 'Unpin' : 'Pin'}
+                          onClick={() => togglePinSession(s.id)}
+                        >
+                          {s.pinned ? <PinOff size={11} /> : <Pin size={11} />}
+                        </button>
+                        <button
+                          type="button"
+                          className="fac-session-act-btn"
+                          aria-label="Rename conversation"
+                          title="Rename"
+                          onClick={() => startRename(s.id, s.title)}
+                        >
+                          <Edit2 size={11} />
+                        </button>
+                        <button
+                          type="button"
+                          className="fac-session-act-btn fac-session-act-del"
+                          aria-label="Delete conversation"
+                          title="Delete"
+                          onClick={() => handleDeleteSession(s.id)}
+                        >
+                          <Trash2 size={11} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )
+              })
+            )}
+          </div>
+        </aside>
+      )}
+
+      {/* Main Chat Workspace */}
+      <div className="fac-main">
+        {/* Header */}
+        <div className="fac-header">
+          <div className="fac-header-left">
+            {variant !== 'drawer' && (
+              <button
+                type="button"
+                className="aih-action-icon-btn"
+                onClick={() => setHistoryOpen((v) => !v)}
+                aria-label={historyOpen ? 'Hide chat history' : 'Show chat history'}
+                title={historyOpen ? 'Hide chat history' : 'Show chat history'}
+              >
+                {historyOpen ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}
+              </button>
+            )}
+            <div className="fac-avatar">
+              <Sparkles size={16} />
+            </div>
+            <div className="fac-title-group">
+              <div className="fac-title-row">
+                <span className="fac-title">AI Financial Advisor</span>
+                <span className="aih-provider-badge">{groqModelLabel(getGroqModel())}</span>
+                <span
+                  className="fac-privacy-badge"
+                  title="Profile name, email, avatar, IDs, phones & notes are never sent"
+                >
+                  <ShieldCheck size={11} /> No Profile Data
+                </span>
+              </div>
+              <div className="fac-coverage">{coverageText}</div>
+            </div>
+          </div>
+
+          <div className="fac-header-actions">
+            {variant === 'drawer' && (
+              <button
+                type="button"
+                className="aih-action-icon-btn"
+                onClick={handleNewChat}
+                aria-label="New chat"
+                title="New chat"
+              >
+                <MessageSquarePlus size={13} />
+              </button>
+            )}
+            {msgs.some((m) => !m.isError) && (
+              <button
+                type="button"
+                className="aih-action-icon-btn"
+                onClick={handleExportMarkdown}
+                aria-label="Export chat as Markdown"
+                title="Export chat (.md)"
+              >
+                <Download size={13} />
+              </button>
+            )}
+            {msgs.length > 0 && (
+              <button
+                type="button"
+                className="aih-action-icon-btn fac-clear-btn"
+                onClick={handleClearThread}
+                aria-label="Clear advisor chat"
+                title="Clear conversation"
+              >
+                <Trash2 size={13} />
+              </button>
+            )}
+            {variant === 'drawer' && onExpand && (
+              <button
+                type="button"
+                className="aih-action-icon-btn"
+                onClick={onExpand}
+                aria-label="Expand to full view"
+                title="Open full view"
+              >
+                <Maximize2 size={13} />
+              </button>
+            )}
+            {variant === 'drawer' && onClose && (
+              <button
+                type="button"
+                className="aih-action-icon-btn"
+                onClick={onClose}
+                aria-label="Close AI Advisor"
+                title="Close"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Scope & Advisory Focus Toolbar */}
+        <div className="fac-toolbar">
+          <div className="fac-toolbar-group">
+            <div className="fac-scopes" role="group" aria-label="Advisor data scope">
+              {SCOPE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`fac-scope-pill${scope === opt.id ? ' fac-scope-pill-active' : ''}`}
+                  aria-pressed={scope === opt.id}
+                  onClick={() => activeSession && updateSessionMeta(activeSession.id, { scope: opt.id })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {variant !== 'drawer' && (
+              <div className="fac-focuses" role="group" aria-label="Advisory focus">
+                {FOCUS_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`fac-focus-pill${focus === opt.id ? ' fac-focus-pill-active' : ''}`}
+                    aria-pressed={focus === opt.id}
+                    onClick={() => activeSession && updateSessionMeta(activeSession.id, { focus: opt.id })}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            className={`fac-inspect-btn${inspectOpen ? ' fac-inspect-btn-active' : ''}`}
+            aria-expanded={inspectOpen}
+            onClick={() => setInspectOpen((v) => !v)}
+          >
+            {inspectOpen ? <EyeOff size={12} /> : <Eye size={12} />}
+            <span>Inspect data</span>
+          </button>
+        </div>
+
+        {/* Collapsible payload inspector */}
+        <AnimatePresence>
+          {inspectOpen && bundle && (
+            <motion.div
+              className="fac-inspector"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+            >
+              <div className="fac-inspector-head">
+                <span>
+                  ~{bundle.estimatedTokens.toLocaleString()} tokens · Exact sanitized dossier sent with questions
+                </span>
+                <label className="fac-mask-toggle">
+                  <input
+                    type="checkbox"
+                    checked={maskContacts}
+                    onChange={(e) => handleToggleMask(e.target.checked)}
+                  />
+                  Mask contact &amp; household names
+                </label>
+              </div>
+              <pre className="fac-inspector-pre" tabIndex={0}>
+                {bundle.dossier}
+              </pre>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Thread canvas */}
+        <div className="fac-body">
+          {msgs.length === 0 ? (
+            <div className="fac-empty">
+              <div className="fac-welcome-head">
+                <h2 className="fac-welcome-title">Your Personal Financial Advisor</h2>
+                <p className="fac-empty-text">
+                  Ask anything across your <strong>entire financial history</strong> — multi-year trends, budgets, investments, lent &amp; debt, households, specific purchases, or general financial advice.
+                </p>
+              </div>
+
+              {variant !== 'drawer' && stats && (
+                <div className="fac-snapshot-row">
+                  <div className="fac-snap-pill">
+                    <span className="fac-snap-label">History</span>
+                    <span className="fac-snap-val">
+                      {stats.totalTxns > 0 ? `${stats.yearsCovered} yr${stats.yearsCovered === 1 ? '' : 's'} · ${stats.totalTxns} txns` : 'Empty'}
+                    </span>
+                  </div>
+                  {health && (
+                    <div className="fac-snap-pill">
+                      <span className="fac-snap-label">Health Score</span>
+                      <span className={`fac-snap-val fac-tone-${health.tone}`}>
+                        {health.score}/100 ({health.grade})
+                      </span>
+                    </div>
+                  )}
+                  <div className="fac-snap-pill">
+                    <span className="fac-snap-label">Scope</span>
+                    <span className="fac-snap-val">
+                      {SCOPE_OPTIONS.find((s) => s.id === scope)?.label}
+                    </span>
+                  </div>
+                  <div className="fac-snap-pill">
+                    <span className="fac-snap-label">Privacy</span>
+                    <span className="fac-snap-val fac-tone-teal">No Profile Data</span>
+                  </div>
+                </div>
+              )}
+
+              <div className="fac-starters">
+                {starterPrompts.map((s) => (
+                  <button
+                    key={s.label}
+                    type="button"
+                    className="fac-starter-chip"
+                    disabled={loading || allTxnsQ.isLoading}
+                    onClick={() => handleSend(s.prompt)}
+                  >
+                    <span className="fac-starter-label">{s.label}</span>
+                    {variant !== 'drawer' && (
+                      <span className="fac-starter-preview">{s.prompt}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="fac-messages">
+              {msgs.map((m, i) => {
+                const isLatestAi = m.role === 'ai' && i === msgs.length - 1
+                const showEvidence = Boolean(expandedEvidenceIds[m.id])
+                return (
+                  <div
+                    key={m.id}
+                    className={`fac-msg-wrap ${m.role === 'user' ? 'fac-msg-wrap-user' : 'fac-msg-wrap-ai'}`}
+                  >
+                    <div className="fac-msg-byline">
+                      <span>{m.role === 'user' ? 'You' : 'AI Advisor'}</span>
+                      <span className="fac-msg-time">{formatMessageTime(m.createdAt)}</span>
+                    </div>
+                    <div
+                      className={`aih-msg ${
+                        m.role === 'user'
+                          ? 'aih-msg-user'
+                          : m.isError
+                            ? 'aih-msg-ai aih-msg-error'
+                            : 'aih-msg-ai'
+                      }`}
+                    >
+                      {m.role === 'ai' ? (
+                        <>
+                          {formatAIResult(m.text)}
+                          {showEvidence && m.evidencePreview && (
+                            <pre className="fac-evidence-pre">{m.evidencePreview}</pre>
+                          )}
+                          <div className="aih-msg-footer">
+                            <div className="fac-msg-meta">
+                              {m.model && <ModelFooter model={m.model} />}
+                              {!m.isError && m.matchedCount && m.matchedCount > 0 ? (
+                                <button
+                                  type="button"
+                                  className="fac-match-badge"
+                                  aria-expanded={showEvidence}
+                                  onClick={() =>
+                                    setExpandedEvidenceIds((prev) => ({
+                                      ...prev,
+                                      [m.id]: !prev[m.id],
+                                    }))
+                                  }
+                                >
+                                  Matched {m.matchedCount} record{m.matchedCount === 1 ? '' : 's'}
+                                </button>
+                              ) : null}
+                            </div>
+                            <div className="fac-msg-actions">
+                              {isLatestAi && !loading && (
+                                <button
+                                  type="button"
+                                  className="aih-msg-copy-btn"
+                                  onClick={() => handleRegenerate(m.id)}
+                                  aria-label={m.isError ? 'Retry response' : 'Regenerate response'}
+                                  title={m.isError ? 'Retry' : 'Regenerate'}
+                                >
+                                  <RotateCcw size={11} />
+                                </button>
+                              )}
+                              {!m.isError && m.text.trim() && (
+                                <button
+                                  type="button"
+                                  className="aih-msg-copy-btn"
+                                  onClick={() => handleCopyMsg(m.id, m.text)}
+                                  aria-label="Copy response"
+                                  title={copiedId === m.id ? 'Copied' : 'Copy'}
+                                >
+                                  {copiedId === m.id ? <Check size={11} /> : <Copy size={11} />}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="fac-user-text">{m.text}</div>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+
+              {!loading && followUps.length > 0 && (
+                <div className="fac-followups" aria-label="Suggested follow-ups">
+                  {followUps.map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      className="fac-followup-chip"
+                      onClick={() => handleSend(f)}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {loading && !streaming && (
+                <div className="aih-msg aih-msg-ai fac-thinking">
+                  <span className="aih-spinner" />
+                  <span>Analyzing your full financial picture…</span>
+                </div>
+              )}
+              <div ref={endRef} />
+            </div>
+          )}
+        </div>
+
+        {/* Multiline Composer */}
+        <div className="fac-composer">
+          <div className="fac-composer-row">
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              className="fac-textarea"
+              placeholder="Ask your advisor anything (all-time data or general finance)…"
+              aria-label="Ask AI Financial Advisor"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  handleSend()
+                }
+              }}
+              disabled={loading}
+            />
+            {loading ? (
+              <button
+                type="button"
+                className="aih-chat-send aih-chat-stop"
+                onClick={handleStop}
+                aria-label="Stop response"
+                title="Stop generating"
+              >
+                <Square size={14} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="aih-chat-send"
+                onClick={() => handleSend()}
+                disabled={!input.trim() || allTxnsQ.isLoading}
+                aria-label="Send message"
+              >
+                <Send size={15} />
+              </button>
+            )}
+          </div>
+          <div className="fac-composer-foot">
+            <span>Enter to send · Shift+Enter for new line</span>
+            {bundle && <span>~{bundle.estimatedTokens.toLocaleString()} context tokens</span>}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

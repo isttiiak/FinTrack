@@ -1,0 +1,23 @@
+.advisor-page {
+  height: calc(100dvh - 56px);
+  display: flex;
+  flex-direction: column;
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+  min-height: 580px;
+}
+
+.advisor-page-inner {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 768px) {
+  .advisor-page {
+    height: calc(100dvh - 140px);
+    min-height: 520px;
+  }
+}

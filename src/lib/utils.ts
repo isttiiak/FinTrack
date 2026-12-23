@@ -29,6 +29,7 @@ export function clearLocalUserData(): void {
   }
   if (typeof sessionStorage !== 'undefined') {
     clearMatchingStorageKeys(sessionStorage, 'fintrack_ai_chat_')
+    sessionStorage.removeItem('fintrack_ai_advisor_chat')
   }
 }
 

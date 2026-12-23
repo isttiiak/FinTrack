@@ -171,24 +171,28 @@ describe('clearLocalUserData', () => {
   it('removes groq_api_key, groq_model, fintrack_* localStorage keys, and fintrack_ai_chat_* sessionStorage keys', () => {
     localStorage.setItem('groq_api_key', 'secret')
     localStorage.setItem('groq_model', 'openai/gpt-oss-120b')
+    localStorage.setItem('fintrack_ai_advisor_sessions_v1', '[]')
     localStorage.setItem('fintrack_last_method', 'Cash')
     localStorage.setItem('fintrack_theme', 'dark')
     localStorage.setItem('unrelated_key', 'keep')
 
     sessionStorage.setItem('fintrack_ai_chat_2026-11', '[{"role":"user","text":"hi"}]')
     sessionStorage.setItem('fintrack_ai_chat_2026-12', '[]')
+    sessionStorage.setItem('fintrack_ai_advisor_chat', '[{"role":"user","text":"hello"}]')
     sessionStorage.setItem('other_session_key', 'keep')
 
     clearLocalUserData()
 
     expect(localStorage.getItem('groq_api_key')).toBeNull()
     expect(localStorage.getItem('groq_model')).toBeNull()
+    expect(localStorage.getItem('fintrack_ai_advisor_sessions_v1')).toBeNull()
     expect(localStorage.getItem('fintrack_last_method')).toBeNull()
     expect(localStorage.getItem('fintrack_theme')).toBeNull()
     expect(localStorage.getItem('unrelated_key')).toBe('keep')
 
     expect(sessionStorage.getItem('fintrack_ai_chat_2026-11')).toBeNull()
     expect(sessionStorage.getItem('fintrack_ai_chat_2026-12')).toBeNull()
+    expect(sessionStorage.getItem('fintrack_ai_advisor_chat')).toBeNull()
     expect(sessionStorage.getItem('other_session_key')).toBe('keep')
   })
 })

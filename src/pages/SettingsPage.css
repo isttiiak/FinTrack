@@ -964,3 +964,49 @@
 .ai-test-status-err {
   color: var(--accent-red);
 }
+.ai-consent-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+.ai-consent-pill-on {
+  background: rgba(79, 169, 129, 0.12);
+  color: var(--accent-teal);
+}
+.ai-consent-pill-off {
+  background: rgba(194, 162, 78, 0.16);
+  color: var(--accent-gold);
+}
+.ai-privacy-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+.ai-privacy-footer-left {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ai-privacy-note {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.ai-privacy-mask {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.ai-privacy-mask input {
+  accent-color: #4fa981;
+}

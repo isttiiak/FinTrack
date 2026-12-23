@@ -1,6 +1,6 @@
 import { Outlet, Link } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Menu, Search } from 'lucide-react'
+import { Menu, Search, Sparkles } from 'lucide-react'
 import Sidebar from './Sidebar'
 import MobileNav from './MobileNav'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
@@ -8,7 +8,9 @@ import CommandPalette from '@/components/common/CommandPalette'
 import CalculatorToggleButton from '@/components/common/CalculatorToggleButton'
 import FloatingCalculatorPanel from '@/components/common/FloatingCalculatorPanel'
 import NotificationBell from '@/components/common/NotificationBell'
+import GlobalAdvisorDrawer from '@/components/ai/GlobalAdvisorDrawer'
 import { Logo } from '@/components/common/Logo'
+import { isAIEnabled } from '@/lib/groq'
 import { useNotificationsRealtime } from '@/hooks/useNotifications'
 import { useDemoStore } from '@/stores/demoStore'
 import { useUIStore } from '@/stores/uiStore'
@@ -17,7 +19,7 @@ import './AppShell.css'
 export default function AppShell() {
   const isDemo = useDemoStore((s) => s.isDemo)
   const exitDemo = useDemoStore((s) => s.exitDemo)
-  const { toggleSidebar, calculatorOpen, setPaletteOpen } = useUIStore()
+  const { toggleSidebar, calculatorOpen, advisorOpen, toggleAdvisor, setPaletteOpen } = useUIStore()
   useNotificationsRealtime()
 
   return (
@@ -54,6 +56,16 @@ export default function AppShell() {
             <span>FinTrack</span>
           </div>
           <div className="topbar-actions">
+            {isAIEnabled() && (
+              <button
+                className="topbar-calc-btn"
+                onClick={toggleAdvisor}
+                aria-label="Open AI Financial Advisor"
+                title="AI Financial Advisor"
+              >
+                <Sparkles size={19} />
+              </button>
+            )}
             <button className="topbar-calc-btn" onClick={() => setPaletteOpen(true)} aria-label="Search" title="Search">
               <Search size={20} />
             </button>
@@ -73,6 +85,9 @@ export default function AppShell() {
       <CommandPalette />
       <AnimatePresence>
         {calculatorOpen && <FloatingCalculatorPanel />}
+      </AnimatePresence>
+      <AnimatePresence>
+        {advisorOpen && <GlobalAdvisorDrawer />}
       </AnimatePresence>
 
     </div>
