@@ -6,7 +6,8 @@ import type { Investment, InvestmentReturn, InvestmentPayment } from '@/types/in
 import type { RecurringRule } from '@/types/recurring.types'
 import type {
   EditRequestStatus, HouseholdActivity, HouseholdCategory, HouseholdDetail,
-  HouseholdMember, HouseholdPaymentMethod, HouseholdRole, HouseholdSettlement,
+  HouseholdMember, HouseholdPaymentMethod, HouseholdRecurringBill,
+  HouseholdRecurringBillInput, HouseholdRole, HouseholdSettlement,
   HouseholdStatus, PaymentRequest, SharedExpense, SharedExpenseInput,
   WhoCanLogForOthers,
 } from '@/types/household.types'
@@ -17,7 +18,8 @@ import {
 } from '@/lib/demoHousehold'
 import { DEFAULT_HOUSEHOLD_COLOR, pickNextMemberColor } from '@/lib/householdColors'
 import { generateRandomInviteCode, isValidInviteCode, normalizeInviteCode } from '@/lib/householdInvite'
-import { toISODateString } from '@/lib/utils'
+import { computeRecurringBillSplits, getDueHouseholdBills } from '@/lib/householdRecurring'
+import { round2, toISODateString } from '@/lib/utils'
 
 interface DemoState {
   isDemo: boolean
@@ -141,6 +143,10 @@ interface DemoState {
   deleteSettlement: (v: { id: string; householdId: string }) => void
   addHouseholdMember: (v: { householdId: string; name: string }) => void
   removeHouseholdMember: (v: { id: string; householdId: string }) => void
+  setHouseholdMemberWeight: (v: { householdId: string; memberId: string; weight: number }) => void
+  saveHouseholdRecurringBill: (v: HouseholdRecurringBillInput) => string
+  deleteHouseholdRecurringBill: (v: { id: string; householdId: string }) => void
+  materializeHouseholdRecurringBills: (v: { householdId: string; today?: Date }) => number
   rotateHouseholdInviteCode: (householdId: string) => string
   deleteHousehold: (householdId: string) => void
 }
@@ -708,6 +714,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
       paymentMethods: makeDefaultPaymentMethods(id),
       paymentRequests: [],
       editRequests: [],
+      recurringBills: [],
       activity: [activity],
     }
     set((s) => ({ households: { ...s.households, [id]: detail } }))
@@ -1024,7 +1031,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
         expense_date: v.expense_date,
         notes: v.notes,
         payment_method: v.payment_method ?? existing?.payment_method ?? null,
-        receipt_path: v.receipt_path ?? existing?.receipt_path ?? null,
+        receipt_path: v.clear_receipt ? null : (v.receipt_path ?? existing?.receipt_path ?? null),
         grace_until: nextGrace,
         updated_at: existing ? now : null,
         updated_by: existing ? 'demo' : null,
@@ -1570,6 +1577,202 @@ export const useDemoStore = create<DemoState>((set, get) => ({
       }
     })
     return code
+  },
+
+  setHouseholdMemberWeight: ({ householdId, memberId, weight }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    const clamped = Math.max(0, Math.min(100, round2(weight)))
+    const member = target.members.find((m) => m.id === memberId && m.status === 'active')
+    if (!member) return s
+    const now = new Date().toISOString()
+    const act: HouseholdActivity = {
+      id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+      household_id: householdId,
+      actor_member_id: DEMO_MEMBER_ID,
+      actor_name: 'You',
+      action: 'member_weight_updated',
+      entity_type: 'member',
+      entity_id: memberId,
+      summary: `Set ${member.name}'s default split weight to ${clamped}x`,
+      metadata: { weight: clamped },
+      created_at: now,
+    }
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          members: target.members.map((m) =>
+            m.id === memberId ? { ...m, default_split_weight: clamped } : m,
+          ),
+          activity: [act, ...target.activity],
+        },
+      },
+    }
+  }),
+
+  saveHouseholdRecurringBill: (v) => {
+    const id = v.id ?? `demo-rb-${crypto.randomUUID().slice(0, 8)}`
+    const now = new Date().toISOString()
+    set((s) => {
+      const target = s.households[v.household_id]
+      if (!target || target.household.status !== 'active') return s
+      const existing = v.id ? target.recurringBills.find((b) => b.id === v.id) : undefined
+      const saved: HouseholdRecurringBill = {
+        id,
+        household_id: v.household_id,
+        paid_by: v.paid_by,
+        amount: round2(v.amount),
+        description: v.description.trim(),
+        category: v.category || null,
+        payment_method: v.payment_method || null,
+        notes: v.notes?.trim() || null,
+        cadence: v.cadence,
+        start_date: v.start_date,
+        end_date: v.end_date || null,
+        split_mode: v.split_mode,
+        custom_splits: v.split_mode === 'custom' ? v.custom_splits : null,
+        is_active: v.is_active,
+        last_materialized_date: existing?.last_materialized_date ?? null,
+        created_by: existing?.created_by ?? 'demo',
+        created_at: existing?.created_at ?? now,
+        updated_at: existing ? now : null,
+      }
+      const nextBills = existing
+        ? target.recurringBills.map((b) => (b.id === v.id ? saved : b))
+        : [...target.recurringBills, saved]
+      const act: HouseholdActivity = {
+        id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+        household_id: v.household_id,
+        actor_member_id: DEMO_MEMBER_ID,
+        actor_name: 'You',
+        action: existing ? 'recurring_bill_updated' : 'recurring_bill_created',
+        entity_type: 'recurring_bill',
+        entity_id: id,
+        summary: existing
+          ? `Updated recurring bill "${saved.description}" (${saved.amount} · ${saved.cadence})`
+          : `Added recurring bill "${saved.description}" (${saved.amount} · ${saved.cadence})`,
+        metadata: { amount: saved.amount, cadence: saved.cadence, split_mode: saved.split_mode },
+        created_at: now,
+      }
+      return {
+        households: {
+          ...s.households,
+          [v.household_id]: {
+            ...target,
+            recurringBills: nextBills,
+            activity: [act, ...target.activity],
+          },
+        },
+      }
+    })
+    return id
+  },
+
+  deleteHouseholdRecurringBill: ({ id, householdId }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    const bill = target.recurringBills.find((b) => b.id === id)
+    if (!bill) return s
+    const now = new Date().toISOString()
+    const act: HouseholdActivity = {
+      id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+      household_id: householdId,
+      actor_member_id: DEMO_MEMBER_ID,
+      actor_name: 'You',
+      action: 'recurring_bill_deleted',
+      entity_type: 'recurring_bill',
+      entity_id: id,
+      summary: `Deleted recurring bill "${bill.description}"`,
+      metadata: { amount: bill.amount, cadence: bill.cadence },
+      created_at: now,
+    }
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          recurringBills: target.recurringBills.filter((b) => b.id !== id),
+          activity: [act, ...target.activity],
+        },
+      },
+    }
+  }),
+
+  materializeHouseholdRecurringBills: ({ householdId, today = new Date() }) => {
+    const target = get().households[householdId]
+    if (!target || target.household.status !== 'active') return 0
+    const activeMembers = target.members.filter((m) => m.status === 'active')
+    const activeIds = new Set(activeMembers.map((m) => m.id))
+    const due = getDueHouseholdBills(target.recurringBills, activeIds, today)
+    if (due.totalDueCount === 0) return 0
+
+    const now = new Date().toISOString()
+    const freshGrace = new Date(Date.now() + 7 * 60 * 1000).toISOString()
+    const newExpenses: SharedExpense[] = []
+    const lastDates = new Map<string, string>()
+
+    for (const item of due.items) {
+      const splits = computeRecurringBillSplits(item.bill, activeMembers)
+      for (const date of item.dueDates) {
+        newExpenses.push({
+          id: `demo-e-${crypto.randomUUID().slice(0, 8)}`,
+          household_id: householdId,
+          paid_by: item.bill.paid_by,
+          amount: item.bill.amount,
+          description: item.bill.description,
+          category: item.bill.category,
+          expense_date: date,
+          notes: item.bill.notes,
+          payment_method: item.bill.payment_method,
+          receipt_path: null,
+          grace_until: freshGrace,
+          updated_at: null,
+          updated_by: null,
+          created_by: 'demo',
+          created_at: now,
+          splits,
+        })
+      }
+      lastDates.set(item.bill.id, item.dueDates[item.dueDates.length - 1])
+    }
+
+    set((s) => {
+      const current = s.households[householdId]
+      if (!current) return s
+      const nextExpenses = [...newExpenses, ...current.expenses].sort((a, b) =>
+        b.expense_date.localeCompare(a.expense_date),
+      )
+      const act: HouseholdActivity = {
+        id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+        household_id: householdId,
+        actor_member_id: DEMO_MEMBER_ID,
+        actor_name: 'You',
+        action: 'recurring_bills_materialized',
+        entity_type: 'recurring_bill',
+        entity_id: householdId,
+        summary: `Logged ${due.totalDueCount} due recurring bill(s)`,
+        metadata: { count: due.totalDueCount },
+        created_at: now,
+      }
+      return {
+        households: {
+          ...s.households,
+          [householdId]: {
+            ...current,
+            expenses: nextExpenses,
+            recurringBills: current.recurringBills.map((b) =>
+              lastDates.has(b.id)
+                ? { ...b, last_materialized_date: lastDates.get(b.id)!, updated_at: now }
+                : b,
+            ),
+            activity: [act, ...current.activity],
+          },
+        },
+      }
+    })
+    return due.totalDueCount
   },
 
   deleteHousehold: (householdId) => set((s) => {

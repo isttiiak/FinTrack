@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, Download, FileText, Lock, Plus, Settings, Share2 } from 'lucide-react'
+import { ArrowLeft, CalendarClock, Download, FileText, Lock, Plus, Settings, Share2 } from 'lucide-react'
 import ErrorBanner from '@/components/common/ErrorBanner'
 import { SkeletonList } from '@/components/common/SkeletonCard'
 import ActionNeededBanner from '@/components/household/ActionNeededBanner'
@@ -21,6 +21,7 @@ import {
   isHouseholdSchemaMissing,
   useDeleteSharedExpense,
   useHouseholdDetail,
+  useMaterializeHouseholdRecurringBills,
   useMyMembership,
 } from '@/hooks/useHousehold'
 import {
@@ -30,6 +31,7 @@ import {
   suggestSettlements,
 } from '@/lib/household'
 import { exportHouseholdCsv } from '@/lib/householdExport'
+import { getDueHouseholdBills } from '@/lib/householdRecurring'
 import { useConfirmStore } from '@/stores/confirmStore'
 import { useUIStore } from '@/stores/uiStore'
 import { fadeUp } from '@/lib/animations'
@@ -57,6 +59,7 @@ export default function HouseholdDetailPage() {
   const [showReport, setShowReport] = useState(false)
 
   const { mutateAsync: deleteExpense } = useDeleteSharedExpense()
+  const { mutateAsync: materializeBills, isPending: materializing } = useMaterializeHouseholdRecurringBills()
   const confirm = useConfirmStore((s) => s.confirm)
   const addToast = useUIStore((s) => s.addToast)
 
@@ -70,6 +73,14 @@ export default function HouseholdDetailPage() {
     () => (detail ? detail.members.filter((m) => m.status === 'active') : []),
     [detail],
   )
+
+  const dueRecurring = useMemo(() => {
+    if (!detail || isDisabled) return { totalDueCount: 0, items: [] }
+    return getDueHouseholdBills(
+      detail.recurringBills ?? [],
+      new Set(activeMembers.map((m) => m.id)),
+    )
+  }, [detail, activeMembers, isDisabled])
 
   const { balances, suggestions } = useMemo(() => {
     if (!detail) return { balances: new Map<string, number>(), suggestions: [] }
@@ -227,6 +238,53 @@ export default function HouseholdDetailPage() {
             isDisabled={isDisabled}
             onPayRequest={(initial) => setSettleModal({ initial })}
           />
+
+          {!isDisabled && dueRecurring.totalDueCount > 0 && (
+            <div className="hh-recurring-banner" role="region" aria-label="Due recurring bills">
+              <div className="hh-recurring-banner-info">
+                <span className="hh-recurring-banner-title">
+                  <CalendarClock size={15} />
+                  <span>
+                    {dueRecurring.totalDueCount} due recurring bill{dueRecurring.totalDueCount === 1 ? '' : 's'}
+                  </span>
+                </span>
+                <span className="hh-note">
+                  {dueRecurring.items
+                    .map(({ bill, dueDates }) =>
+                      `${bill.description} (${formatMoney(bill.amount, detail.household.currency)}${dueDates.length > 1 ? ` ×${dueDates.length}` : ''})`,
+                    )
+                    .join(' · ')}
+                </span>
+              </div>
+              <div className="hh-inline hh-inline-wrap">
+                {isAdmin ? (
+                  <>
+                    <Link
+                      to="/household/$householdId/settings"
+                      params={{ householdId: detail.household.id }}
+                      className="hh-ghost-btn"
+                      style={{ padding: '6px 11px', fontSize: 12 }}
+                    >
+                      Manage
+                    </Link>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      style={{ padding: '6px 12px', fontSize: 12 }}
+                      disabled={materializing}
+                      onClick={() => materializeBills({ household_id: detail.household.id })}
+                    >
+                      {materializing
+                        ? 'Logging…'
+                        : `Log ${dueRecurring.totalDueCount} due bill${dueRecurring.totalDueCount === 1 ? '' : 's'}`}
+                    </button>
+                  </>
+                ) : (
+                  <span className="hh-note">An admin can log these due bills.</span>
+                )}
+              </div>
+            </div>
+          )}
 
           <BalanceSummary
             household={detail.household}

@@ -4,9 +4,13 @@ import { motion } from 'framer-motion'
 import {
   Archive,
   ArrowLeft,
+  CalendarClock,
   Check,
   Lock,
   LogOut,
+  Pause,
+  Pencil,
+  Play,
   Plus,
   RotateCcw,
   Shield,
@@ -17,6 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import ErrorBanner from '@/components/common/ErrorBanner'
+import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { SkeletonList } from '@/components/common/SkeletonCard'
 import {
   isHouseholdSchemaMissing,
@@ -26,12 +31,15 @@ import {
   useDeleteHousehold,
   useDeleteHouseholdCategory,
   useDeleteHouseholdPaymentMethod,
+  useDeleteHouseholdRecurringBill,
   useHouseholdDetail,
   useLeaveHousehold,
   useMyMembership,
   useRemoveMember,
+  useSaveHouseholdRecurringBill,
   useSetHouseholdStatus,
   useSetMemberRole,
+  useSetMemberSplitWeight,
   useTransferOwnership,
   useUnlinkPlaceholder,
   useUpdateHouseholdSettings,
@@ -44,13 +52,18 @@ import {
   formatMoney,
 } from '@/lib/household'
 import { HOUSEHOLD_ACCENT_COLORS, MEMBER_COLORS } from '@/lib/householdColors'
+import { getNextOccurrence } from '@/lib/recurring'
 import { useConfirmStore } from '@/stores/confirmStore'
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
 import { fadeUp } from '@/lib/animations'
+import { formatDate, round2, toISODateString } from '@/lib/utils'
+import type { RecurringCadence } from '@/lib/constants'
 import type {
   HouseholdDetail,
   HouseholdMember,
+  HouseholdRecurringBill,
   HouseholdRole,
+  RecurringBillSplitMode,
   WhoCanLogForOthers,
 } from '@/types/household.types'
 import '@/components/household/Household.css'
@@ -97,7 +110,7 @@ export default function HouseholdSettingsPage() {
 
       {detail && (
         <SettingsBody
-          key={`${detail.household.id}-${detail.household.status}-${myMember?.id ?? 'none'}-${detail.household.name}-${detail.household.color_hex}-${detail.household.monthly_budget ?? ''}-${myMember?.name ?? ''}-${myMember?.color_hex ?? ''}-${myMember?.payout_info ?? ''}`}
+          key={`${detail.household.id}-${detail.household.status}-${myMember?.id ?? 'none'}-${detail.household.name}-${detail.household.color_hex}-${detail.household.monthly_budget ?? ''}-${myMember?.name ?? ''}-${myMember?.color_hex ?? ''}-${myMember?.payout_info ?? ''}-${detail.members.map((m) => `${m.id}:${m.default_split_weight}`).join(',')}`}
           detail={detail}
           myMember={myMember}
           meId={memberId}
@@ -178,9 +191,169 @@ function SettingsBody({
   const { mutateAsync: removeMember } = useRemoveMember()
   const { mutateAsync: unlinkMember } = useUnlinkPlaceholder()
   const { mutateAsync: setMemberRole } = useSetMemberRole()
+  const { mutateAsync: setMemberWeight, isPending: savingWeight } = useSetMemberSplitWeight()
+  const { mutateAsync: saveRecurringBill, isPending: savingBill } = useSaveHouseholdRecurringBill()
+  const { mutateAsync: deleteRecurringBill } = useDeleteHouseholdRecurringBill()
   const { mutateAsync: transferOwnership, isPending: transferring } = useTransferOwnership()
   const { mutateAsync: setStatus, isPending: changingStatus } = useSetHouseholdStatus()
   const { mutateAsync: deleteHousehold, isPending: deleting } = useDeleteHousehold()
+
+  // Member default split weight drafts
+  const [weightDrafts, setWeightDrafts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(activeMembers.map((m) => [m.id, String(m.default_split_weight ?? 1)])),
+  )
+
+  // Recurring bills state
+  const [showBillForm, setShowBillForm] = useState(false)
+  const [editingBillId, setEditingBillId] = useState<string | null>(null)
+  const [billDesc, setBillDesc] = useState('')
+  const [billAmount, setBillAmount] = useState<number | undefined>(undefined)
+  const [billPaidBy, setBillPaidBy] = useState(meId ?? activeMembers[0]?.id ?? '')
+  const [billCategory, setBillCategory] = useState('')
+  const [billMethod, setBillMethod] = useState('')
+  const [billNotes, setBillNotes] = useState('')
+  const [billCadence, setBillCadence] = useState<RecurringCadence>('Monthly')
+  const [billStartDate, setBillStartDate] = useState(() => toISODateString(new Date()))
+  const [billEndDate, setBillEndDate] = useState('')
+  const [billSplitMode, setBillSplitMode] = useState<RecurringBillSplitMode>('equal')
+  const [billCustomSplits, setBillCustomSplits] = useState<Record<string, string>>({})
+  const [billIsActive, setBillIsActive] = useState(true)
+  const [billError, setBillError] = useState('')
+
+  function resetBillForm() {
+    setEditingBillId(null)
+    setBillDesc('')
+    setBillAmount(undefined)
+    setBillPaidBy(meId ?? activeMembers[0]?.id ?? '')
+    setBillCategory('')
+    setBillMethod('')
+    setBillNotes('')
+    setBillCadence('Monthly')
+    setBillStartDate(toISODateString(new Date()))
+    setBillEndDate('')
+    setBillSplitMode('equal')
+    setBillCustomSplits({})
+    setBillIsActive(true)
+    setBillError('')
+  }
+
+  function openEditBill(b: HouseholdRecurringBill) {
+    setEditingBillId(b.id)
+    setBillDesc(b.description)
+    setBillAmount(b.amount)
+    setBillPaidBy(b.paid_by)
+    setBillCategory(b.category ?? '')
+    setBillMethod(b.payment_method ?? '')
+    setBillNotes(b.notes ?? '')
+    setBillCadence(b.cadence)
+    setBillStartDate(b.start_date)
+    setBillEndDate(b.end_date ?? '')
+    setBillSplitMode(b.split_mode)
+    setBillCustomSplits(
+      Object.fromEntries((b.custom_splits ?? []).map((s) => [s.member_id, String(s.share)])),
+    )
+    setBillIsActive(b.is_active)
+    setBillError('')
+    setShowBillForm(true)
+  }
+
+  async function handleSaveBill(e: React.FormEvent) {
+    e.preventDefault()
+    if (isDisabled) return
+    const amt = typeof billAmount === 'number' && !Number.isNaN(billAmount) ? round2(billAmount) : 0
+    if (!billDesc.trim()) { setBillError('Add a description'); return }
+    if (amt <= 0) { setBillError('Enter an amount greater than 0'); return }
+    if (!billPaidBy) { setBillError('Select who pays'); return }
+    if (!billStartDate) { setBillError('Select a start date'); return }
+    if (billEndDate && billEndDate < billStartDate) {
+      setBillError('End date cannot be before start date')
+      return
+    }
+    let customSplitsPayload = null
+    if (billSplitMode === 'custom') {
+      const rows = activeMembers
+        .map((m) => ({ member_id: m.id, share: round2(Number(billCustomSplits[m.id]) || 0) }))
+        .filter((s) => s.share > 0)
+      const total = round2(rows.reduce((sum, s) => sum + s.share, 0))
+      if (rows.length === 0 || total !== amt) {
+        setBillError(`Custom split shares must add up to ${formatMoney(amt, h.currency)}`)
+        return
+      }
+      customSplitsPayload = rows
+    }
+    setBillError('')
+    try {
+      await saveRecurringBill({
+        id: editingBillId ?? undefined,
+        household_id: h.id,
+        paid_by: billPaidBy,
+        amount: amt,
+        description: billDesc.trim(),
+        category: billCategory || null,
+        payment_method: billMethod || null,
+        notes: billNotes.trim() || null,
+        cadence: billCadence,
+        start_date: billStartDate,
+        end_date: billEndDate || null,
+        split_mode: billSplitMode,
+        custom_splits: customSplitsPayload,
+        is_active: billIsActive,
+      })
+      resetBillForm()
+      setShowBillForm(false)
+    } catch {
+      // Toast handled by hook
+    }
+  }
+
+  async function handleToggleBillActive(b: HouseholdRecurringBill) {
+    try {
+      await saveRecurringBill({
+        id: b.id,
+        household_id: h.id,
+        paid_by: b.paid_by,
+        amount: b.amount,
+        description: b.description,
+        category: b.category,
+        payment_method: b.payment_method,
+        notes: b.notes,
+        cadence: b.cadence,
+        start_date: b.start_date,
+        end_date: b.end_date,
+        split_mode: b.split_mode,
+        custom_splits: b.custom_splits,
+        is_active: !b.is_active,
+      })
+    } catch {
+      // Toast handled by hook
+    }
+  }
+
+  async function handleDeleteBill(b: HouseholdRecurringBill) {
+    const ok = await confirm({
+      title: `Delete recurring bill "${b.description}"?`,
+      description: 'Future occurrences will stop being suggested. Previously logged expenses stay intact.',
+      itemName: b.description,
+      confirmLabel: 'Delete bill',
+    })
+    if (!ok) return
+    try {
+      await deleteRecurringBill({ id: b.id, household_id: h.id })
+    } catch {
+      // Toast handled by hook
+    }
+  }
+
+  async function handleSaveWeight(m: HouseholdMember) {
+    const raw = weightDrafts[m.id] ?? String(m.default_split_weight ?? 1)
+    const parsed = Number(raw)
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) return
+    try {
+      await setMemberWeight({ household_id: h.id, member_id: m.id, weight: round2(parsed) })
+    } catch {
+      // Toast handled by hook
+    }
+  }
 
   const balances = useMemo(
     () => computeBalances(detail.members.map((m) => m.id), detail.expenses, detail.settlements),
@@ -686,11 +859,18 @@ function SettingsBody({
           {/* Members & Role Management */}
           <div className="hh-panel">
             <h2 className="hh-panel-title">Members & Roles</h2>
+            <p className="hh-note">
+              Default split weights are used by &ldquo;By Shares&rdquo; splits on future expenses; past expenses are unchanged.
+            </p>
             <div className="hh-list">
               {activeMembers.map((m) => {
                 const canRemove = !isDisabled && canRemoveHouseholdMember(myRole, meId, m)
                 const canToggleAdmin = !isDisabled && canManageHouseholdRoles(myRole) && m.role !== 'owner' && m.user_id !== null
                 const canUnlink = !isDisabled && isAdmin && m.role === 'member' && m.user_id !== null
+                const weightStr = weightDrafts[m.id] ?? String(m.default_split_weight ?? 1)
+                const parsedWeight = Number(weightStr)
+                const weightValid = Number.isFinite(parsedWeight) && parsedWeight >= 0 && parsedWeight <= 100
+                const weightDirty = weightValid && round2(parsedWeight) !== round2(Number(m.default_split_weight ?? 1))
 
                 return (
                   <div key={m.id} className="hh-member">
@@ -703,6 +883,33 @@ function SettingsBody({
                     </span>
 
                     <div className="hh-inline hh-inline-wrap">
+                      <div className="hh-weight-control">
+                        <label htmlFor={`wt-${m.id}`}>Weight</label>
+                        <input
+                          id={`wt-${m.id}`}
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.25"
+                          className="hh-input hh-weight-input"
+                          value={weightStr}
+                          disabled={isDisabled}
+                          onChange={(e) => setWeightDrafts((d) => ({ ...d, [m.id]: e.target.value }))}
+                          aria-label={`${m.name}'s default split weight`}
+                        />
+                        <span>x</span>
+                        {!isDisabled && weightDirty && (
+                          <button
+                            type="button"
+                            className="hh-ghost-btn"
+                            style={{ padding: '4px 8px', fontSize: 11 }}
+                            disabled={savingWeight}
+                            onClick={() => handleSaveWeight(m)}
+                          >
+                            Save
+                          </button>
+                        )}
+                      </div>
                       {canToggleAdmin && (
                         <button type="button" className="hh-ghost-btn" onClick={() => handleToggleRole(m)}>
                           <Shield size={13} /> {m.role === 'admin' ? 'Demote' : 'Make admin'}
@@ -738,6 +945,300 @@ function SettingsBody({
                   <UserPlus size={14} /> Add
                 </button>
               </form>
+            )}
+          </div>
+
+          {/* Recurring Shared Bills */}
+          <div className="hh-panel">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+              <h2 className="hh-panel-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                <CalendarClock size={16} /> Recurring Shared Bills
+              </h2>
+              {!isDisabled && (
+                <button
+                  type="button"
+                  className="hh-ghost-btn"
+                  onClick={() => {
+                    if (showBillForm) {
+                      resetBillForm()
+                      setShowBillForm(false)
+                    } else {
+                      resetBillForm()
+                      setShowBillForm(true)
+                    }
+                  }}
+                >
+                  {showBillForm ? <><X size={13} /> Close</> : <><Plus size={13} /> Add bill</>}
+                </button>
+              )}
+            </div>
+            <p className="hh-note">
+              Configure repeating bills (Rent, WiFi, Utilities, Maid). When due, a banner on the workspace lets admins log them in one click.
+            </p>
+
+            {showBillForm && !isDisabled && (
+              <form className="hh-recurring-form" onSubmit={handleSaveBill}>
+                <div className="hh-two">
+                  <div className="hh-field">
+                    <label className="hh-label" htmlFor="rb-desc">Bill name</label>
+                    <input
+                      id="rb-desc"
+                      className="hh-input"
+                      placeholder="e.g. Monthly Rent, WiFi"
+                      value={billDesc}
+                      onChange={(e) => setBillDesc(e.target.value)}
+                      maxLength={120}
+                    />
+                  </div>
+                  <div className="hh-field">
+                    <label className="hh-label" htmlFor="rb-amount">Amount ({h.currency})</label>
+                    <SmartAmountInput
+                      id="rb-amount"
+                      className="hh-input"
+                      value={billAmount}
+                      onChange={setBillAmount}
+                      placeholder="0.00"
+                    />
+                  </div>
+                </div>
+
+                <div className="hh-two">
+                  <div className="hh-field">
+                    <label className="hh-label" htmlFor="rb-payer">Paid by</label>
+                    <select
+                      id="rb-payer"
+                      className="hh-input"
+                      value={billPaidBy}
+                      onChange={(e) => setBillPaidBy(e.target.value)}
+                    >
+                      {activeMembers.map((m) => (
+                        <option key={m.id} value={m.id}>{m.name}{m.id === meId ? ' (you)' : ''}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="hh-field">
+                    <label className="hh-label" htmlFor="rb-cadence">Cadence</label>
+                    <select
+                      id="rb-cadence"
+                      className="hh-input"
+                      value={billCadence}
+                      onChange={(e) => setBillCadence(e.target.value as RecurringCadence)}
+                    >
+                      <option value="Weekly">Weekly</option>
+                      <option value="Monthly">Monthly</option>
+                      <option value="Yearly">Yearly</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="hh-two">
+                  <div className="hh-field">
+                    <label className="hh-label" htmlFor="rb-start">Start date</label>
+                    <input
+                      id="rb-start"
+                      type="date"
+                      className="hh-input"
+                      value={billStartDate}
+                      onChange={(e) => setBillStartDate(e.target.value)}
+                    />
+                  </div>
+                  <div className="hh-field">
+                    <label className="hh-label" htmlFor="rb-end">End date (optional)</label>
+                    <input
+                      id="rb-end"
+                      type="date"
+                      className="hh-input"
+                      value={billEndDate}
+                      onChange={(e) => setBillEndDate(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="hh-two">
+                  <div className="hh-field">
+                    <label className="hh-label" htmlFor="rb-cat">Category</label>
+                    <select
+                      id="rb-cat"
+                      className="hh-input"
+                      value={billCategory}
+                      onChange={(e) => setBillCategory(e.target.value)}
+                    >
+                      <option value="">—</option>
+                      {detail.categories.map((c) => (
+                        <option key={c.id} value={c.name}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="hh-field">
+                    <label className="hh-label" htmlFor="rb-pm">Payment method</label>
+                    <select
+                      id="rb-pm"
+                      className="hh-input"
+                      value={billMethod}
+                      onChange={(e) => setBillMethod(e.target.value)}
+                    >
+                      <option value="">—</option>
+                      {detail.paymentMethods.map((pm) => (
+                        <option key={pm.id} value={pm.name}>{pm.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="hh-field">
+                  <span className="hh-label">Split mode</span>
+                  <div className="hh-seg">
+                    <button
+                      type="button"
+                      className={billSplitMode === 'equal' ? 'hh-seg-active' : ''}
+                      onClick={() => setBillSplitMode('equal')}
+                    >
+                      Equally
+                    </button>
+                    <button
+                      type="button"
+                      className={billSplitMode === 'weights' ? 'hh-seg-active' : ''}
+                      onClick={() => setBillSplitMode('weights')}
+                    >
+                      By member weights
+                    </button>
+                    <button
+                      type="button"
+                      className={billSplitMode === 'custom' ? 'hh-seg-active' : ''}
+                      onClick={() => setBillSplitMode('custom')}
+                    >
+                      Custom amounts
+                    </button>
+                  </div>
+                </div>
+
+                {billSplitMode === 'custom' && (
+                  <div className="hh-field">
+                    {activeMembers.map((m) => (
+                      <div key={m.id} className="hh-split-row">
+                        <label>
+                          <span className="hh-member-dot" style={{ background: m.color_hex }} />
+                          <span>{m.name}</span>
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          className="hh-input hh-split-share"
+                          placeholder="0"
+                          value={billCustomSplits[m.id] ?? ''}
+                          onChange={(e) => setBillCustomSplits((prev) => ({ ...prev, [m.id]: e.target.value }))}
+                          aria-label={`${m.name}'s recurring bill share`}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="hh-field">
+                  <label className="hh-label" htmlFor="rb-notes">Notes (optional)</label>
+                  <input
+                    id="rb-notes"
+                    className="hh-input"
+                    value={billNotes}
+                    onChange={(e) => setBillNotes(e.target.value)}
+                    maxLength={160}
+                  />
+                </div>
+
+                <label className="hh-check-row">
+                  <input
+                    type="checkbox"
+                    checked={billIsActive}
+                    onChange={(e) => setBillIsActive(e.target.checked)}
+                  />
+                  <span>Active</span>
+                </label>
+
+                {billError && <p className="hh-error">{billError}</p>}
+
+                <div className="hh-actions">
+                  <button
+                    type="button"
+                    className="hh-ghost-btn"
+                    onClick={() => {
+                      resetBillForm()
+                      setShowBillForm(false)
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button className="btn-primary" disabled={savingBill}>
+                    {savingBill ? 'Saving…' : editingBillId ? 'Save changes' : 'Add recurring bill'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {(detail.recurringBills ?? []).length === 0 ? (
+              <p className="hh-note">No recurring bills configured yet.</p>
+            ) : (
+              <div className="hh-list">
+                {(detail.recurringBills ?? []).map((b) => {
+                  const payer = detail.members.find((m) => m.id === b.paid_by)
+                  const nextDate = b.is_active ? getNextOccurrence(b, new Date()) : null
+                  const modeLabel =
+                    b.split_mode === 'weights'
+                      ? 'By weights'
+                      : b.split_mode === 'custom'
+                        ? 'Custom'
+                        : 'Equally'
+                  return (
+                    <div key={b.id} className="hh-recurring-row">
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <strong style={{ fontSize: 13 }}>{b.description}</strong>
+                          <span className="hh-badge">{formatMoney(b.amount, h.currency)}</span>
+                          <span className="hh-badge">{b.cadence}</span>
+                          <span className="hh-badge">{modeLabel}</span>
+                          {!b.is_active && <span className="hh-badge hh-badge-closed">Paused</span>}
+                        </div>
+                        <span className="hh-note" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                          {payer && <span className="hh-member-dot" style={{ background: payer.color_hex }} />}
+                          <span>{payer?.name ?? 'Member'} pays</span>
+                          {b.category && <span>· {b.category}</span>}
+                          {nextDate && <span>· Next: {formatDate(nextDate)}</span>}
+                        </span>
+                      </div>
+
+                      {!isDisabled && (
+                        <div className="hh-inline hh-inline-wrap">
+                          <button
+                            type="button"
+                            className="hh-ghost-btn"
+                            style={{ padding: '5px 9px', fontSize: 12 }}
+                            onClick={() => handleToggleBillActive(b)}
+                            title={b.is_active ? 'Pause bill' : 'Resume bill'}
+                          >
+                            {b.is_active ? <><Pause size={12} /> Pause</> : <><Play size={12} /> Resume</>}
+                          </button>
+                          <button
+                            type="button"
+                            className="hh-ghost-btn"
+                            style={{ padding: '5px 9px', fontSize: 12 }}
+                            onClick={() => openEditBill(b)}
+                          >
+                            <Pencil size={12} /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="hh-ghost-btn hh-danger"
+                            style={{ padding: '5px 9px', fontSize: 12 }}
+                            onClick={() => handleDeleteBill(b)}
+                          >
+                            <Trash2 size={12} /> Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
             )}
           </div>
         </>

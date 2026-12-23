@@ -4,12 +4,20 @@ import {
   Ban,
   Check,
   Clock,
+  Copy,
+  MessageCircle,
   Send,
   ShieldAlert,
   X,
 } from 'lucide-react'
+import { ReceiptPreviewThumb } from '@/components/common/ReceiptUploader'
 import { formatDate, getActiveCurrency, relativeTime } from '@/lib/utils'
 import { formatMoney } from '@/lib/household'
+import {
+  buildPaymentNudgeText,
+  buildWhatsAppUrl,
+  getHouseholdShareUrl,
+} from '@/lib/householdShareText'
 import {
   buildPersonalTxnFromSettlement,
   canSyncSettlementToPersonal,
@@ -30,6 +38,7 @@ import { useLinkedPersonalTransaction, useUpsertLinkedExpense } from '@/hooks/us
 import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
 import { useAuthStore } from '@/stores/authStore'
 import { useConfirmStore } from '@/stores/confirmStore'
+import { useUIStore } from '@/stores/uiStore'
 import type { SettleFormInitial } from './SettleForm'
 import type {
   Household,
@@ -62,6 +71,7 @@ export default function PaymentsPanel({
   onOpenRequestPayment,
 }: PaymentsPanelProps) {
   const confirm = useConfirmStore((s) => s.confirm)
+  const addToast = useUIStore((s) => s.addToast)
   const profileCurrency = useAuthStore((s) => s.profile?.currency)
   const activeCurrency = profileCurrency ?? getActiveCurrency()
   const isExpensesOnly = useIsExpensesOnly()
@@ -167,6 +177,17 @@ export default function PaymentsPanel({
     }
   }
 
+  async function handleCopyNudge(text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      addToast({ type: 'success', message: 'Payment nudge copied' })
+    } catch {
+      addToast({ type: 'info', message: 'Could not copy automatically' })
+    }
+  }
+
+  const shareUrl = getHouseholdShareUrl(household.id)
+
   const hasNothing =
     pendingRows.length === 0 &&
     openRequests.length === 0 &&
@@ -236,6 +257,11 @@ export default function PaymentsPanel({
                         {s.note ? ` · ${s.note}` : ''}
                         {' · Does not affect balances until verified'}
                       </span>
+                      {s.receipt_path && (
+                        <span style={{ marginTop: 6, display: 'inline-flex' }}>
+                          <ReceiptPreviewThumb path={s.receipt_path} compact label="Payment proof" />
+                        </span>
+                      )}
                     </span>
 
                     <span className="hh-row-right" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -333,11 +359,23 @@ export default function PaymentsPanel({
           <div className="hh-list">
             {openRequests.map((r) => {
               const fromMember = members.find((m) => m.id === r.from_member)
+              const toMember = members.find((m) => m.id === r.to_member)
               const canPay =
                 !isDisabled &&
                 (r.from_member === meId || (isAdmin && fromMember?.user_id === null))
               const canDecline = !isDisabled && r.from_member === meId
               const canCancel = !isDisabled && (r.to_member === meId || isAdmin)
+              const canNudge = r.to_member === meId || isAdmin
+              const nudgeText = buildPaymentNudgeText({
+                householdName: household.name,
+                currency: household.currency,
+                fromName: fromMember?.name ?? 'there',
+                toName: r.to_member === meId ? 'I' : (toMember?.name ?? 'Someone'),
+                amount: r.amount,
+                note: r.note,
+                payoutInfo: toMember?.payout_info,
+                householdUrl: shareUrl,
+              })
 
               return (
                 <div key={r.id} className="hh-row">
@@ -353,6 +391,29 @@ export default function PaymentsPanel({
                     </span>
                     <span className="hh-row-right" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <span className="hh-row-amount">{fmt(r.amount)}</span>
+                      {canNudge && (
+                        <>
+                          <a
+                            href={buildWhatsAppUrl(nudgeText)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hh-ghost-btn hh-whatsapp-btn"
+                            style={{ padding: '6px 10px', fontSize: 12 }}
+                            title="Send reminder on WhatsApp"
+                          >
+                            <MessageCircle size={13} /> WhatsApp
+                          </a>
+                          <button
+                            type="button"
+                            className="hh-ghost-btn"
+                            style={{ padding: '6px 10px', fontSize: 12 }}
+                            title="Copy reminder text"
+                            onClick={() => handleCopyNudge(nudgeText)}
+                          >
+                            <Copy size={13} /> Copy
+                          </button>
+                        </>
+                      )}
                       {canPay && (
                         <button
                           type="button"
@@ -435,6 +496,11 @@ export default function PaymentsPanel({
                         {s.reference_code ? ` · TrxID: ${s.reference_code}` : ''}
                         {s.note ? ` · ${s.note}` : ''}
                       </span>
+                      {s.receipt_path && (
+                        <span style={{ marginTop: 6, display: 'inline-flex' }}>
+                          <ReceiptPreviewThumb path={s.receipt_path} compact label="Payment proof" />
+                        </span>
+                      )}
                     </span>
 
                     <span className="hh-row-right" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

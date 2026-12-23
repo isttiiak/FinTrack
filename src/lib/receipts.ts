@@ -10,6 +10,7 @@ export const ALLOWED_RECEIPT_MIMES = [
 
 export type AllowedReceiptMime = (typeof ALLOWED_RECEIPT_MIMES)[number]
 export type ReceiptEntity = 'transactions' | 'ledger' | 'investments'
+export type HouseholdReceiptEntity = 'expenses' | 'settlements'
 
 export const RECEIPT_ACCEPT_ATTR = ALLOWED_RECEIPT_MIMES.join(',')
 
@@ -91,6 +92,24 @@ export function buildReceiptPath(
   return `${cleanUser}/${entity}/${cleanId}.${ext}`
 }
 
+export function buildHouseholdReceiptPath(
+  householdId: string,
+  entity: HouseholdReceiptEntity,
+  mime: string,
+  id: string = crypto.randomUUID(),
+): string {
+  const cleanHid = householdId.trim()
+  if (!cleanHid || cleanHid.includes('/') || cleanHid.includes('..')) {
+    throw new Error('Invalid household id for receipt path.')
+  }
+  const cleanId = id.trim()
+  if (!cleanId || cleanId.includes('/') || cleanId.includes('..')) {
+    throw new Error('Invalid receipt id.')
+  }
+  const ext = mimeToExtension(mime)
+  return `households/${cleanHid}/${entity}/${cleanId}.${ext}`
+}
+
 export function isPdfReceiptPath(path: string | null | undefined): boolean {
   return Boolean(path && path.toLowerCase().endsWith('.pdf'))
 }
@@ -119,6 +138,30 @@ export async function uploadReceipt(
   if (error) {
     if (/bucket not found/i.test(error.message)) {
       throw new Error('Receipts storage bucket not found. Run migration 023_receipt_storage.sql first.')
+    }
+    throw new Error(error.message)
+  }
+  return data?.path ?? path
+}
+
+export async function uploadHouseholdReceipt(
+  file: File,
+  householdId: string,
+  entity: HouseholdReceiptEntity,
+  client?: ReceiptStorageClient,
+): Promise<string> {
+  const validationError = validateReceiptFile(file)
+  if (validationError) throw new Error(validationError)
+
+  const path = buildHouseholdReceiptPath(householdId, entity, file.type)
+  const bucket = await getBucket(client)
+  const { data, error } = await bucket.upload(path, file, {
+    contentType: file.type,
+    upsert: false,
+  })
+  if (error) {
+    if (/bucket not found|row-level security/i.test(error.message)) {
+      throw new Error('Household receipts storage is not configured. Run migration 026_household_automations.sql first.')
     }
     throw new Error(error.message)
   }

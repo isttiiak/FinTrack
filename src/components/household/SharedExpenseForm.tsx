@@ -1,14 +1,18 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Lock, Plus, X } from 'lucide-react'
+import ReceiptUploader from '@/components/common/ReceiptUploader'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { scaleIn } from '@/lib/animations'
 import { round2, toISODateString, getActiveCurrency } from '@/lib/utils'
 import {
   canLogExpenseForOthers,
   formatMoney,
+  splitByPercentages,
+  splitByWeights,
   splitEqual,
 } from '@/lib/household'
+import { deleteReceipt } from '@/lib/receipts'
 import {
   buildPersonalTxnFromSharedExpense,
   getMyShare,
@@ -151,10 +155,36 @@ export default function SharedExpenseForm({
   const [customMethodDraft, setCustomMethodDraft] = useState('')
 
   const [notes, setNotes] = useState(editing?.notes ?? '')
-  const [mode, setMode] = useState<'equal' | 'custom'>(editing && !wasEqual(editing) ? 'custom' : 'equal')
+  const [receiptPath, setReceiptPath] = useState<string | null>(editing?.receipt_path ?? null)
+  const [mode, setMode] = useState<'equal' | 'shares' | 'percent' | 'custom'>(
+    editing && !wasEqual(editing) ? 'custom' : 'equal',
+  )
   const [included, setIncluded] = useState<Set<string>>(
     () => new Set(editing ? editing.splits.map((s) => s.member_id) : members.map((m) => m.id)),
   )
+  const [sharesDraft, setSharesDraft] = useState<Record<string, string>>(() =>
+    Object.fromEntries(members.map((m) => [m.id, String(m.default_split_weight ?? 1)])),
+  )
+  const [percentDraft, setPercentDraft] = useState<Record<string, string>>(() => {
+    const totalW = members.reduce((sum, m) => sum + Math.max(0, Number(m.default_split_weight ?? 1)), 0)
+    if (members.length === 0) return {}
+    if (totalW <= 0) {
+      const base = Math.floor(10000 / members.length)
+      const rem = 10000 - base * members.length
+      return Object.fromEntries(
+        members.map((m, i) => [m.id, String((base + (i < rem ? 1 : 0)) / 100)]),
+      )
+    }
+    const raw = members.map((m, i) => {
+      const exact = (10000 * Math.max(0, Number(m.default_split_weight ?? 1))) / totalW
+      const fl = Math.floor(exact)
+      return { id: m.id, i, bp: fl, frac: exact - fl }
+    })
+    const left = 10000 - raw.reduce((s, r) => s + r.bp, 0)
+    const sorted = [...raw].sort((a, b) => (Math.abs(b.frac - a.frac) > 1e-12 ? b.frac - a.frac : a.i - b.i))
+    for (let k = 0; k < left; k++) sorted[k % sorted.length].bp += 1
+    return Object.fromEntries(raw.map((r) => [r.id, String(r.bp / 100)]))
+  })
   const [custom, setCustom] = useState<Record<string, string>>(
     () => Object.fromEntries((editing?.splits ?? []).map((s) => [s.member_id, String(s.share)])),
   )
@@ -174,15 +204,55 @@ export default function SharedExpenseForm({
       const shares = splitEqual(amountNum, ids.length)
       return ids.map((member_id, i) => ({ member_id, share: shares[i] }))
     }
+    if (mode === 'shares') {
+      return splitByWeights(
+        amountNum,
+        members.map((m) => ({
+          member_id: m.id,
+          weight: Math.max(0, Number(sharesDraft[m.id]) || 0),
+        })),
+      )
+    }
+    if (mode === 'percent') {
+      return splitByPercentages(
+        amountNum,
+        members.map((m) => ({
+          member_id: m.id,
+          percent: Math.max(0, Number(percentDraft[m.id]) || 0),
+        })),
+      )
+    }
     return members
       .map((m) => ({ member_id: m.id, share: round2(Number(custom[m.id]) || 0) }))
       .filter((s) => s.share > 0)
-  }, [mode, members, included, custom, amountNum])
+  }, [mode, members, included, sharesDraft, percentDraft, custom, amountNum])
 
-  const hasNegativeCustom = mode === 'custom' && members.some((m) => {
-    const raw = custom[m.id]
-    return raw !== undefined && raw !== '' && Number(raw) < 0
-  })
+  const hasNegativeCustom =
+    (mode === 'custom' &&
+      members.some((m) => {
+        const raw = custom[m.id]
+        return raw !== undefined && raw !== '' && Number(raw) < 0
+      })) ||
+    (mode === 'shares' &&
+      members.some((m) => {
+        const raw = sharesDraft[m.id]
+        return raw !== undefined && raw !== '' && Number(raw) < 0
+      })) ||
+    (mode === 'percent' &&
+      members.some((m) => {
+        const raw = percentDraft[m.id]
+        return raw !== undefined && raw !== '' && Number(raw) < 0
+      }))
+
+  const totalSharesWeight = useMemo(
+    () => round2(members.reduce((sum, m) => sum + Math.max(0, Number(sharesDraft[m.id]) || 0), 0)),
+    [members, sharesDraft],
+  )
+  const totalPercent = useMemo(
+    () => round2(members.reduce((sum, m) => sum + Math.max(0, Number(percentDraft[m.id]) || 0), 0)),
+    [members, percentDraft],
+  )
+  const percentRemaining = round2(100 - totalPercent)
 
   const assigned = round2(splits.reduce((sum, s) => sum + s.share, 0))
   const remaining = round2(amountNum - assigned)
@@ -202,7 +272,11 @@ export default function SharedExpenseForm({
   else if (amountNum <= 0) error = 'Enter an amount greater than 0'
   else if (amountNum > 9999999999.99) error = 'Amount is too large'
   else if (!date.trim()) error = 'Date is required'
-  else if (hasNegativeCustom) error = 'Custom split amounts cannot be negative'
+  else if (hasNegativeCustom) error = 'Split values cannot be negative'
+  else if (mode === 'shares' && totalSharesWeight <= 0) error = 'Enter at least one share weight greater than 0'
+  else if (mode === 'percent' && Math.abs(percentRemaining) > 0.01) {
+    error = percentRemaining > 0 ? `${percentRemaining}% still unassigned` : `Percentages are ${round2(-percentRemaining)}% over 100%`
+  }
   else if (splits.length === 0) error = 'Pick at least one person to split with'
   else if (remaining !== 0) error = remaining > 0 ? `${fmt(remaining)} still unassigned` : `Shares are ${fmt(-remaining)} over the amount`
 
@@ -264,6 +338,8 @@ export default function SharedExpenseForm({
     setSubmitted(true)
     if (error) return
     try {
+      const prevReceipt = editing?.receipt_path ?? null
+      const clearingReceipt = Boolean(prevReceipt && !receiptPath)
       const savedId = await save({
         id: editing?.id,
         household_id: household.id,
@@ -274,8 +350,13 @@ export default function SharedExpenseForm({
         expense_date: date,
         notes: notes.trim() || null,
         payment_method: paymentMethod || null,
+        receipt_path: receiptPath,
+        clear_receipt: clearingReceipt,
         splits,
       })
+      if (prevReceipt && prevReceipt !== receiptPath) {
+        deleteReceipt(prevReceipt).catch(() => {})
+      }
       if (paymentMethod) {
         setLastHouseholdPaymentMethod(household.id, paymentMethod)
       }
@@ -495,7 +576,7 @@ export default function SharedExpenseForm({
 
           <div className="hh-field">
             <span className="hh-label">Split</span>
-            <div className="hh-seg">
+            <div className="hh-seg hh-seg-4">
               <button
                 type="button"
                 className={mode === 'equal' ? 'hh-seg-active' : ''}
@@ -505,10 +586,24 @@ export default function SharedExpenseForm({
               </button>
               <button
                 type="button"
+                className={mode === 'shares' ? 'hh-seg-active' : ''}
+                onClick={() => setMode('shares')}
+              >
+                By Shares
+              </button>
+              <button
+                type="button"
+                className={mode === 'percent' ? 'hh-seg-active' : ''}
+                onClick={() => setMode('percent')}
+              >
+                Percentages (%)
+              </button>
+              <button
+                type="button"
                 className={mode === 'custom' ? 'hh-seg-active' : ''}
                 onClick={switchToCustom}
               >
-                Custom amounts
+                Custom
               </button>
             </div>
             <div>
@@ -524,6 +619,52 @@ export default function SharedExpenseForm({
                           <span>{m.name}{m.id === meId && ' (you)'}</span>
                         </label>
                         <span className="hh-split-amt">{share !== undefined ? fmt(share) : '—'}</span>
+                      </>
+                    ) : mode === 'shares' ? (
+                      <>
+                        <label>
+                          <span className="hh-member-dot" style={{ background: m.color_hex }} />
+                          <span>{m.name}{m.id === meId && ' (you)'}</span>
+                        </label>
+                        <span className="hh-split-amt hh-split-preview">
+                          {share !== undefined ? fmt(share) : '—'}
+                        </span>
+                        <input
+                          className="hh-input hh-split-share"
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="0.25"
+                          value={sharesDraft[m.id] ?? ''}
+                          onChange={(e) => setSharesDraft((d) => ({ ...d, [m.id]: e.target.value }))}
+                          placeholder="1"
+                          aria-label={`${m.name}'s share weight`}
+                        />
+                      </>
+                    ) : mode === 'percent' ? (
+                      <>
+                        <label>
+                          <span className="hh-member-dot" style={{ background: m.color_hex }} />
+                          <span>{m.name}{m.id === meId && ' (you)'}</span>
+                        </label>
+                        <span className="hh-split-amt hh-split-preview">
+                          {share !== undefined ? fmt(share) : '—'}
+                        </span>
+                        <div className="hh-pct-input-wrap">
+                          <input
+                            className="hh-input hh-split-share"
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            max="100"
+                            step="any"
+                            value={percentDraft[m.id] ?? ''}
+                            onChange={(e) => setPercentDraft((d) => ({ ...d, [m.id]: e.target.value }))}
+                            placeholder="0"
+                            aria-label={`${m.name}'s percentage`}
+                          />
+                          <span className="hh-pct-suffix">%</span>
+                        </div>
                       </>
                     ) : (
                       <>
@@ -548,6 +689,22 @@ export default function SharedExpenseForm({
                 )
               })}
             </div>
+            {mode === 'shares' && (
+              <span className={`hh-remaining ${totalSharesWeight > 0 ? 'hh-pos' : 'hh-neg'}`}>
+                {totalSharesWeight > 0
+                  ? `Total shares: ${totalSharesWeight}x (pre-filled from member weights)`
+                  : 'Set at least one share weight above 0'}
+              </span>
+            )}
+            {mode === 'percent' && (
+              <span className={`hh-remaining ${Math.abs(percentRemaining) <= 0.01 ? 'hh-pos' : 'hh-neg'}`}>
+                {Math.abs(percentRemaining) <= 0.01
+                  ? 'Total: 100% ✓'
+                  : percentRemaining > 0
+                    ? `${percentRemaining}% left to assign`
+                    : `${round2(-percentRemaining)}% over 100%`}
+              </span>
+            )}
             {mode === 'custom' && amountNum > 0 && (
               <span className={`hh-remaining ${remaining === 0 ? 'hh-pos' : 'hh-neg'}`}>
                 {remaining === 0
@@ -565,6 +722,14 @@ export default function SharedExpenseForm({
             </label>
             <input id="hx-notes" className="hh-input" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
+
+          <ReceiptUploader
+            entity="expenses"
+            householdId={household.id}
+            value={receiptPath}
+            onChange={setReceiptPath}
+            label="Bill / receipt"
+          />
 
           {meId && myShare > 0 && (
             currencyOk ? (

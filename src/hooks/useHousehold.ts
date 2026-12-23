@@ -10,6 +10,7 @@ import { normalizeInviteCode } from '@/lib/householdInvite'
 import type {
   EditRequestStatus,
   ExpenseEditRequest,
+  ExpenseSplit,
   Household,
   HouseholdActivity,
   HouseholdCategory,
@@ -17,6 +18,8 @@ import type {
   HouseholdHubSummary,
   HouseholdMember,
   HouseholdPaymentMethod,
+  HouseholdRecurringBill,
+  HouseholdRecurringBillInput,
   HouseholdRole,
   HouseholdSettlement,
   HouseholdStatus,
@@ -217,6 +220,7 @@ export function useHouseholdDetail(householdId: string | null) {
         paymentRequests,
         editRequests,
         activity,
+        recurringBills,
       ] = await Promise.all([
         supabase.from('households').select('*').eq('id', id).single(),
         supabase.from('household_members').select('*').eq('household_id', id).order('created_at'),
@@ -245,6 +249,7 @@ export function useHouseholdDetail(householdId: string | null) {
         supabase.from('household_payment_requests').select('*').eq('household_id', id).order('created_at', { ascending: false }),
         supabase.from('household_expense_edit_requests').select('*').eq('household_id', id).order('created_at', { ascending: false }),
         supabase.from('household_activity_log').select('*').eq('household_id', id).order('created_at', { ascending: false }).limit(150),
+        supabase.from('household_recurring_bills').select('*').eq('household_id', id).order('created_at'),
       ])
       if (household.error) throw household.error
       if (members.error) throw members.error
@@ -273,6 +278,16 @@ export function useHouseholdDetail(householdId: string | null) {
         })),
         editRequests: (editRequests.data ?? []) as ExpenseEditRequest[],
         activity: (activity.data ?? []) as HouseholdActivity[],
+        recurringBills: ((recurringBills.data ?? []) as HouseholdRecurringBill[]).map((b) => ({
+          ...b,
+          amount: Number(b.amount),
+          custom_splits: Array.isArray(b.custom_splits)
+            ? (b.custom_splits as ExpenseSplit[]).map((s) => ({
+                member_id: s.member_id,
+                share: Number(s.share),
+              }))
+            : null,
+        })),
       }
     },
   })
@@ -662,6 +677,7 @@ export function useSaveSharedExpense() {
         p_splits: v.splits,
         p_payment_method: v.payment_method ?? null,
         p_receipt_path: v.receipt_path ?? null,
+        p_clear_receipt: v.clear_receipt ?? false,
       })
       if (error) throw error
       return data as string
@@ -931,4 +947,101 @@ export function useDeleteHousehold() {
     'Household deleted',
     (v) => useDemoStore.getState().deleteHousehold(v.household_id),
   )
+}
+
+export function useSetMemberSplitWeight() {
+  return useMutationBase(
+    async (v: { household_id: string; member_id: string; weight: number }) => {
+      const { error } = await supabase.rpc('set_member_split_weight', {
+        p_household_id: v.household_id,
+        p_member_id: v.member_id,
+        p_weight: v.weight,
+      })
+      if (error) throw error
+    },
+    'Split weight updated',
+    (v) => useDemoStore.getState().setHouseholdMemberWeight({
+      householdId: v.household_id,
+      memberId: v.member_id,
+      weight: v.weight,
+    }),
+  )
+}
+
+export function useSaveHouseholdRecurringBill() {
+  return useMutationBase(
+    async (v: HouseholdRecurringBillInput) => {
+      const { data, error } = await supabase.rpc('save_household_recurring_bill', {
+        p_bill_id: v.id ?? null,
+        p_household_id: v.household_id,
+        p_paid_by: v.paid_by,
+        p_amount: v.amount,
+        p_description: v.description,
+        p_category: v.category,
+        p_payment_method: v.payment_method,
+        p_notes: v.notes,
+        p_cadence: v.cadence,
+        p_start_date: v.start_date,
+        p_end_date: v.end_date,
+        p_split_mode: v.split_mode,
+        p_custom_splits: v.split_mode === 'custom' ? v.custom_splits : null,
+        p_is_active: v.is_active,
+      })
+      if (error) throw error
+      return data as string
+    },
+    'Recurring bill saved',
+    (v) => useDemoStore.getState().saveHouseholdRecurringBill(v),
+  )
+}
+
+export function useDeleteHouseholdRecurringBill() {
+  return useMutationBase(
+    async (v: { id: string; household_id: string }) => {
+      const { error } = await supabase.rpc('delete_household_recurring_bill', {
+        p_bill_id: v.id,
+      })
+      if (error) throw error
+    },
+    'Recurring bill deleted',
+    (v) => useDemoStore.getState().deleteHouseholdRecurringBill({
+      id: v.id,
+      householdId: v.household_id,
+    }),
+  )
+}
+
+export function useMaterializeHouseholdRecurringBills() {
+  const qc = useQueryClient()
+  const addToast = useUIStore((s) => s.addToast)
+  const guardDemo = useDemoGuard()
+
+  return useMutation({
+    mutationFn: async (v: { household_id: string }) => {
+      if (useDemoStore.getState().isDemo) {
+        return useDemoStore.getState().materializeHouseholdRecurringBills({
+          householdId: v.household_id,
+        })
+      }
+      if (!useAuthStore.getState().user?.id) guardDemo()
+      const { data, error } = await supabase.rpc('materialize_household_recurring_bills', {
+        p_household_id: v.household_id,
+      })
+      if (error) throw error
+      return Number(data ?? 0)
+    },
+    onSuccess: (count) => {
+      refresh(qc)
+      addToast({
+        type: count > 0 ? 'success' : 'info',
+        message: count > 0
+          ? `Logged ${count} recurring bill${count === 1 ? '' : 's'}`
+          : 'No recurring bills due',
+      })
+    },
+    onError: (err: Error & { code?: string }) => {
+      if (err instanceof DemoBlockedError) return
+      addToast({ type: 'error', message: friendly(err) })
+    },
+  })
 }

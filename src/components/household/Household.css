@@ -1263,6 +1263,106 @@
   gap: 6px;
 }
 
+/* ── Phase 4: Split Modes, Weights, Recurring Bills & WhatsApp ── */
+.hh-seg-4 {
+  flex-wrap: wrap;
+}
+.hh-seg-4 button {
+  flex: 1 1 auto;
+  min-width: 78px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.hh-split-preview {
+  font-size: 12px;
+  color: var(--text-muted);
+  min-width: 60px;
+}
+.hh-pct-input-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.hh-pct-input-wrap .hh-split-share {
+  padding-right: 22px;
+}
+.hh-pct-suffix {
+  position: absolute;
+  right: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.hh-weight-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.hh-weight-input {
+  width: 60px;
+  padding: 4px 6px;
+  font-size: 12px;
+  text-align: right;
+}
+.hh-whatsapp-btn {
+  color: #16a34a;
+  border-color: rgba(22, 163, 74, 0.35);
+  background: rgba(22, 163, 74, 0.08);
+  text-decoration: none;
+}
+.hh-whatsapp-btn:hover {
+  background: rgba(22, 163, 74, 0.16);
+  border-color: rgba(22, 163, 74, 0.55);
+  color: #15803d;
+}
+.hh-recurring-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(79, 169, 129, 0.35);
+  background: rgba(79, 169, 129, 0.08);
+}
+.hh-recurring-banner-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.hh-recurring-banner-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-primary);
+}
+.hh-recurring-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+.hh-recurring-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 11px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+}
+
 @media (max-width: 720px) {
   .hh-charts-grid {
     grid-template-columns: 1fr;
@@ -1273,6 +1373,10 @@
 }
 
 @media (max-width: 640px) {
+  .hh-seg-4 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
   .hh-hub-summary {
     grid-template-columns: 1fr;
   }

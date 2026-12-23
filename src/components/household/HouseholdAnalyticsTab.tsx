@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { Download, FileText } from 'lucide-react'
+import { Copy, Download, FileText, MessageCircle } from 'lucide-react'
 import { AXIS_TICK, GRID_STROKE, TOOLTIP_STYLE } from '@/lib/chartTheme'
 import { formatMoney } from '@/lib/household'
 import {
@@ -20,6 +20,12 @@ import {
   resolveHouseholdPeriod,
   type HouseholdPeriodPreset,
 } from '@/lib/householdAnalytics'
+import {
+  buildHouseholdSummaryText,
+  buildWhatsAppUrl,
+  getHouseholdShareUrl,
+} from '@/lib/householdShareText'
+import { useUIStore } from '@/stores/uiStore'
 import { cn, getActiveCurrencySymbol, toISODateString } from '@/lib/utils'
 import type { HouseholdDetail } from '@/types/household.types'
 
@@ -76,9 +82,23 @@ export default function HouseholdAnalyticsTab({
     [detail, period],
   )
 
+  const addToast = useUIStore((s) => s.addToast)
   const currency = detail.household.currency
   const fmt = (n: number) => formatMoney(n, currency)
   const accent = detail.household.color_hex || '#4FA981'
+  const summaryText = useMemo(
+    () => buildHouseholdSummaryText(report, getHouseholdShareUrl(detail.household.id)),
+    [report, detail.household.id],
+  )
+
+  async function handleCopySummary() {
+    try {
+      await navigator.clipboard.writeText(summaryText)
+      addToast({ type: 'success', message: 'Summary copied for sharing' })
+    } catch {
+      addToast({ type: 'info', message: 'Could not copy automatically' })
+    }
+  }
 
   const tooltipMoney = (value: number | string | ReadonlyArray<number | string> | undefined) => {
     const raw = Array.isArray(value) ? value[0] : value
@@ -106,6 +126,17 @@ export default function HouseholdAnalyticsTab({
         </div>
 
         <div className="hh-inline hh-inline-wrap">
+          <a
+            href={buildWhatsAppUrl(summaryText)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hh-ghost-btn hh-whatsapp-btn"
+          >
+            <MessageCircle size={14} /> WhatsApp
+          </a>
+          <button type="button" className="hh-ghost-btn" onClick={handleCopySummary}>
+            <Copy size={14} /> Copy summary
+          </button>
           <button type="button" className="hh-ghost-btn" onClick={onExportCsv}>
             <Download size={14} /> Export CSV
           </button>

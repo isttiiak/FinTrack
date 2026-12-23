@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AlertCircle, Check, X } from 'lucide-react'
+import { ReceiptPreviewThumb } from '@/components/common/ReceiptUploader'
 import { formatMoney } from '@/lib/household'
 import {
   useDeclinePaymentRequest,
@@ -124,6 +125,11 @@ export default function ActionNeededBanner({
                   {s.reference_code ? `TrxID: ${s.reference_code} · ` : ''}
                   Verify once funds arrive
                 </span>
+                {s.receipt_path && (
+                  <div style={{ marginTop: 4 }}>
+                    <ReceiptPreviewThumb path={s.receipt_path} compact label="Payment proof" />
+                  </div>
+                )}
               </div>
               <div className="hh-inline hh-inline-wrap">
                 <button

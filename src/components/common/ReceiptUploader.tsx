@@ -9,15 +9,18 @@ import {
   getReceiptSignedUrl,
   isPdfReceiptPath,
   receiptFileName,
+  uploadHouseholdReceipt,
   uploadReceipt,
   validateReceiptFile,
+  type HouseholdReceiptEntity,
   type ReceiptEntity,
 } from '@/lib/receipts'
 import { cn } from '@/lib/utils'
 import './ReceiptUploader.css'
 
 interface ReceiptUploaderProps {
-  entity: ReceiptEntity
+  entity: ReceiptEntity | HouseholdReceiptEntity
+  householdId?: string
   value: string | null | undefined
   onChange: (nextPath: string | null) => void
   disabled?: boolean
@@ -26,6 +29,7 @@ interface ReceiptUploaderProps {
 
 export default function ReceiptUploader({
   entity,
+  householdId,
   value,
   onChange,
   disabled = false,
@@ -94,7 +98,9 @@ export default function ReceiptUploader({
     setUploading(true)
     try {
       const previous = value ?? null
-      const uploadedPath = await uploadReceipt(file, userId, entity)
+      const uploadedPath = householdId
+        ? await uploadHouseholdReceipt(file, householdId, entity as HouseholdReceiptEntity)
+        : await uploadReceipt(file, userId, entity as ReceiptEntity)
       sessionUploadsRef.current.add(uploadedPath)
       onChange(uploadedPath)
 
@@ -295,6 +301,91 @@ export function ReceiptBadge({ path, className }: { path: string; className?: st
       title={receiptFileName(path)}
     >
       <Paperclip size={11} /> {opening ? 'Opening…' : 'Receipt'}
+    </button>
+  )
+}
+
+export function ReceiptPreviewThumb({
+  path,
+  compact = false,
+  label = 'Receipt',
+}: {
+  path: string
+  compact?: boolean
+  label?: string
+}) {
+  const isDemo = useDemoStore((s) => s.isDemo)
+  const addToast = useUIStore((s) => s.addToast)
+  const isPdf = isPdfReceiptPath(path)
+  const [urlState, setUrlState] = useState<{ path: string; url: string | null } | null>(null)
+  const [opening, setOpening] = useState(false)
+
+  useEffect(() => {
+    if (isDemo || isPdf) return
+    let active = true
+    getReceiptSignedUrl(path)
+      .then((url) => {
+        if (active) setUrlState({ path, url })
+      })
+      .catch(() => {
+        if (active) setUrlState({ path, url: null })
+      })
+    return () => {
+      active = false
+    }
+  }, [path, isDemo, isPdf])
+
+  const signedUrl = urlState?.path === path ? urlState.url : null
+
+  async function handleOpen(e: React.MouseEvent) {
+    e.stopPropagation()
+    if (isDemo) {
+      addToast({ type: 'info', message: 'Receipt previews are unavailable in Demo Mode.' })
+      return
+    }
+    if (signedUrl) {
+      window.open(signedUrl, '_blank', 'noopener,noreferrer')
+      return
+    }
+    if (opening) return
+    setOpening(true)
+    try {
+      const url = await getReceiptSignedUrl(path)
+      setUrlState({ path, url })
+      window.open(url, '_blank', 'noopener,noreferrer')
+    } catch (err) {
+      addToast({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Could not open receipt.',
+      })
+    } finally {
+      setOpening(false)
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      className={cn('ru-inline-thumb-btn', compact && 'ru-inline-thumb-compact')}
+      onClick={handleOpen}
+      disabled={opening}
+      title={`Open ${label}: ${receiptFileName(path)}`}
+    >
+      {isPdf ? (
+        <span className="ru-inline-pdf">
+          <FileText size={compact ? 14 : 16} />
+        </span>
+      ) : signedUrl ? (
+        <img src={signedUrl} alt={label} className={cn('ru-inline-img', compact && 'ru-inline-img-compact')} />
+      ) : (
+        <span className="ru-inline-pdf">
+          <Paperclip size={compact ? 13 : 15} />
+        </span>
+      )}
+      <span className="ru-inline-thumb-meta">
+        <span>{label}</span>
+        <ExternalLink size={11} />
+      </span>
     </button>
   )
 }
