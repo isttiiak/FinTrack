@@ -7,6 +7,7 @@ import ExpenseForm from './ExpenseForm'
 import { useDemoStore } from '@/stores/demoStore'
 import { useUIStore } from '@/stores/uiStore'
 import { setActiveCurrency } from '@/lib/utils'
+import { grantAIConsent } from '@/lib/aiPrivacy'
 import { parseNaturalLanguageTxn } from '@/lib/aiParseTransaction'
 
 vi.mock('@/lib/aiParseTransaction', () => ({
@@ -131,6 +132,7 @@ describe('ExpenseForm', () => {
     unmount()
 
     localStorage.setItem('fintrack_ai_enabled', 'true')
+    grantAIConsent()
     vi.mocked(parseNaturalLanguageTxn).mockResolvedValueOnce({
       type: 'Expense',
       amount: 1200,

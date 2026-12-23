@@ -1,0 +1,138 @@
+.aic-card {
+  background: var(--bg-card);
+  border: 1px solid rgba(79, 169, 129, 0.3);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.aic-card-compact {
+  padding: 14px;
+  border-radius: 12px;
+  gap: 12px;
+}
+
+.aic-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.aic-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(79, 169, 129, 0.14);
+  color: var(--accent-teal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.aic-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.aic-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.aic-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .aic-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.aic-col {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 12px;
+}
+
+.aic-col-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.aic-col-sent .aic-col-title {
+  color: var(--accent-teal);
+}
+
+.aic-col-blocked .aic-col-title {
+  color: var(--accent-gold);
+}
+
+.aic-col ul {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.aic-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aic-check-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-primary);
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.aic-check-label input[type="checkbox"] {
+  margin-top: 2px;
+  accent-color: #4fa981;
+  flex-shrink: 0;
+}
+
+.aic-check-muted {
+  color: var(--text-secondary);
+}
+
+.aic-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.aic-accept-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  font-size: 13px;
+}
+
+.aic-accept-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

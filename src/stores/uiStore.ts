@@ -12,6 +12,7 @@ interface UIState {
   toasts: Toast[]
   calculatorOpen: boolean
   calculatorPosition: { x: number; y: number }
+  advisorOpen: boolean
   setSidebarOpen: (open: boolean) => void
   toggleSidebar: () => void
   setQuickAddOpen: (open: boolean) => void
@@ -23,6 +24,8 @@ interface UIState {
   removeToast: (id: string) => void
   setCalculatorOpen: (open: boolean) => void
   setCalculatorPosition: (pos: { x: number; y: number }) => void
+  setAdvisorOpen: (open: boolean) => void
+  toggleAdvisor: () => void
 }
 
 export interface Toast {
@@ -51,6 +54,7 @@ export const useUIStore = create<UIState>((set) => ({
   toasts: [],
   calculatorOpen: false,
   calculatorPosition: getCalculatorPosition() ?? { x: 0, y: 0 },
+  advisorOpen: false,
 
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
@@ -60,6 +64,8 @@ export const useUIStore = create<UIState>((set) => ({
   setEditingTransaction: (id) => set({ editingTransactionId: id }),
   setEditingLedger: (id) => set({ editingLedgerId: id }),
   setCalculatorOpen: (open) => set({ calculatorOpen: open }),
+  setAdvisorOpen: (open) => set({ advisorOpen: open }),
+  toggleAdvisor: () => set((s) => ({ advisorOpen: !s.advisorOpen })),
   setCalculatorPosition: (pos) => {
     persistCalculatorPosition(pos)
     set({ calculatorPosition: pos })

@@ -14,6 +14,7 @@ import { useExpenses } from '@/hooks/useExpenses'
 import { useBudgets } from '@/hooks/useBudgets'
 import { useNoSpendStreak } from '@/hooks/useNoSpendStreak'
 import AIHub from '@/components/ai/AIHub'
+import FinancialAdvisorChat from '@/components/ai/FinancialAdvisorChat'
 import SpendingForecast from '@/components/analytics/SpendingForecast'
 import TrendArrow from '@/components/common/TrendArrow'
 import ErrorBanner from '@/components/common/ErrorBanner'
@@ -51,7 +52,7 @@ function fmtK(v: number) {
 // into an indistinguishable color in this donut/legend. These 10 are curated
 // to stay visually distinct while remaining inside the muted emerald/gold family.
 
-type Tab = 'overview' | 'habits' | 'ai'
+type Tab = 'overview' | 'habits' | 'ai' | 'advisor'
 
 export default function AnalyticsPage() {
   const isExpensesOnly = useIsExpensesOnly()
@@ -191,7 +192,7 @@ export default function AnalyticsPage() {
   }, [scopedAllTxns, selectedMonth])
 
   return (
-    <motion.div className="analytics-page" variants={staggerContainer} initial="initial" animate="animate">
+    <motion.div className={`analytics-page${tab === 'advisor' ? ' analytics-page-wide' : ''}`} variants={staggerContainer} initial="initial" animate="animate">
       {/* Header */}
       <motion.div variants={staggerItem} className="analytics-header">
         <div>
@@ -255,6 +256,9 @@ export default function AnalyticsPage() {
         </button>
         <button className={`analytics-tab ${tab === 'ai' ? 'analytics-tab-active analytics-tab-ai' : ''}`} onClick={() => setTab('ai')}>
           ✨ AI Insights
+        </button>
+        <button className={`analytics-tab ${tab === 'advisor' ? 'analytics-tab-active analytics-tab-ai' : ''}`} onClick={() => setTab('advisor')}>
+          💬 AI Advisor
         </button>
       </motion.div>
 
@@ -470,7 +474,32 @@ export default function AnalyticsPage() {
             </Link>
           </div>
         ) : (
-          <AIHub selectedMonth={selectedMonth} excludeEvents={excludeEvents} />
+          <AIHub
+            selectedMonth={selectedMonth}
+            excludeEvents={excludeEvents}
+            onOpenAdvisorTab={() => setTab('advisor')}
+          />
+        )
+      )}
+
+      {tab === 'advisor' && (
+        !isAIEnabled() ? (
+          <div className="aih-setup">
+            <div className="aih-setup-icon">💬</div>
+            <h3 className="aih-setup-title">AI Financial Advisor is turned off</h3>
+            <p className="aih-setup-desc">
+              Enable it in <strong>Settings → AI Insights</strong> to chat across your entire financial history.
+            </p>
+            <Link to="/settings" className="aih-setup-link">
+              <Settings size={14} /> Go to Settings
+            </Link>
+          </div>
+        ) : (
+          <FinancialAdvisorChat
+            variant="tab"
+            selectedMonth={selectedMonth}
+            excludeEvents={excludeEvents}
+          />
         )
       )}
 

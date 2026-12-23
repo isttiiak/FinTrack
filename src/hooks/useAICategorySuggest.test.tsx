@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useAICategorySuggest } from '@/hooks/useAICategorySuggest'
+import { grantAIConsent, revokeAIConsent } from '@/lib/aiPrivacy'
 import { groqChat } from '@/lib/groq'
 import type { Category } from '@/types/expense.types'
 
@@ -41,6 +42,7 @@ describe('useAICategorySuggest', () => {
     vi.useFakeTimers()
     localStorage.clear()
     localStorage.setItem('groq_api_key', 'gsk_test')
+    grantAIConsent()
     vi.clearAllMocks()
   })
 
@@ -49,15 +51,24 @@ describe('useAICategorySuggest', () => {
     localStorage.clear()
   })
 
-  it('does not call groqChat when fintrack_ai_enabled is false', async () => {
+  it('does not call groqChat when fintrack_ai_enabled is false or consent is missing', async () => {
     localStorage.setItem('fintrack_ai_enabled', 'false')
-    const { result } = renderHook(() => useAICategorySuggest('Starbucks latte', categories, ''))
+    const { result, unmount } = renderHook(() => useAICategorySuggest('Starbucks latte', categories, ''))
     await act(async () => {
       vi.advanceTimersByTime(1000)
     })
     expect(groqChat).not.toHaveBeenCalled()
     expect(result.current.suggestedCategory).toBeNull()
     expect(result.current.loading).toBe(false)
+    unmount()
+
+    localStorage.setItem('fintrack_ai_enabled', 'true')
+    revokeAIConsent()
+    renderHook(() => useAICategorySuggest('Starbucks latte', categories, ''))
+    await act(async () => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(groqChat).not.toHaveBeenCalled()
   })
 
   it('normalizes quoted/punctuated model output and passes AbortSignal', async () => {

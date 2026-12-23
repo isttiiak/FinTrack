@@ -587,6 +587,26 @@
 .aih-chat-stop {
   background: linear-gradient(135deg, #c25b55, #c9736e);
 }
+.aih-advisor-callout {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-color: rgba(79, 169, 129, 0.28);
+}
+.aih-advisor-callout-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 220px;
+}
+.aih-advisor-cta {
+  padding: 8px 16px;
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
 
 .aih-chat-hints {
   display: flex;

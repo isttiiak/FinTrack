@@ -13,8 +13,10 @@ import {
   TrendingUp,
   Search,
   Home,
+  Sparkles,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { isAIEnabled } from '@/lib/groq'
 import { useAuthStore } from '@/stores/authStore'
 import { useDemoStore } from '@/stores/demoStore'
 import { useUIStore } from '@/stores/uiStore'
@@ -45,6 +47,12 @@ export default function Sidebar() {
   const { profile } = useAuthStore()
   const { isDemo, exitDemo } = useDemoStore()
   const { sidebarOpen, setSidebarOpen, setPaletteOpen } = useUIStore()
+  const navItems = isAIEnabled()
+    ? [
+        ...NAV_ITEMS,
+        { to: '/advisor' as const, label: 'AI Advisor', icon: Sparkles },
+      ]
+    : NAV_ITEMS
 
   async function handleSignOut() {
     setSidebarOpen(false)
@@ -113,7 +121,7 @@ export default function Sidebar() {
 
         {/* Main nav */}
         <nav className="sidebar-nav" aria-label="Main">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
+          {navItems.map(({ to, label, icon: Icon }) => {
             const active = location === to || location.startsWith(to + '/')
             return (
               <Link

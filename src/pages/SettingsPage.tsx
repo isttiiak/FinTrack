@@ -41,6 +41,14 @@ import {
   setGroqModel,
   testGroqConnection,
 } from '@/lib/groq'
+import {
+  getAIConsentDate,
+  getMaskContacts,
+  hasAIConsent,
+  revokeAIConsent,
+  setMaskContacts as persistMaskContacts,
+} from '@/lib/aiPrivacy'
+import AIConsentCard from '@/components/ai/AIConsentCard'
 import { GROQ_MODELS } from '@/lib/constants'
 import './SettingsPage.css'
 
@@ -842,6 +850,9 @@ function AISection() {
   const [testing, setTesting]     = useState(false)
   const [testStatus, setTestStatus] = useState<{ ok: boolean; text: string } | null>(null)
   const [aiEnabled, setAiEnabled] = useState(() => isAIEnabled())
+  const [consented, setConsented] = useState(() => hasAIConsent())
+  const [consentDate, setConsentDate] = useState(() => getAIConsentDate())
+  const [maskContacts, setMaskContacts] = useState(() => getMaskContacts())
   const [model, setModel]         = useState(() => getGroqModel())
 
   function handleSaveKey() {
@@ -919,13 +930,18 @@ function AISection() {
             transition={{ duration: 0.2 }}
             style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
               <label className="pf-label" htmlFor="groq-api-key-input">Groq API Key</label>
-              {configured && (
-                <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 20, background: 'rgba(79, 169, 129,0.12)', color: 'var(--accent-teal)', fontWeight: 600 }}>
-                  {hasUnsavedKeyChanges ? 'Unsaved changes' : '✓ Connected'}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                {configured && (
+                  <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 20, background: 'rgba(79, 169, 129,0.12)', color: 'var(--accent-teal)', fontWeight: 600 }}>
+                    {hasUnsavedKeyChanges ? 'Unsaved changes' : '✓ Connected'}
+                  </span>
+                )}
+                <span className={`ai-consent-pill ${consented ? 'ai-consent-pill-on' : 'ai-consent-pill-off'}`}>
+                  {consented ? 'Consent granted' : 'Consent needed'}
                 </span>
-              )}
+              </div>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <div style={{ position: 'relative', flex: 1, minWidth: 200 }}>
@@ -990,6 +1006,50 @@ function AISection() {
                 {' '}Groq occasionally retires free-tier models — if a feature starts erroring, try switching here.
               </p>
             </div>
+
+            {!consented ? (
+              <div style={{ marginTop: 6 }}>
+                <AIConsentCard
+                  compact
+                  onConsentGranted={() => {
+                    setConsented(true)
+                    setConsentDate(getAIConsentDate())
+                    setMaskContacts(getMaskContacts())
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="ai-privacy-footer">
+                <div className="ai-privacy-footer-left">
+                  <span className="ai-privacy-note">
+                    Profile data (name, email, avatar, IDs) is never sent to Groq.
+                    {consentDate ? ` Consented ${new Date(consentDate).toLocaleDateString('en-GB')}.` : ''}
+                  </span>
+                  <label className="ai-privacy-mask">
+                    <input
+                      type="checkbox"
+                      checked={maskContacts}
+                      onChange={(e) => {
+                        setMaskContacts(e.target.checked)
+                        persistMaskContacts(e.target.checked)
+                      }}
+                    />
+                    Mask contact &amp; household names
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  className="btn-ghost ai-key-action-btn ai-key-clear-btn"
+                  onClick={() => {
+                    revokeAIConsent()
+                    setConsented(false)
+                    setConsentDate(null)
+                  }}
+                >
+                  Revoke consent
+                </button>
+              </div>
+            )}
           </motion.div>
         ) : (
           <motion.div

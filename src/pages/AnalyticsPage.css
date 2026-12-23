@@ -2,6 +2,9 @@
 .analytics-page {
   max-width: 960px;
 }
+.analytics-page-wide {
+  max-width: 1240px;
+}
 .analytics-header {
   display: flex;
   align-items: flex-start;
@@ -116,6 +119,7 @@
   display: flex;
   gap: 8px;
   margin-bottom: 16px;
+  flex-wrap: wrap;
 }
 .analytics-tab {
   padding: 8px 18px;

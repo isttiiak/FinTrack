@@ -1,4 +1,5 @@
 import { GROQ_MODELS, DEFAULT_GROQ_MODEL } from './constants'
+import { hasAIConsent } from './aiPrivacy'
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
 
@@ -28,7 +29,7 @@ export function isAIEnabled(): boolean {
 }
 
 export function isAIReady(): boolean {
-  return isAIEnabled() && isGroqConfigured()
+  return isAIEnabled() && isGroqConfigured() && hasAIConsent()
 }
 
 // The active model is user-configurable (Settings → AI Insights), not hardcoded —
@@ -193,6 +194,17 @@ async function handleErrorResponse(res: Response): Promise<never> {
     throw new Error('Groq is temporarily overloaded — try again shortly.')
   }
   const message = (body as { error?: { message?: string } } | undefined)?.error?.message
+  const lower = (message ?? '').toLowerCase()
+  if (
+    res.status === 413 ||
+    lower.includes('request too large') ||
+    lower.includes('tokens per minute') ||
+    lower.includes('context_length')
+  ) {
+    throw new Error(
+      'That request exceeded Groq free-tier size limits — try switching scope to "This Year" or "Selected Month", or clear older chat messages.',
+    )
+  }
   throw new Error(message ?? `Groq error (HTTP ${res.status})`)
 }
 

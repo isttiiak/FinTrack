@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import AIHub from './AIHub'
 import { formatAIResult } from './aiFormatting'
-import { groqChat, groqChatStream } from '@/lib/groq'
+import { grantAIConsent } from '@/lib/aiPrivacy'
+import { groqChat } from '@/lib/groq'
 import { useDemoStore } from '@/stores/demoStore'
 import { setActiveCurrency } from '@/lib/utils'
 
@@ -20,7 +21,6 @@ vi.mock('@/lib/groq', async (importOriginal) => {
   return {
     ...actual,
     groqChat: vi.fn(),
-    groqChatStream: vi.fn(),
   }
 })
 
@@ -76,14 +76,20 @@ describe('AIHub', () => {
     sessionStorage.clear()
   })
 
-  it('shows setup screen when Groq API key is missing', () => {
-    renderHub()
+  it('shows setup screen when Groq API key is missing and consent gate before activating', () => {
+    const { unmount } = renderHub()
     expect(screen.getByText('Set up AI Insights')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Go to Settings/i })).toHaveAttribute('href', '/settings')
+    unmount()
+
+    localStorage.setItem('groq_api_key', 'gsk_test')
+    renderHub()
+    expect(screen.getByText(/Review AI data sharing before activating/i)).toBeInTheDocument()
   })
 
   it('renders Financial Health Score, new AI features, and resets FeatureCard on month change', async () => {
     localStorage.setItem('groq_api_key', 'gsk_test')
+    grantAIConsent()
     vi.mocked(groqChat).mockResolvedValue('All good — budget is on track.')
 
     const user = userEvent.setup()
@@ -114,21 +120,18 @@ describe('AIHub', () => {
     })
   })
 
-  it('validates Goal Planner inputs and sends multi-turn chat history without error messages', async () => {
+  it('validates Goal Planner inputs and renders the dedicated AI Advisor callout without duplicating chat', async () => {
     localStorage.setItem('groq_api_key', 'gsk_test')
-    vi.mocked(groqChatStream)
-      .mockImplementationOnce(async (_sys, _usr, onDelta) => {
-        onDelta('First reply')
-        return 'First reply'
-      })
-      .mockRejectedValueOnce(new Error('Network down'))
-      .mockImplementationOnce(async (_sys, _usr, onDelta) => {
-        onDelta('Third reply')
-        return 'Third reply'
-      })
+    grantAIConsent()
+    const onOpenAdvisorTab = vi.fn()
 
     const user = userEvent.setup()
-    renderHub({ selectedMonth: '2026-11' })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <AIHub selectedMonth="2026-11" excludeEvents={false} onOpenAdvisorTab={onOpenAdvisorTab} />
+      </QueryClientProvider>,
+    )
 
     // Goal planner rejects invalid months
     await user.type(screen.getByLabelText(/Save amount/i), '50000')
@@ -138,28 +141,9 @@ describe('AIHub', () => {
     await user.click(screen.getByRole('button', { name: 'Plan' }))
     expect(await screen.findByText(/between 1 and 60 months/i)).toBeInTheDocument()
 
-    // Turn 1
-    const input = screen.getByPlaceholderText('Ask about your spending…')
-    await user.type(input, 'Hello')
-    await user.click(screen.getByRole('button', { name: 'Send message' }))
-    expect(await screen.findByText('First reply')).toBeInTheDocument()
-
-    // Turn 2 (fails)
-    await user.type(input, 'Fail me')
-    await user.click(screen.getByRole('button', { name: 'Send message' }))
-    expect(await screen.findByText('Error: Network down')).toBeInTheDocument()
-
-    // Error message must NOT be persisted in sessionStorage
-    const persisted = JSON.parse(sessionStorage.getItem('fintrack_ai_chat_2026-11') ?? '[]')
-    expect(persisted.some((m: { text: string }) => m.text.includes('Network down'))).toBe(false)
-
-    // Turn 3 sends history excluding the error message
-    await user.type(input, 'Follow up')
-    await user.click(screen.getByRole('button', { name: 'Send message' }))
-    expect(await screen.findByText('Third reply')).toBeInTheDocument()
-
-    const thirdOpts = vi.mocked(groqChatStream).mock.calls[2][3]
-    expect(thirdOpts?.history?.some((m) => m.content.includes('Network down'))).toBe(false)
-    expect(thirdOpts?.history?.some((m) => m.content === 'First reply')).toBe(true)
+    // Callout triggers switching to the dedicated Advisor tab
+    expect(screen.queryByLabelText('Ask AI Financial Advisor')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Open AI Advisor/i }))
+    expect(onOpenAdvisorTab).toHaveBeenCalledTimes(1)
   })
 })

@@ -53,4 +53,17 @@ describe('AnalyticsPage No-Spend Calendar', () => {
       expect(futureCell.querySelector('.nsc-day-mark')?.textContent).toBe('')
     }
   })
+
+  it('renders the dedicated AI Advisor tab', async () => {
+    const user = userEvent.setup()
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <AnalyticsPage />
+      </QueryClientProvider>,
+    )
+
+    await user.click(screen.getByRole('button', { name: /AI Advisor/i }))
+    expect(await screen.findByText(/Connect your free Groq key/i)).toBeInTheDocument()
+  })
 })
