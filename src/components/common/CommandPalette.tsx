@@ -95,7 +95,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
     const out: PaletteItem[] = []
     for (const t of found.transactions) {
       const isExpense = t.type === 'Expense'
-      const label = t.description || t.category?.name || 'Transaction'
+      const label = t.description || t.category?.name || t.event?.name || 'Transaction'
       out.push({
         id: `t-${t.id}`, group: 'Transactions', label,
         hint: `${formatDate(t.txn_date)} · ${isExpense ? '−' : '+'}${formatCurrency(t.amount)}`,

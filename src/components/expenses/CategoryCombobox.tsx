@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Search, Check, ChevronDown, X, Settings2, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useCreateCategory } from '@/hooks/useCategories'
+import { useUIStore } from '@/stores/uiStore'
+import { pickNextEventCategoryColor, safeEventColor } from '@/lib/events'
 import CategoryManagerModal from './CategoryManagerModal'
 import type { Category } from '@/types/expense.types'
 import type { FinEvent } from '@/types/event.types'
@@ -121,13 +123,25 @@ export default function CategoryCombobox({
   async function handleQuickCreate() {
     const trimmed = newCatName.trim()
     if (!trimmed || !selectedEvent || creatingCat) return
+    const needle = trimmed.toLowerCase()
+    const pool = alsoAddToMain ? categories : eventCategories
+    const existing = pool.find((c) => c.name.trim().toLowerCase() === needle)
+    if (existing) {
+      useUIStore.getState().addToast({
+        type: 'info',
+        message: `Selected existing "${existing.name}" category`,
+      })
+      handleSelect(existing)
+      return
+    }
+    const eventColor = safeEventColor(selectedEvent.color_hex)
     try {
       const created = await createCategory({
         name: trimmed,
         type: txnType,
         event_id: alsoAddToMain ? null : selectedEvent.id,
-        main_group: alsoAddToMain ? 'Others' : 'Event',
-        color_hex: selectedEvent.color_hex,
+        main_group: alsoAddToMain ? (txnType === 'Income' ? 'Income' : 'Others') : 'Event',
+        color_hex: alsoAddToMain ? null : pickNextEventCategoryColor(eventCategories, eventColor),
         is_default: false,
       })
       setNewCatName('')
@@ -260,6 +274,7 @@ export default function CategoryCombobox({
                     <input
                       ref={newCatInputRef}
                       type="text"
+                      maxLength={60}
                       className="catcb-quick-input"
                       placeholder="New category name…"
                       value={newCatName}

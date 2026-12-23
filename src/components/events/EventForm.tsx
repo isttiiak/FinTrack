@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Check } from 'lucide-react'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
-import { EVENT_COLORS } from '@/lib/events'
+import { EVENT_COLORS, HEX_COLOR_RE, safeEventColor } from '@/lib/events'
 import { scaleIn } from '@/lib/animations'
 import { cn, toISODateString, getActiveCurrencySymbol } from '@/lib/utils'
 import { useCreateEvent, useUpdateEvent } from '@/hooks/useEvents'
@@ -15,9 +15,9 @@ import './EventForm.css'
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Event name is required').max(100, 'Name must be 100 characters or less'),
-  start_date: z.string().min(1, 'Select a start date'),
-  end_date: z.string().optional(),
-  color_hex: z.string().min(1),
+  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Select a valid start date'),
+  end_date: z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Select a valid end date')]).optional(),
+  color_hex: z.string().regex(HEX_COLOR_RE, 'Select a valid color'),
   budget: z
     .number({ error: 'Enter a valid budget' })
     .positive('Budget must be positive')
@@ -25,7 +25,7 @@ const schema = z.object({
     .nullable()
     .optional(),
   status: z.enum(['active', 'completed']),
-  description: z.string().optional(),
+  description: z.string().trim().max(500, 'Notes must be 500 characters or less').optional(),
 }).refine(
   (d) => !d.end_date || d.end_date >= d.start_date,
   { message: 'End date must be on or after start date', path: ['end_date'] },
@@ -52,7 +52,7 @@ export default function EventForm({ editing, onClose, onCreated }: EventFormProp
           name: editing.name,
           start_date: editing.start_date,
           end_date: editing.end_date ?? '',
-          color_hex: editing.color_hex || EVENT_COLORS[0],
+          color_hex: safeEventColor(editing.color_hex),
           budget: editing.budget ?? undefined,
           status: editing.status,
           description: editing.description ?? '',
@@ -118,6 +118,7 @@ export default function EventForm({ editing, onClose, onCreated }: EventFormProp
             <input
               {...register('name')}
               type="text"
+              maxLength={100}
               placeholder="e.g. Cox's Bazar Trip, Cousin's Wedding, Sports Day"
               className={cn('evf-input', errors.name && 'evf-input-error')}
               autoFocus
@@ -193,6 +194,7 @@ export default function EventForm({ editing, onClose, onCreated }: EventFormProp
                   onChange={field.onChange}
                   placeholder="Leave empty or set a target"
                   className={cn('evf-input', errors.budget && 'evf-input-error')}
+                  error={!!errors.budget}
                 />
               )}
             />
@@ -233,9 +235,11 @@ export default function EventForm({ editing, onClose, onCreated }: EventFormProp
             <input
               {...register('description')}
               type="text"
+              maxLength={500}
               placeholder="e.g. Hotel, tickets, group dinner"
-              className="evf-input"
+              className={cn('evf-input', errors.description && 'evf-input-error')}
             />
+            {errors.description && <p className="evf-error">{errors.description.message}</p>}
           </div>
 
           <div className="evf-actions">

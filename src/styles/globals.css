@@ -666,6 +666,51 @@ h3 {
   background: var(--bg-elevated);
   color: var(--text-secondary);
 }
+.expense-event-assign-wrap {
+  position: relative;
+}
+.expense-action-event {
+  background: rgba(79, 169, 129, 0.1);
+  border-color: rgba(79, 169, 129, 0.3);
+  color: var(--accent-primary);
+}
+.expense-action-event:hover {
+  background: rgba(79, 169, 129, 0.2);
+}
+.expense-event-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 170px;
+  max-width: 240px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.expense-event-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 9px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.expense-event-menu-item:hover {
+  background: var(--bg-elevated);
+}
 
 /* ── QuickAddFAB (components/expenses/QuickAddFAB.tsx) ─────────────── */
 .fab {

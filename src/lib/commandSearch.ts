@@ -43,7 +43,7 @@ export function searchEntities(query: string, sources: SearchSources, limit = 6)
   const transactions = sources.transactions
     .filter((t) =>
       matches(
-        [t.description, t.category?.name, t.category?.main_group, t.payment_method, t.account, String(t.amount), t.txn_date]
+        [t.description, t.category?.name, t.category?.main_group, t.event?.name, t.payment_method, t.account, String(t.amount), t.txn_date]
           .filter(Boolean)
           .join(' '),
         tokens,
@@ -65,7 +65,7 @@ export function searchEntities(query: string, sources: SearchSources, limit = 6)
     .slice(0, limit)
 
   const events = (sources.events ?? [])
-    .filter((e) => matches([e.name, e.description, e.status].filter(Boolean).join(' '), tokens))
+    .filter((e) => matches([e.name, e.description, e.status, e.status === 'active' ? 'ongoing' : 'past'].filter(Boolean).join(' '), tokens))
     .sort((a, b) => primaryRank(a.name, tokens) - primaryRank(b.name, tokens) || b.start_date.localeCompare(a.start_date))
     .slice(0, limit)
 

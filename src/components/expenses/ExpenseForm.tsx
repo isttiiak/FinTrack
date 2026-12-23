@@ -11,6 +11,7 @@ import { useCreateRecurringRule } from '@/hooks/useRecurring'
 import { useAICategorySuggest } from '@/hooks/useAICategorySuggest'
 import { isGroqConfigured } from '@/lib/groq'
 import { parseNaturalLanguageTxn } from '@/lib/aiParseTransaction'
+import { defaultEventTxnDate, safeEventColor } from '@/lib/events'
 import { TXN_TYPES, RECURRING_CADENCES } from '@/lib/constants'
 import type { PaymentMethod, Account, RecurringCadence } from '@/lib/constants'
 import PaymentMethodPicker from '@/components/common/PaymentMethodPicker'
@@ -87,8 +88,10 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
 
   const lastMethod = (localStorage.getItem(LS_METHOD_KEY) ?? 'Cash') as FormValues['payment_method']
   const lastAccount = (localStorage.getItem(LS_ACCOUNT_KEY) ?? 'Cash') as FormValues['account']
+  const todayIso = useMemo(() => toISODateString(new Date()), [])
+  const initialDefaultEvent = defaultEventId ? events.find((ev) => ev.id === defaultEventId) ?? null : null
 
-  const { register, control, handleSubmit, watch, setValue, formState: { errors } } = useForm<FormValues>({
+  const { register, control, handleSubmit, watch, setValue, formState: { errors, dirtyFields } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: editing
       ? {
@@ -105,7 +108,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
       : {
           type:           isExpensesOnly ? 'Expense' : defaultType,
           category_id:    '',
-          txn_date:       toISODateString(new Date()),
+          txn_date:       defaultEventTxnDate(initialDefaultEvent, todayIso),
           payment_method: lastMethod,
           account:        lastAccount,
           event_id:       defaultEventId ?? null,
@@ -116,18 +119,44 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
   const selectedType    = watch('type')
   const description     = watch('description') ?? ''
   const categoryId      = watch('category_id') ?? ''
+  const txnDate         = watch('txn_date') ?? ''
   const selectedEventId = watch('event_id') ?? null
 
   const { data: eventCategories = [] } = useEventCategories(selectedEventId, selectedType)
 
   const selectableEvents = useMemo(
-    () => events.filter((ev) => ev.status === 'active' || ev.id === selectedEventId || ev.id === editing?.event_id),
-    [events, selectedEventId, editing?.event_id],
+    () =>
+      events.filter(
+        (ev) =>
+          ev.status === 'active' ||
+          ev.id === selectedEventId ||
+          ev.id === editing?.event_id ||
+          ev.id === defaultEventId,
+      ),
+    [events, selectedEventId, editing?.event_id, defaultEventId],
   )
 
   const selectedEvent = useMemo(
     () => events.find((ev) => ev.id === selectedEventId) ?? null,
     [events, selectedEventId],
+  )
+
+  const appliedSmartDateRef = useRef(Boolean(editing || !defaultEventId || initialDefaultEvent))
+  useEffect(() => {
+    if (appliedSmartDateRef.current || editing || !defaultEventId || dirtyFields.txn_date) return
+    const target = events.find((ev) => ev.id === defaultEventId)
+    if (!target) return
+    appliedSmartDateRef.current = true
+    const suggested = defaultEventTxnDate(target, todayIso)
+    if (suggested !== txnDate) {
+      setValue('txn_date', suggested)
+    }
+  }, [events, editing, defaultEventId, dirtyFields.txn_date, todayIso, txnDate, setValue])
+
+  const dateOutsideEvent = Boolean(
+    selectedEvent &&
+    txnDate &&
+    (txnDate < selectedEvent.start_date || (selectedEvent.end_date && txnDate > selectedEvent.end_date)),
   )
 
   const filteredCategories = categories.filter((c) => c.type === selectedType)
@@ -153,7 +182,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
     if (selectedEventId === eventOnOpen.current) return
     eventOnOpen.current = selectedEventId
     if (selectedEventId) setMakeRecurring(false)
-    if (categoryId && !categories.some((c) => c.id === categoryId)) {
+    if (categoryId && categories.length > 0 && !categories.some((c) => c.id === categoryId)) {
       setValue('category_id', '')
     }
   }, [selectedEventId, categoryId, categories, setValue])
@@ -165,8 +194,9 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
     setQuickError(null)
     setQuickFilled(false)
     try {
+      const parseCategories = selectedEventId ? [...categories, ...eventCategories] : categories
       const parsed = await parseNaturalLanguageTxn(text, {
-        categories,
+        categories: parseCategories,
         events: selectableEvents,
         today: toISODateString(new Date()),
         allowIncome: !isExpensesOnly,
@@ -176,8 +206,12 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
         return
       }
       if (!isExpensesOnly && parsed.type) {
+        const typeChanged = parsed.type !== selectedType
         typeOnOpen.current = parsed.type
         setValue('type', parsed.type, { shouldValidate: true, shouldDirty: true })
+        if (typeChanged && parsed.category_id === undefined) {
+          setValue('category_id', '', { shouldValidate: true, shouldDirty: true })
+        }
       }
       if (parsed.amount !== undefined) {
         setValue('amount', parsed.amount, { shouldValidate: true, shouldDirty: true })
@@ -197,7 +231,18 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
         setValue('account', parsed.account ?? '', { shouldValidate: true, shouldDirty: true })
       }
       if (parsed.event_id !== undefined) {
+        const eventChanged = parsed.event_id !== selectedEventId
+        eventOnOpen.current = parsed.event_id
         setValue('event_id', parsed.event_id, { shouldValidate: true, shouldDirty: true })
+        if (
+          eventChanged &&
+          parsed.category_id === undefined &&
+          categoryId &&
+          categories.length > 0 &&
+          !categories.some((c) => c.id === categoryId)
+        ) {
+          setValue('category_id', '', { shouldValidate: true, shouldDirty: true })
+        }
       }
       setQuickFilled(true)
     } catch (e: unknown) {
@@ -437,6 +482,27 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
               type="date"
               className={cn('ef-input', errors.txn_date && 'ef-input-error')}
             />
+            {dateOutsideEvent && selectedEvent && (
+              <div className="ef-date-hints">
+                <span className="ef-date-hints-label">Outside {selectedEvent.name} dates:</span>
+                <button
+                  type="button"
+                  className="ef-date-hint-btn"
+                  onClick={() => setValue('txn_date', selectedEvent.start_date, { shouldDirty: true, shouldValidate: true })}
+                >
+                  Use start ({selectedEvent.start_date})
+                </button>
+                {selectedEvent.end_date && selectedEvent.end_date !== selectedEvent.start_date && (
+                  <button
+                    type="button"
+                    className="ef-date-hint-btn"
+                    onClick={() => setValue('txn_date', selectedEvent.end_date!, { shouldDirty: true, shouldValidate: true })}
+                  >
+                    Use end ({selectedEvent.end_date})
+                  </button>
+                )}
+              </div>
+            )}
             {errors.txn_date && <p className="ef-error">{errors.txn_date.message}</p>}
           </div>
 
@@ -479,6 +545,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
                   </button>
                   {selectableEvents.map((ev) => {
                     const active = field.value === ev.id
+                    const eventColor = safeEventColor(ev.color_hex)
                     return (
                       <button
                         key={ev.id}
@@ -487,15 +554,15 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
                         style={
                           active
                             ? {
-                                borderColor: ev.color_hex,
-                                backgroundColor: `${ev.color_hex}22`,
+                                borderColor: eventColor,
+                                backgroundColor: `${eventColor}22`,
                                 color: 'var(--text-primary)',
                               }
                             : undefined
                         }
                         onClick={() => field.onChange(active ? null : ev.id)}
                       >
-                        <span className="ef-event-dot" style={{ backgroundColor: ev.color_hex }} />
+                        <span className="ef-event-dot" style={{ backgroundColor: eventColor }} />
                         {ev.name}
                       </button>
                     )

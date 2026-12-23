@@ -7,7 +7,7 @@ import { resolveDateRange } from '@/lib/utils'
 import { useUIStore } from '@/stores/uiStore'
 import { toastWithUndo } from '@/lib/undo'
 
-export function useExpenses(filters?: TransactionFilters) {
+export function useExpenses(filters?: TransactionFilters, options?: { enabled?: boolean }) {
   const userId = useAuthStore((s) => s.user?.id)
   const isDemo = useDemoStore((s) => s.isDemo)
 
@@ -15,7 +15,7 @@ export function useExpenses(filters?: TransactionFilters) {
 
   return useQuery({
     queryKey: ['expenses', userId, filters, from, to],
-    enabled: isDemo || !!userId,
+    enabled: (isDemo || !!userId) && (options?.enabled ?? true),
     queryFn: async (): Promise<Transaction[]> => {
       if (isDemo) {
         // Read the store at fetch time, not from this render's closure — a
@@ -84,7 +84,6 @@ export function useCreateExpense() {
   const qc = useQueryClient()
   const userId = useAuthStore((s) => s.user?.id)
   const isDemo = useDemoStore((s) => s.isDemo)
-  const demoCategories = useDemoStore((s) => s.categories)
   const addDemoTransaction = useDemoStore((s) => s.addTransaction)
   const removeDemoTransaction = useDemoStore((s) => s.removeTransaction)
   const addToast = useUIStore((s) => s.addToast)
@@ -94,14 +93,14 @@ export function useCreateExpense() {
       if (isDemo) {
         // The one demo-mode mutation that actually persists (in-memory) —
         // see the comment on demoStore's addTransaction for why.
-        const demoEvents = useDemoStore.getState().events
+        const demoState = useDemoStore.getState()
         const created: Transaction = {
           ...txn,
           id: `demo-${Date.now()}`,
           user_id: 'demo',
           created_at: new Date().toISOString(),
-          category: demoCategories.find((c) => c.id === txn.category_id) ?? null,
-          event: txn.event_id ? (demoEvents.find((e) => e.id === txn.event_id) ?? null) : null,
+          category: demoState.categories.find((c) => c.id === txn.category_id) ?? null,
+          event: txn.event_id ? (demoState.events.find((e) => e.id === txn.event_id) ?? null) : null,
         }
         addDemoTransaction(created)
         return created
@@ -413,6 +412,63 @@ export function useUpsertLinkedExpense() {
           ? 'Run migration 022_household_personal_link.sql to enable personal expense sync'
           : err.message,
       })
+    },
+  })
+}
+
+export function useBulkAssignEvent() {
+  const qc = useQueryClient()
+  const userId = useAuthStore((s) => s.user?.id)
+  const addToast = useUIStore((s) => s.addToast)
+
+  return useMutation({
+    mutationFn: async ({
+      transactionIds,
+      eventId,
+    }: {
+      transactionIds: string[]
+      eventId: string | null
+    }): Promise<number> => {
+      if (transactionIds.length === 0) return 0
+
+      if (useDemoStore.getState().isDemo) {
+        const state = useDemoStore.getState()
+        for (const id of transactionIds) {
+          const txn = state.transactions.find((t) => t.id === id)
+          if (!txn) continue
+          const catEventId = txn.category?.event_id ?? null
+          const clearCat = catEventId !== null && catEventId !== eventId
+          state.updateTransaction(id, {
+            event_id: eventId,
+            ...(clearCat ? { category_id: null } : {}),
+          })
+        }
+        return transactionIds.length
+      }
+
+      if (!userId) throw new Error('You must be signed in')
+      const { error } = await supabase
+        .from('transactions')
+        .update({ event_id: eventId })
+        .in('id', transactionIds)
+        .eq('user_id', userId)
+      if (error) throw error
+      return transactionIds.length
+    },
+    onSuccess: (count, vars) => {
+      qc.invalidateQueries({ queryKey: ['expenses'] })
+      qc.invalidateQueries({ queryKey: ['events'] })
+      if (count > 0) {
+        addToast({
+          type: 'success',
+          message: vars.eventId
+            ? `Linked ${count} transaction${count === 1 ? '' : 's'} to event`
+            : `Removed ${count} transaction${count === 1 ? '' : 's'} from event`,
+        })
+      }
+    },
+    onError: (err: Error) => {
+      addToast({ type: 'error', message: err.message })
     },
   })
 }

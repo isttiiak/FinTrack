@@ -2,16 +2,28 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from 'recharts'
+import {
+  AlertTriangle,
   ArrowDownLeft,
   ArrowLeft,
   ArrowUpRight,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
+  Copy,
   Download,
   Edit2,
   FileSpreadsheet,
   FileText,
+  Link2,
   Plus,
   Receipt,
   RotateCcw,
@@ -22,26 +34,40 @@ import {
   Wallet,
   X,
 } from 'lucide-react'
-import { useEvents, useUpdateEvent, useDeleteEvent } from '@/hooks/useEvents'
+import { useEvents, useUpdateEvent, useDeleteEvent, useDuplicateEvent } from '@/hooks/useEvents'
 import { useExpenses } from '@/hooks/useExpenses'
 import {
+  useCategories,
   useEventCategories,
   useCreateCategory,
   useDeleteCategory,
   usePromoteEventCategory,
 } from '@/hooks/useCategories'
-import { computeEventSummary, formatEventDateRange } from '@/lib/events'
+import {
+  computeEventBurnMetrics,
+  computeEventSummary,
+  formatEventDateRange,
+  getEventBudgetAlertLevel,
+  pickNextEventCategoryColor,
+  safeEventColor,
+  suggestedEventEndDate,
+} from '@/lib/events'
+import { AXIS_TICK, GRID_STROKE, TOOLTIP_STYLE } from '@/lib/chartTheme'
 import { exportEventCsv, exportEventExcel } from '@/lib/export'
-import { formatCurrency } from '@/lib/utils'
-import { fadeUp, staggerContainer, staggerItem } from '@/lib/animations'
+import { formatCurrency, formatDate, getActiveCurrencySymbol, toISODateString } from '@/lib/utils'
+import { fadeUp, staggerContainer, staggerItem, scaleIn } from '@/lib/animations'
 import { useConfirmStore } from '@/stores/confirmStore'
+import { useUIStore } from '@/stores/uiStore'
 import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
+import { useModalA11y } from '@/hooks/useModalA11y'
 import ExpenseList, { type ExpenseSort } from '@/components/expenses/ExpenseList'
 import ExpenseForm from '@/components/expenses/ExpenseForm'
 import EventForm from '@/components/events/EventForm'
+import LinkTransactionsModal from '@/components/events/LinkTransactionsModal'
 import EmptyState from '@/components/common/EmptyState'
 import ErrorBanner from '@/components/common/ErrorBanner'
 import AnimatedNumber from '@/components/common/AnimatedNumber'
+import SearchToggle from '@/components/common/SearchToggle'
 import type { Transaction } from '@/types/expense.types'
 import './EventDetailPage.css'
 
@@ -52,33 +78,149 @@ const SORT_OPTIONS: Array<[ExpenseSort, string]> = [
   ['lowest', 'Lowest'],
 ]
 
+function CompleteEventModal({
+  eventName,
+  startDate,
+  defaultEndDate,
+  latestTxnDate,
+  todayIso,
+  isPending,
+  onConfirm,
+  onClose,
+}: {
+  eventName: string
+  startDate: string
+  defaultEndDate: string
+  latestTxnDate: string | null
+  todayIso: string
+  isPending: boolean
+  onConfirm: (endDate: string | null) => void
+  onClose: () => void
+}) {
+  useModalA11y(onClose)
+  const [endDate, setEndDate] = useState(defaultEndDate)
+
+  return (
+    <div className="edp-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edp-complete-title"
+        className="edp-modal-panel"
+        variants={scaleIn}
+        initial="initial"
+        animate="animate"
+        exit="exit"
+      >
+        <div className="edp-modal-header">
+          <h2 id="edp-complete-title" className="edp-modal-title">Mark event as past</h2>
+          <button type="button" aria-label="Close" className="edp-modal-close" onClick={onClose}>
+            <X size={16} />
+          </button>
+        </div>
+        <p className="edp-modal-sub">
+          Set an end date for <strong>{eventName}</strong> so duration and daily averages stay accurate.
+        </p>
+
+        <div className="edp-modal-field">
+          <label className="edp-modal-label" htmlFor="edp-complete-date">End date</label>
+          <input
+            id="edp-complete-date"
+            type="date"
+            min={startDate}
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="edp-cat-input"
+          />
+          <div className="edp-modal-chips">
+            {todayIso >= startDate && (
+              <button
+                type="button"
+                className="edp-sort-chip"
+                onClick={() => setEndDate(todayIso)}
+              >
+                Today ({formatDate(todayIso)})
+              </button>
+            )}
+            {latestTxnDate && latestTxnDate >= startDate && latestTxnDate !== todayIso && (
+              <button
+                type="button"
+                className="edp-sort-chip"
+                onClick={() => setEndDate(latestTxnDate)}
+              >
+                Last transaction ({formatDate(latestTxnDate)})
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="edp-modal-actions">
+          <button type="button" className="btn-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="edp-action-btn"
+            disabled={isPending}
+            onClick={() => onConfirm(null)}
+          >
+            Skip end date
+          </button>
+          <button
+            type="button"
+            className="btn-primary edp-modal-submit"
+            disabled={isPending || !endDate || endDate < startDate}
+            onClick={() => onConfirm(endDate)}
+          >
+            {isPending ? 'Saving…' : 'Mark Past'}
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  )
+}
+
 export default function EventDetailPage() {
   const { eventId } = useParams({ strict: false }) as { eventId: string }
   const navigate = useNavigate()
   const eventsQ = useEvents()
-  const txnsQ = useExpenses({ from: null, to: null, event_filter: eventId })
   const { data: events = [], isLoading: eventsLoading, isError: eventsError, refetch: refetchEvents } = eventsQ
+  const event = events.find((e) => e.id === eventId)
+  const txnsQ = useExpenses(
+    { from: null, to: null, event_filter: event?.id },
+    { enabled: Boolean(event?.id) },
+  )
   const { data: eventTxns = [], isLoading: txnsLoading, isError: txnsError, refetch: refetchTxns } = txnsQ
 
   const { mutateAsync: updateEvent, isPending: updatingStatus } = useUpdateEvent()
   const { mutateAsync: deleteEvent } = useDeleteEvent()
-  const { data: eventCategories = [] } = useEventCategories(eventId)
+  const { mutateAsync: duplicateEvent, isPending: duplicating } = useDuplicateEvent()
+  const { data: mainCategories = [] } = useCategories('Expense')
+  const { data: eventCategories = [] } = useEventCategories(event?.id)
   const { mutateAsync: createCategory, isPending: creatingCat } = useCreateCategory()
-  const { mutate: deleteCategory } = useDeleteCategory()
-  const { mutate: promoteCategory } = usePromoteEventCategory()
+  const { mutateAsync: deleteCategory, isPending: deletingCat } = useDeleteCategory()
+  const { mutate: promoteCategory, isPending: promotingCat } = usePromoteEventCategory()
   const confirm = useConfirmStore((s) => s.confirm)
+  const addToast = useUIStore((s) => s.addToast)
   const isExpensesOnly = useIsExpensesOnly()
 
   const [editOpen, setEditOpen] = useState(false)
+  const [linkOpen, setLinkOpen] = useState(false)
+  const [completeModalOpen, setCompleteModalOpen] = useState(false)
   const [addTxnType, setAddTxnType] = useState<'Expense' | 'Income' | null>(null)
   const [editingTxn, setEditingTxn] = useState<Transaction | null>(null)
   const [sort, setSort] = useState<ExpenseSort>('newest')
+  const [txnSearch, setTxnSearch] = useState('')
+  const [txnTypeFilter, setTxnTypeFilter] = useState<'All' | 'Expense' | 'Income'>('All')
+  const [txnCatFilter, setTxnCatFilter] = useState<string>('All')
   const [catFormOpen, setCatFormOpen] = useState(false)
   const [newCatName, setNewCatName] = useState('')
   const [alsoAddToMain, setAlsoAddToMain] = useState(false)
   const [exportMenuOpen, setExportMenuOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
   const exportMenuRef = useRef<HTMLDivElement | null>(null)
+
+  const todayIso = useMemo(() => toISODateString(new Date()), [])
 
   useEffect(() => {
     if (!exportMenuOpen) return
@@ -98,11 +240,56 @@ export default function EventDetailPage() {
     }
   }, [exportMenuOpen])
 
-  const event = events.find((e) => e.id === eventId)
   const summary = useMemo(
     () => (event ? computeEventSummary(event, eventTxns) : null),
     [event, eventTxns],
   )
+  const burn = useMemo(
+    () => (event ? computeEventBurnMetrics(event, eventTxns, todayIso) : null),
+    [event, eventTxns, todayIso],
+  )
+  const latestTxnDate = useMemo(() => {
+    let max: string | null = null
+    for (const t of eventTxns) {
+      if (t.txn_date && (!max || t.txn_date > max)) max = t.txn_date
+    }
+    return max
+  }, [eventTxns])
+
+  const txnCategoryOptions = useMemo(() => {
+    const names = new Set<string>()
+    for (const t of eventTxns) {
+      names.add(t.category?.name ?? 'General')
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b))
+  }, [eventTxns])
+
+  useEffect(() => {
+    if (txnCatFilter !== 'All' && !txnCategoryOptions.includes(txnCatFilter)) {
+      setTxnCatFilter('All')
+    }
+  }, [txnCatFilter, txnCategoryOptions])
+
+  const filteredEventTxns = useMemo(() => {
+    const q = txnSearch.trim().toLowerCase()
+    return eventTxns.filter((t) => {
+      if (txnTypeFilter !== 'All' && t.type !== txnTypeFilter) return false
+      if (txnCatFilter !== 'All') {
+        const catName = t.category?.name ?? 'General'
+        if (catName !== txnCatFilter) return false
+      }
+      if (q) {
+        const hay = [t.description, t.category?.name ?? 'General', t.payment_method, String(t.amount)]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+  }, [eventTxns, txnTypeFilter, txnCatFilter, txnSearch])
+
+  const hasTxnFilters = txnTypeFilter !== 'All' || txnCatFilter !== 'All' || txnSearch.trim() !== ''
 
   if (eventsLoading) {
     return (
@@ -129,7 +316,7 @@ export default function EventDetailPage() {
     )
   }
 
-  if (!event || !summary) {
+  if (!event || !summary || !burn) {
     return (
       <div className="edp-page">
         <button className="edp-back" onClick={() => navigate({ to: '/events' })}>
@@ -145,8 +332,16 @@ export default function EventDetailPage() {
   }
 
   const isOngoing = event.status === 'active'
+  const eventColor = safeEventColor(event.color_hex)
   const topCategory = summary.categoryBreakdown[0] ?? null
   const hasContributions = summary.totalIncome > 0
+  const budgetAlertLevel = getEventBudgetAlertLevel(summary)
+
+  function clearTxnFilters() {
+    setTxnSearch('')
+    setTxnTypeFilter('All')
+    setTxnCatFilter('All')
+  }
 
   async function handleExportExcel() {
     if (!event || !summary || exporting) return
@@ -154,6 +349,8 @@ export default function EventDetailPage() {
     setExportMenuOpen(false)
     try {
       await exportEventExcel(event, summary, eventTxns)
+    } catch {
+      addToast({ type: 'error', message: 'Could not export Excel file. Please try again.' })
     } finally {
       setExporting(false)
     }
@@ -167,38 +364,117 @@ export default function EventDetailPage() {
 
   async function handleToggleStatus() {
     if (!event) return
-    await updateEvent({
-      id: event.id,
-      status: isOngoing ? 'completed' : 'active',
-    })
+    if (isOngoing && !event.end_date) {
+      setCompleteModalOpen(true)
+      return
+    }
+    try {
+      await updateEvent({
+        id: event.id,
+        status: isOngoing ? 'completed' : 'active',
+      })
+    } catch {
+      // useUpdateEvent already surfaces error toast
+    }
+  }
+
+  async function handleConfirmComplete(endDate: string | null) {
+    if (!event) return
+    try {
+      await updateEvent({
+        id: event.id,
+        status: 'completed',
+        ...(endDate ? { end_date: endDate } : {}),
+      })
+      setCompleteModalOpen(false)
+    } catch {
+      // useUpdateEvent already surfaces error toast
+    }
+  }
+
+  async function handleDuplicate() {
+    if (!event || duplicating) return
+    try {
+      const created = await duplicateEvent(event)
+      navigate({ to: '/events/$eventId', params: { eventId: created.id } })
+    } catch {
+      // useDuplicateEvent already surfaces error toast
+    }
   }
 
   async function handleDelete() {
     if (!event) return
+    const catWarning = eventCategories.length > 0
+      ? ` Its ${eventCategories.length} custom event ${eventCategories.length === 1 ? 'category' : 'categories'} will be deleted, and transactions using ${eventCategories.length === 1 ? 'it' : 'them'} will become uncategorised.`
+      : ''
     const ok = await confirm({
       title: 'Delete event?',
-      description: 'Transactions linked to this event will stay in your Expenses as regular transactions.',
+      description: `Transactions linked to this event will stay in your Expenses as regular transactions.${catWarning}`,
       itemName: event.name,
     })
     if (!ok) return
-    await deleteEvent(event.id)
-    navigate({ to: '/events' })
+    try {
+      await deleteEvent(event.id)
+      navigate({ to: '/events' })
+    } catch {
+      // useDeleteEvent already surfaces error toast
+    }
   }
 
   async function handleAddEventCategory(e: React.FormEvent) {
     e.preventDefault()
-    if (!event || !newCatName.trim() || creatingCat) return
-    await createCategory({
-      name: newCatName.trim(),
-      type: 'Expense',
-      event_id: alsoAddToMain ? null : event.id,
-      main_group: alsoAddToMain ? 'Others' : 'Event',
-      color_hex: event.color_hex,
-      is_default: false,
+    const trimmed = newCatName.trim()
+    if (!event || !trimmed || creatingCat) return
+    const needle = trimmed.toLowerCase()
+    const pool = alsoAddToMain ? mainCategories : eventCategories
+    if (pool.some((c) => c.name.trim().toLowerCase() === needle)) {
+      addToast({
+        type: 'error',
+        message: alsoAddToMain
+          ? `Main category "${trimmed}" already exists`
+          : `Event category "${trimmed}" already exists`,
+      })
+      return
+    }
+    try {
+      await createCategory({
+        name: trimmed,
+        type: 'Expense',
+        event_id: alsoAddToMain ? null : event.id,
+        main_group: alsoAddToMain ? 'Others' : 'Event',
+        color_hex: alsoAddToMain ? null : pickNextEventCategoryColor(eventCategories, eventColor),
+        is_default: false,
+      })
+      addToast({
+        type: 'success',
+        message: alsoAddToMain
+          ? `Added "${trimmed}" to main categories`
+          : `Added event category "${trimmed}"`,
+      })
+      setNewCatName('')
+      setAlsoAddToMain(false)
+      setCatFormOpen(false)
+    } catch {
+      // useCreateCategory already surfaces error toast
+    }
+  }
+
+  async function handleDeleteEventCategory(cat: { id: string; name: string }) {
+    const affected = eventTxns.filter((t) => t.category_id === cat.id).length
+    const description = affected > 0
+      ? `${affected} transaction${affected !== 1 ? 's' : ''} using this category will become uncategorised (shown under General).`
+      : 'No transactions currently use this category.'
+    const ok = await confirm({
+      title: 'Delete event category?',
+      description,
+      itemName: cat.name,
     })
-    setNewCatName('')
-    setAlsoAddToMain(false)
-    setCatFormOpen(false)
+    if (!ok) return
+    try {
+      await deleteCategory(cat.id)
+    } catch {
+      // useDeleteCategory already surfaces error toast
+    }
   }
 
   return (
@@ -208,13 +484,13 @@ export default function EventDetailPage() {
       </button>
 
       {/* Hero */}
-      <div className="edp-hero" style={{ borderLeftColor: event.color_hex }}>
+      <div className="edp-hero" style={{ borderLeftColor: eventColor }}>
         <div className="edp-hero-left">
           <div
             className="edp-hero-badge"
-            style={{ backgroundColor: `${event.color_hex}1E`, borderColor: `${event.color_hex}55` }}
+            style={{ backgroundColor: `${eventColor}1E`, borderColor: `${eventColor}55` }}
           >
-            <span className="edp-hero-dot" style={{ backgroundColor: event.color_hex }} />
+            <span className="edp-hero-dot" style={{ backgroundColor: eventColor }} />
           </div>
           <div>
             <div className="edp-hero-title-row">
@@ -223,7 +499,7 @@ export default function EventDetailPage() {
                 className={`edp-status-pill ${isOngoing ? 'edp-status-ongoing' : 'edp-status-past'}`}
                 style={
                   isOngoing
-                    ? { borderColor: `${event.color_hex}55`, color: event.color_hex, backgroundColor: `${event.color_hex}18` }
+                    ? { borderColor: `${eventColor}55`, color: eventColor, backgroundColor: `${eventColor}18` }
                     : undefined
                 }
               >
@@ -255,6 +531,13 @@ export default function EventDetailPage() {
               <ArrowDownLeft size={14} /> Add contribution
             </button>
           )}
+          <button
+            type="button"
+            className="edp-action-btn"
+            onClick={() => setLinkOpen(true)}
+          >
+            <Link2 size={14} /> Link existing
+          </button>
           <div className="edp-export-wrap" ref={exportMenuRef}>
             <button
               type="button"
@@ -278,6 +561,14 @@ export default function EventDetailPage() {
             )}
           </div>
           <button
+            type="button"
+            className="edp-action-btn"
+            onClick={handleDuplicate}
+            disabled={duplicating}
+          >
+            <Copy size={14} /> {duplicating ? 'Copying…' : 'Duplicate'}
+          </button>
+          <button
             className="edp-action-btn edp-action-edit edit-btn-purple"
             onClick={() => setEditOpen(true)}
           >
@@ -299,6 +590,23 @@ export default function EventDetailPage() {
           </button>
         </div>
       </div>
+
+      {/* Budget threshold alert banner */}
+      {budgetAlertLevel !== 'ok' && summary.budgetUsedPct != null && summary.budgetRemaining != null && (
+        <div
+          className={`edp-alert-banner ${budgetAlertLevel === 'exceeded' ? 'edp-alert-exceeded' : 'edp-alert-warning'}`}
+          role="status"
+        >
+          <AlertTriangle size={16} />
+          <span>
+            {budgetAlertLevel === 'exceeded'
+              ? summary.budgetRemaining < 0
+                ? `Over budget by ${formatCurrency(Math.abs(summary.budgetRemaining))} (${Math.round(summary.budgetUsedPct)}% of budget used).`
+                : `Budget reached — ${Math.round(summary.budgetUsedPct)}% of ${formatCurrency(event.budget ?? 0)} used.`
+              : `Approaching budget — ${Math.round(summary.budgetUsedPct)}% used, ${formatCurrency(summary.budgetRemaining)} remaining.`}
+          </span>
+        </div>
+      )}
 
       {/* KPI cards */}
       <motion.div
@@ -358,7 +666,7 @@ export default function EventDetailPage() {
           {event.budget != null && event.budget > 0 && summary.budgetRemaining != null ? (
             <>
               <div className="edp-kpi-value">{formatCurrency(event.budget)}</div>
-              <div className="edp-kpi-sub" style={{ color: summary.isOverBudget ? 'var(--accent-coral)' : 'var(--accent-teal)' }}>
+              <div className="edp-kpi-sub" style={{ color: summary.isOverBudget ? 'var(--accent-coral)' : budgetAlertLevel === 'warning' ? 'var(--accent-gold)' : 'var(--accent-teal)' }}>
                 {summary.isOverBudget
                   ? `${formatCurrency(Math.abs(summary.budgetRemaining))} over budget`
                   : `${formatCurrency(summary.budgetRemaining)} remaining`}
@@ -369,7 +677,11 @@ export default function EventDetailPage() {
                   className="edp-progress-bar"
                   style={{
                     width: `${Math.min(100, summary.budgetUsedPct ?? 0)}%`,
-                    backgroundColor: summary.isOverBudget ? 'var(--accent-coral)' : event.color_hex,
+                    backgroundColor: summary.isOverBudget
+                      ? 'var(--accent-coral)'
+                      : budgetAlertLevel === 'warning'
+                        ? 'var(--accent-gold)'
+                        : eventColor,
                   }}
                 />
               </div>
@@ -390,7 +702,9 @@ export default function EventDetailPage() {
           <div className="edp-kpi-value edp-kpi-value-sm">
             {summary.durationDays != null
               ? `${summary.durationDays} ${summary.durationDays === 1 ? 'day' : 'days'}`
-              : 'Ongoing'}
+              : isOngoing
+                ? 'Ongoing'
+                : 'Completed'}
           </div>
           <div className="edp-kpi-sub">
             {summary.monthsSpanned.length > 1
@@ -413,6 +727,80 @@ export default function EventDetailPage() {
         </motion.div>
       </motion.div>
 
+      {/* Daily spend & burn-rate insights */}
+      {summary.expenseCount > 0 && (
+        <div className="edp-insights-card">
+          <div className="edp-breakdown-header">
+            <h2 className="edp-section-title">Daily pace &amp; payment split</h2>
+            <span className="edp-insights-days">
+              {burn.elapsedDays} {burn.elapsedDays === 1 ? 'day' : 'days'} elapsed
+            </span>
+          </div>
+
+          <div className="edp-insight-stats">
+            <div className="edp-insight-pill">
+              <span className="edp-insight-label">Daily avg</span>
+              <strong className="edp-insight-val">{formatCurrency(burn.avgPerDay)}/day</strong>
+            </div>
+            {burn.projectedTotal != null && (
+              <div className="edp-insight-pill">
+                <span className="edp-insight-label">Projected total</span>
+                <strong
+                  className="edp-insight-val"
+                  style={
+                    event.budget != null && burn.projectedTotal > event.budget
+                      ? { color: 'var(--accent-coral)' }
+                      : undefined
+                  }
+                >
+                  {formatCurrency(burn.projectedTotal)}
+                </strong>
+              </div>
+            )}
+            {burn.safeDailyBudget != null && burn.remainingDays != null && (
+              <div className="edp-insight-pill">
+                <span className="edp-insight-label">Safe daily pace</span>
+                <strong className="edp-insight-val" style={{ color: 'var(--accent-teal)' }}>
+                  {formatCurrency(burn.safeDailyBudget)}/day ({burn.remainingDays}d left)
+                </strong>
+              </div>
+            )}
+          </div>
+
+          {burn.dailyPoints.length >= 2 && (
+            <div className="edp-daily-chart">
+              <ResponsiveContainer width="100%" height={160}>
+                <BarChart data={burn.dailyPoints} margin={{ top: 6, right: 8, bottom: 0, left: 0 }} barSize={16}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} vertical={false} />
+                  <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} />
+                  <YAxis
+                    tickFormatter={(v) => `${getActiveCurrencySymbol()}${v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : v}`}
+                    tick={AXIS_TICK}
+                    axisLine={false}
+                    tickLine={false}
+                    width={52}
+                  />
+                  <Tooltip {...TOOLTIP_STYLE} formatter={(v) => formatCurrency(Number(v ?? 0))} />
+                  <Bar dataKey="amount" name="Spent" fill={eventColor} radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {burn.methodBreakdown.length > 0 && (
+            <div className="edp-method-pills">
+              {burn.methodBreakdown.map((m) => (
+                <span key={m.method} className="edp-method-pill">
+                  <span>{m.method}</span>
+                  <strong>{formatCurrency(m.amount)}</strong>
+                  <span className="edp-legend-pct">{m.pct}%</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Category breakdown */}
       {summary.categoryBreakdown.length > 0 && (
         <div className="edp-breakdown-card">
@@ -425,7 +813,7 @@ export default function EventDetailPage() {
               <div
                 key={slice.name}
                 className="edp-breakdown-seg"
-                style={{ width: `${Math.max(slice.pct, 2)}%`, backgroundColor: slice.color }}
+                style={{ flex: `${slice.amount} 0 0%`, minWidth: 4, backgroundColor: slice.color }}
                 title={`${slice.name}: ${formatCurrency(slice.amount)} (${slice.pct}%)`}
               />
             ))}
@@ -472,6 +860,7 @@ export default function EventDetailPage() {
             <div className="edp-cat-form-row">
               <input
                 type="text"
+                maxLength={60}
                 className="edp-cat-input"
                 placeholder="e.g. Stage, Catering, Boat ride"
                 value={newCatName}
@@ -516,14 +905,15 @@ export default function EventDetailPage() {
               <div
                 key={cat.id}
                 className="edp-cat-chip"
-                style={{ borderColor: `${event.color_hex}44` }}
+                style={{ borderColor: `${eventColor}44` }}
               >
-                <span className="edp-legend-dot" style={{ backgroundColor: event.color_hex }} />
+                <span className="edp-legend-dot" style={{ backgroundColor: cat.color_hex ?? eventColor }} />
                 <span className="edp-cat-chip-name">{cat.name}</span>
                 <button
                   type="button"
                   className="edp-cat-chip-btn edp-cat-promote"
-                  onClick={() => promoteCategory(cat.id)}
+                  disabled={promotingCat || deletingCat}
+                  onClick={() => promoteCategory(cat)}
                   title="Also add to main categories"
                   aria-label={`Promote ${cat.name} to main categories`}
                 >
@@ -532,7 +922,8 @@ export default function EventDetailPage() {
                 <button
                   type="button"
                   className="edp-cat-chip-btn edp-cat-del"
-                  onClick={() => deleteCategory(cat.id)}
+                  disabled={deletingCat || promotingCat}
+                  onClick={() => handleDeleteEventCategory(cat)}
                   title="Delete event category"
                   aria-label={`Delete ${cat.name}`}
                 >
@@ -548,23 +939,72 @@ export default function EventDetailPage() {
       <div className="edp-history-section">
         <div className="edp-history-header">
           <h2 className="edp-section-title">
-            Transaction history ({eventTxns.length})
+            Transaction history ({hasTxnFilters ? `${filteredEventTxns.length} of ${eventTxns.length}` : eventTxns.length})
           </h2>
-          {eventTxns.length > 1 && (
-            <div className="edp-sort-chips">
-              {SORT_OPTIONS.map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  className={`edp-sort-chip ${sort === val ? 'edp-sort-chip-active' : ''}`}
-                  onClick={() => setSort(val)}
-                >
-                  {label}
-                </button>
-              ))}
+          {eventTxns.length > 0 && (
+            <div className="edp-history-controls">
+              <SearchToggle value={txnSearch} onChange={setTxnSearch} placeholder="Search event transactions…" />
+              {eventTxns.length > 1 && (
+                <div className="edp-sort-chips">
+                  {SORT_OPTIONS.map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={`edp-sort-chip ${sort === val ? 'edp-sort-chip-active' : ''}`}
+                      onClick={() => setSort(val)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
+
+        {eventTxns.length > 0 && (summary.incomeCount > 0 || txnCategoryOptions.length >= 2) && (
+          <div className="edp-filter-row">
+            {summary.incomeCount > 0 && (
+              <div className="edp-sort-chips">
+                {([
+                  ['All', 'All'],
+                  ['Expense', 'Expenses'],
+                  ['Income', 'Contributions'],
+                ] as const).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    className={`edp-sort-chip ${txnTypeFilter === val ? 'edp-sort-chip-active' : ''}`}
+                    onClick={() => setTxnTypeFilter(val)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {txnCategoryOptions.length >= 2 && (
+              <div className="edp-sort-chips">
+                <button
+                  type="button"
+                  className={`edp-sort-chip ${txnCatFilter === 'All' ? 'edp-sort-chip-active' : ''}`}
+                  onClick={() => setTxnCatFilter('All')}
+                >
+                  All categories
+                </button>
+                {txnCategoryOptions.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={`edp-sort-chip ${txnCatFilter === cat ? 'edp-sort-chip-active' : ''}`}
+                    onClick={() => setTxnCatFilter(cat)}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {txnsLoading ? (
           <div className="edp-skeleton-list" />
@@ -583,13 +1023,37 @@ export default function EventDetailPage() {
               </button>
             }
           />
+        ) : filteredEventTxns.length === 0 ? (
+          <EmptyState
+            icon={<Receipt size={40} />}
+            title="No matching transactions"
+            description="No transactions in this event match your current search or filters."
+            action={
+              <button type="button" className="btn-ghost" onClick={clearTxnFilters}>
+                Clear filters
+              </button>
+            }
+          />
         ) : (
-          <ExpenseList transactions={eventTxns} onEdit={setEditingTxn} sort={sort} />
+          <ExpenseList transactions={filteredEventTxns} onEdit={setEditingTxn} sort={sort} />
         )}
       </div>
 
       <AnimatePresence>
         {editOpen && <EventForm editing={event} onClose={() => setEditOpen(false)} />}
+        {linkOpen && <LinkTransactionsModal event={event} onClose={() => setLinkOpen(false)} />}
+        {completeModalOpen && (
+          <CompleteEventModal
+            eventName={event.name}
+            startDate={event.start_date}
+            defaultEndDate={suggestedEventEndDate(event, eventTxns, todayIso)}
+            latestTxnDate={latestTxnDate}
+            todayIso={todayIso}
+            isPending={updatingStatus}
+            onConfirm={handleConfirmComplete}
+            onClose={() => setCompleteModalOpen(false)}
+          />
+        )}
         {addTxnType && (
           <ExpenseForm
             defaultType={addTxnType}

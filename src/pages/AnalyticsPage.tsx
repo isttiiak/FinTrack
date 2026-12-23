@@ -100,7 +100,7 @@ export default function AnalyticsPage() {
   const categoryData = useMemo(() => {
     const map: Record<string, { name: string; value: number }> = {}
     scopedThisTxns.filter((t) => t.type === 'Expense').forEach((t) => {
-      const key = t.category?.name ?? 'Other'
+      const key = t.category?.name ?? (t.event ? `${t.event.name} (Event)` : 'Uncategorised')
       if (!map[key]) map[key] = { name: key, value: 0 }
       map[key].value += t.amount
     })

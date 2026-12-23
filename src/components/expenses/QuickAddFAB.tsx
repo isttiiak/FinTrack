@@ -3,7 +3,11 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Plus } from 'lucide-react'
 import ExpenseForm from './ExpenseForm'
 
-export default function QuickAddFAB() {
+interface QuickAddFABProps {
+  defaultEventId?: string | null
+}
+
+export default function QuickAddFAB({ defaultEventId = null }: QuickAddFABProps) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -24,7 +28,7 @@ export default function QuickAddFAB() {
       </motion.button>
 
       <AnimatePresence>
-        {open && <ExpenseForm onClose={() => setOpen(false)} />}
+        {open && <ExpenseForm defaultEventId={defaultEventId} onClose={() => setOpen(false)} />}
       </AnimatePresence>
     </>
   )

@@ -79,7 +79,21 @@ describe('searchEntities', () => {
     expect(searchEntities('cox', sources).events.map((e) => e.id)).toEqual(['ev1'])
     expect(searchEntities('clothes', sources).events.map((e) => e.id)).toEqual(['ev2'])
     expect(searchEntities('active', sources).events.map((e) => e.id)).toEqual(['ev4', 'ev1'])
+    expect(searchEntities('ongoing', sources).events.map((e) => e.id)).toEqual(['ev4', 'ev1'])
+    expect(searchEntities('past', sources).events.map((e) => e.id)).toEqual(['ev2', 'ev3'])
     expect(searchEntities('trip', sources).events.map((e) => e.id)).toEqual(['ev3', 'ev4', 'ev1'])
+  })
+
+  it('matches transactions by their linked event name', () => {
+    const cox = ev({ id: 'ev1', name: "Cox's Bazar Trip" })
+    const customSources: SearchSources = {
+      ...sources,
+      transactions: [
+        ...sources.transactions,
+        txn({ id: 't-ev', description: 'Beach snacks', event_id: 'ev1', event: cox, txn_date: '2026-09-15' }),
+      ],
+    }
+    expect(searchEntities('bazar', customSources).transactions.map((t) => t.id)).toEqual(['t-ev'])
   })
 
   it('handles omitted or empty events safely', () => {
