@@ -51,7 +51,8 @@
   - **Redirect URLs:** kept `http://localhost:5173/**`, `https://fin-track-eight-blue.vercel.app/`, `https://fin-track-eight-blue.vercel.app/**`, and added `https://pencekeep.bustandeen.com` + `https://pencekeep.bustandeen.com/**`
 - [x] Redeploy Supabase `notifications` Edge Function (`--no-verify-jwt`) with new `— Pencekeep` signatures
 - [x] Add `mail.bustandeen.com` in Resend (`Tokyo (ap-northeast-1)`, domain ID `d1a1b256-794f-4233-89c0-48fd5f6aa6a3`, Porkbun detected; Enable sending = ON, Enable receiving = OFF)
-- [x] Inspect `cron-job.org` keep-alive job: **`FinTrack Supabase Keep-Alive`** (ID `9079303`, Enabled, `0 2 */2 * *` `Asia/Dhaka`, currently hitting `https://fin-track-eight-blue.vercel.app/api/keep-alive`, last run `200 OK`)
+- [x] Update `cron-job.org` keep-alive job: **`Pencekeep Supabase Keep-Alive`** (ID `9079303`, Enabled, `0 2 */2 * *` `Asia/Dhaka`, URL updated to `https://pencekeep.bustandeen.com/api/keep-alive`, next run `Fri, Dec 25, 2026 2:00 AM Asia/Dhaka`)
+- [x] Trigger Resend DNS verification on `mail.bustandeen.com` (`Pending` — awaiting Porkbun DNS propagation: DKIM `Pending`, SPF 1 `Pending`, SPF 2 `Not Started`)
 
 ---
 
@@ -72,13 +73,13 @@ _(If `_dmarc` already exists in Porkbun for `bustandeen.com`, keep the existing 
 ### Remaining Steps After Porkbun DNS Is Added
 
 - [ ] **Vercel:** Confirm `pencekeep.bustandeen.com` shows **Valid Configuration** with SSL, then set `pencekeep.bustandeen.com` as the **Primary Domain** and set `fin-track-eight-blue.vercel.app` to **308 Permanent Redirect** → `https://pencekeep.bustandeen.com`
-- [ ] **Resend:** Click **Verify DNS Records** on `mail.bustandeen.com` and confirm status turns **Verified**
+- [ ] **Resend:** Confirm `mail.bustandeen.com` status turns **Verified** (verification already triggered — currently `Pending`)
 - [ ] **Supabase Secret:** Set `RESEND_FROM_EMAIL` to your new domain sender:
   ```bash
   supabase secrets set --remote=pqaehnscdhmgnwiqapiy RESEND_FROM_EMAIL="Pencekeep <hello@mail.bustandeen.com>"
   ```
   _(Optional)_ Configure Resend as Custom SMTP in Supabase Auth so signup/password-reset emails come from `mail.bustandeen.com`, and set up a free Cloudflare/Porkbun forwarding address (e.g. `support@bustandeen.com`) as `Reply-To`.
-- [ ] **`cron-job.org`:** Update **`FinTrack Supabase Keep-Alive`** (ID `9079303`) title to `Pencekeep Supabase Keep-Alive` and URL to `https://pencekeep.bustandeen.com/api/keep-alive` (HTTP redirects can strip the `Authorization: Bearer` header)
+- [x] **`cron-job.org`:** Update **`FinTrack Supabase Keep-Alive`** (ID `9079303`) title to `Pencekeep Supabase Keep-Alive` and URL to `https://pencekeep.bustandeen.com/api/keep-alive` _(run a Test Run once DNS/SSL is active)_
 - [ ] **Google Cloud OAuth Consent Screen:** Update **App Name** → `Pencekeep`, **Application Home Page** → `https://pencekeep.bustandeen.com`, and add `bustandeen.com` under **Authorized Domains** _(Supabase's `*.supabase.co/auth/v1/callback` redirect URI stays unchanged)_
 - [ ] **Verify Live Production:**
   - Test Google OAuth login, email/password login, and password reset on `https://pencekeep.bustandeen.com`
