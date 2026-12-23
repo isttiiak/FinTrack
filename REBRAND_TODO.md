@@ -45,7 +45,7 @@
 - [x] Rename GitHub repository `isttiiak/FinTrack` → `isttiiak/pencekeep` and update local git remote `origin`
 - [x] Update GitHub links in `README.md`, `src/pages/LandingPage.tsx`, and `public/llms.txt`
 - [x] Push `main` to `origin` (`f90997e`) — Vercel auto-connected to `isttiiak/pencekeep` and Production deploy is **Ready**
-- [x] Add `pencekeep.bustandeen.com` to Vercel project `fin-track` (kept project slug `fin-track` and left `fin-track-eight-blue.vercel.app` live without 308 redirect until DNS is active)
+- [x] Add Vercel `CNAME` record in Porkbun (`pencekeep` → `dd09904683fe73df.vercel-dns-017.com`, TTL `600`, Record ID `613701325`; all 20 prior records left intact)
 - [x] Update Supabase Auth URL Configuration (`pqaehnscdhmgnwiqapiy`, verified after reload):
   - **Site URL:** `https://pencekeep.bustandeen.com` (was `https://fin-track-eight-blue.vercel.app`)
   - **Redirect URLs:** kept `http://localhost:5173/**`, `https://fin-track-eight-blue.vercel.app/`, `https://fin-track-eight-blue.vercel.app/**`, and added `https://pencekeep.bustandeen.com` + `https://pencekeep.bustandeen.com/**`
@@ -72,7 +72,7 @@ _(If `_dmarc` already exists in Porkbun for `bustandeen.com`, keep the existing 
 
 ### Remaining Steps After Porkbun DNS Is Added
 
-- [ ] **Vercel:** Confirm `pencekeep.bustandeen.com` shows **Valid Configuration** with SSL, then set `pencekeep.bustandeen.com` as the **Primary Domain** and set `fin-track-eight-blue.vercel.app` to **308 Permanent Redirect** → `https://pencekeep.bustandeen.com`
+- [x] **Vercel:** `pencekeep.bustandeen.com` shows **Valid Configuration** with SSL active, and `fin-track-eight-blue.vercel.app` is set to **308 Permanent Redirect** → `https://pencekeep.bustandeen.com`
 - [ ] **Resend:** Confirm `mail.bustandeen.com` status turns **Verified** (verification already triggered — currently `Pending`)
 - [ ] **Supabase Secret:** Set `RESEND_FROM_EMAIL` to your new domain sender:
   ```bash
