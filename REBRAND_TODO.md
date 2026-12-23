@@ -83,7 +83,10 @@ _(If `_dmarc` already exists in Porkbun for `bustandeen.com`, keep the existing 
 - [x] **Supabase Secret:** Set `RESEND_FROM_EMAIL="Pencekeep <pencekeep@mail.bustandeen.com>"` on `pqaehnscdhmgnwiqapiy` (`updated_at: 2026-12-23T18:42:18.274Z`)
       _(Optional)_ Configure Resend as Custom SMTP in Supabase Auth so signup/password-reset emails come from `mail.bustandeen.com`, and point `Reply-To` to your existing Zoho address (e.g. `support@bustandeen.com`).
 - [x] **`cron-job.org`:** Update **`FinTrack Supabase Keep-Alive`** (ID `9079303`) title to `Pencekeep Supabase Keep-Alive` and URL to `https://pencekeep.bustandeen.com/api/keep-alive` _(Test Run verified `200 OK`)_
-- [ ] **Google Cloud OAuth Consent Screen:** Update **App Name** → `Pencekeep`, **Application Home Page** → `https://pencekeep.bustandeen.com`, and add `bustandeen.com` under **Authorized Domains** _(Supabase's `*.supabase.co/auth/v1/callback` redirect URI stays unchanged)_
+- [x] **Google Cloud OAuth Consent Screen (`optical-precept-405506` / `My First Project`, `authuser=1`):**
+  - Renamed OAuth client `FinTrack` (`115150067205-vdn1...`) → **`Pencekeep`**, added Authorized JS origin `https://pencekeep.bustandeen.com`, kept redirect URI `https://pqaehnscdhmgnwiqapiy.supabase.co/auth/v1/callback` intact _(left `Foldline` client `115150067205-e9ip...` untouched)_
+  - Updated shared Branding **App name** `Foldline` → **`Bustandeen`** and **Application home page** `https://myfoldline.vercel.app` → **`https://bustandeen.com`** (verified persisted after reload; all authorized domains preserved)
+  - _(Optional later)_ If you ever want the Google login consent screen to show `"Pencekeep"` alone instead of `"Bustandeen"`, move Pencekeep's OAuth client into its own dedicated GCP project.
 - [ ] **Verify Live Production:**
   - Test Google OAuth login, email/password login, and password reset on `https://pencekeep.bustandeen.com`
   - Test household invite link & QR code generation
@@ -122,4 +125,5 @@ _(If `_dmarc` already exists in Porkbun for `bustandeen.com`, keep the existing 
     — Istiak
     Pencekeep (formerly FinTrack) · Part of Bustandeen
     ```
-- [ ] **Optional:** Submit `https://pencekeep.bustandeen.com/sitemap.xml` in Google Search Console
+- [x] **Google Search Console (`sc-domain:bustandeen.com`):** Submitted `https://pencekeep.bustandeen.com/sitemap.xml` (`"Sitemap submitted successfully"` — initial status `Couldn't fetch`, typical for a brand-new subdomain until Google's next crawl)
+- [ ] Complete the CAPTCHA directly in the open Google Search Console tab to finish **Request Indexing** for `https://pencekeep.bustandeen.com/`
