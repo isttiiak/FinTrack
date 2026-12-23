@@ -273,6 +273,7 @@ export default function FinancialAdvisorChat({
   const [streaming, setStreaming] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
   const endRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -287,7 +288,14 @@ export default function FinancialAdvisorChat({
   }, [])
 
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ behavior: streaming ? 'auto' : 'smooth' })
+    const body = bodyRef.current
+    if (!body) return
+    // Scroll only the internal thread container so ancestor page headers stay pinned
+    if (typeof body.scrollTo === 'function') {
+      body.scrollTo({ top: body.scrollHeight, behavior: streaming ? 'auto' : 'smooth' })
+    } else {
+      body.scrollTop = body.scrollHeight
+    }
   }, [msgs, streaming])
 
   useEffect(() => {
@@ -444,7 +452,7 @@ export default function FinancialAdvisorChat({
             )
           }
         },
-        { maxTokens: 950, signal: controller.signal, history },
+        { maxTokens: 1400, signal: controller.signal, history },
       )
       if (controller.signal.aborted) return
       if (started) {
@@ -837,7 +845,7 @@ export default function FinancialAdvisorChat({
         </AnimatePresence>
 
         {/* Thread canvas */}
-        <div className="fac-body">
+        <div className="fac-body" ref={bodyRef}>
           {msgs.length === 0 ? (
             <div className="fac-empty">
               <div className="fac-welcome-head">

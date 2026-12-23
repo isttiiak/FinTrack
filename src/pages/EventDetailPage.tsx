@@ -744,7 +744,7 @@ export default function EventDetailPage() {
             groqChat(
               'Give a concise event spending brief in 3-4 bullet points: budget status, daily burn rate, top category driver, and one practical takeaway. Never use a markdown table.',
               buildEventDeepContext([event], eventTxns, todayIso, event.id),
-              { maxTokens: 400, signal },
+              { maxTokens: 900, signal },
             )
           }
         />
