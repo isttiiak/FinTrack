@@ -7,7 +7,7 @@
 - **Name:** `Pencekeep` (wordmark: `Pence` primary text + `keep` emerald-to-gold gradient)
 - **Production URL:** `https://pencekeep.bustandeen.com`
 - **Tagline:** `Every pence, kept` (`EVERY PENCE, KEPT`)
-- **Parent Suite:** Part of the `BustanDeen` open-source suite (`https://bustandeen.com`, alongside `https://foldline.bustandeen.com`)
+- **Parent Suite:** Part of the `Bustandeen` open-source suite (`https://bustandeen.com`, alongside `https://foldline.bustandeen.com`)
 - **GitHub Repo:** `https://github.com/isttiiak/pencekeep` (renamed from `isttiiak/FinTrack`)
 
 ---
@@ -22,7 +22,7 @@
 - [x] Update wordmark SVGs (`public/brand/readme-header.svg`, `public/brand/logo-lockup.svg`) with wider `viewBox` and `EVERY PENCE, KEPT`
 - [x] Regenerate `public/og-image.png` (1200×630) and visually inspect it
 - [x] Rebrand core UI & layout (`Logo.tsx`, `Sidebar.tsx`, `AppShell.tsx`, `App.tsx`)
-- [x] Rebrand `LandingPage.tsx` with `BustanDeen` & `Foldline` footer suite links
+- [x] Rebrand `LandingPage.tsx` with `Bustandeen` & `Foldline` footer suite links
 - [x] Rebrand Auth, Profile, Recurring, Household Settings, and Settings pages (including export/import filenames)
 - [x] Rebrand share links, household reports, AI copy/prompts, export helpers, and related tests
 - [x] Rebrand `supabase/functions/notifications/index.ts` sender fallback & email signatures
@@ -76,7 +76,7 @@ _(If `_dmarc` already exists in Porkbun for `bustandeen.com`, keep the existing 
 - [ ] **Resend:** Confirm `mail.bustandeen.com` status turns **Verified** (verification already triggered — currently `Pending`)
 - [ ] **Supabase Secret:** Set `RESEND_FROM_EMAIL` to your new domain sender:
   ```bash
-  supabase secrets set --remote=pqaehnscdhmgnwiqapiy RESEND_FROM_EMAIL="Pencekeep <hello@mail.bustandeen.com>"
+  supabase secrets set --remote=pqaehnscdhmgnwiqapiy RESEND_FROM_EMAIL="Pencekeep <pencekeep@mail.bustandeen.com>"
   ```
   _(Optional)_ Configure Resend as Custom SMTP in Supabase Auth so signup/password-reset emails come from `mail.bustandeen.com`, and set up a free Cloudflare/Porkbun forwarding address (e.g. `support@bustandeen.com`) as `Reply-To`.
 - [x] **`cron-job.org`:** Update **`FinTrack Supabase Keep-Alive`** (ID `9079303`) title to `Pencekeep Supabase Keep-Alive` and URL to `https://pencekeep.bustandeen.com/api/keep-alive` _(run a Test Run once DNS/SSL is active)_
@@ -89,7 +89,7 @@ _(If `_dmarc` already exists in Porkbun for `bustandeen.com`, keep the existing 
   - Test PWA _Add to Home Screen_ install on mobile
   - After cutover is verified, optionally remove old `fin-track-eight-blue.vercel.app` entries from Supabase Redirect URLs
 - [ ] **Send User Rebrand & Domain Migration Email:**
-  - **From:** `Pencekeep (formerly FinTrack) <hello@mail.bustandeen.com>`
+  - **From:** `Pencekeep (formerly FinTrack) <pencekeep@mail.bustandeen.com>`
   - **Reply-To:** `support@bustandeen.com`
   - **Subject:** `FinTrack is now Pencekeep — please sign in at pencekeep.bustandeen.com`
   - **Body:**
@@ -97,7 +97,7 @@ _(If `_dmarc` already exists in Porkbun for `bustandeen.com`, keep the existing 
     Assalamu Alaikum / Hi {{full_name}},
 
     FinTrack has a new name and a permanent home: we are now Pencekeep at
-    https://pencekeep.bustandeen.com — part of the open-source BustanDeen suite.
+    https://pencekeep.bustandeen.com — part of the open-source Bustandeen suite.
 
     All of your data (expenses, budgets, lent & debt ledger, investments, and
     households) is completely safe and already waiting for you.
@@ -117,6 +117,6 @@ _(If `_dmarc` already exists in Porkbun for `bustandeen.com`, keep the existing 
     Reply to this email anytime if you run into any issues.
 
     — Istiak
-    Pencekeep (formerly FinTrack) · Part of BustanDeen
+    Pencekeep (formerly FinTrack) · Part of Bustandeen
     ```
 - [ ] **Optional:** Submit `https://pencekeep.bustandeen.com/sitemap.xml` in Google Search Console

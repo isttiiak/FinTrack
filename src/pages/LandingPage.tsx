@@ -311,7 +311,7 @@ export default function LandingPage() {
           </div>
           <div className="lp-footer-links">
             <a href="https://bustandeen.com" target="_blank" rel="noopener noreferrer" className="lp-footer-link">
-              BustanDeen
+              Bustandeen
             </a>
             <a href="https://foldline.bustandeen.com" target="_blank" rel="noopener noreferrer" className="lp-footer-link">
               Foldline
@@ -328,7 +328,7 @@ export default function LandingPage() {
               </>
             )}
           </div>
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Part of BustanDeen · MIT License · Built with ❤ in Bangladesh</span>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Part of Bustandeen · MIT License · Built with ❤ in Bangladesh</span>
         </div>
       </footer>
 

@@ -15,7 +15,7 @@
 
 ## What is Pencekeep?
 
-Pencekeep is an open-source personal finance app — part of the [BustanDeen](https://bustandeen.com) open-source suite — built for Bangladesh and for everyone else, especially international students and families supporting each other across borders. bKash/Nagad and ৳ work out of the box, and new accounts outside Bangladesh start with their own currency, timezone, and a neutral category set. It combines expense tracking, occasion/trip budgets, shared household expense splitting, a lent & debt ledger, an investment portfolio tracker, and a full AI assistant — all in a dark UI (muted Emerald & Gold) with smooth animations.
+Pencekeep is an open-source personal finance app — part of the [Bustandeen](https://bustandeen.com) open-source suite — built for Bangladesh and for everyone else, especially international students and families supporting each other across borders. bKash/Nagad and ৳ work out of the box, and new accounts outside Bangladesh start with their own currency, timezone, and a neutral category set. It combines expense tracking, occasion/trip budgets, shared household expense splitting, a lent & debt ledger, an investment portfolio tracker, and a full AI assistant — all in a dark UI (muted Emerald & Gold) with smooth animations.
 
 **Everything is yours.** Your data lives in your own Supabase project. You can export it anytime, delete it anytime, and self-host the app in under 10 minutes.
 
