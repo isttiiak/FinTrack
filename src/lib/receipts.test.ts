@@ -1,12 +1,14 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
   MAX_RECEIPT_BYTES,
+  buildHouseholdReceiptPath,
   buildReceiptPath,
   deleteReceipt,
   getReceiptSignedUrl,
   isPdfReceiptPath,
   mimeToExtension,
   receiptFileName,
+  uploadHouseholdReceipt,
   uploadReceipt,
   validateReceiptFile,
   type ReceiptStorageClient,
@@ -33,6 +35,13 @@ describe('buildReceiptPath & helpers', () => {
     expect(buildReceiptPath('user-1', 'transactions', 'image/jpeg', 'abc')).toBe('user-1/transactions/abc.jpg')
     expect(buildReceiptPath('user-1', 'ledger', 'image/png', 'def')).toBe('user-1/ledger/def.png')
     expect(buildReceiptPath('user-1', 'investments', 'application/pdf', 'ghi')).toBe('user-1/investments/ghi.pdf')
+  })
+
+  it('builds households/<householdId>/<entity>/<id>.<ext> paths and rejects traversal', () => {
+    expect(buildHouseholdReceiptPath('hh-1', 'expenses', 'image/webp', 'x1')).toBe('households/hh-1/expenses/x1.webp')
+    expect(buildHouseholdReceiptPath('hh-1', 'settlements', 'application/pdf', 'p1')).toBe('households/hh-1/settlements/p1.pdf')
+    expect(() => buildHouseholdReceiptPath('../evil', 'expenses', 'image/png', 'x1')).toThrow()
+    expect(() => buildHouseholdReceiptPath('', 'settlements', 'image/png', 'x1')).toThrow()
   })
 
   it('rejects traversal or empty segments and unsupported mime types', () => {
@@ -84,6 +93,28 @@ describe('storage operations with mock client', () => {
     }
     const file = { size: 512, type: 'image/png', name: 'receipt.png' } as unknown as File
     await expect(uploadReceipt(file, 'u1', 'transactions', client)).rejects.toThrow(/023_receipt_storage\.sql/)
+  })
+
+  it('uploads household receipts and hints at migration 026 on policy/bucket failure', async () => {
+    const upload = vi.fn().mockResolvedValue({ data: { path: 'households/hh-1/settlements/proof.png' }, error: null })
+    const okClient: ReceiptStorageClient = {
+      storage: { from: () => ({ upload, createSignedUrl: vi.fn(), remove: vi.fn() }) },
+    }
+    const file = { size: 1024, type: 'image/png', name: 'proof.png' } as unknown as File
+    const path = await uploadHouseholdReceipt(file, 'hh-1', 'settlements', okClient)
+    expect(path).toBe('households/hh-1/settlements/proof.png')
+    expect(upload).toHaveBeenCalledTimes(1)
+
+    const rlsClient: ReceiptStorageClient = {
+      storage: {
+        from: () => ({
+          upload: vi.fn().mockResolvedValue({ data: null, error: { message: 'new row violates row-level security policy' } }),
+          createSignedUrl: vi.fn(),
+          remove: vi.fn(),
+        }),
+      },
+    }
+    await expect(uploadHouseholdReceipt(file, 'hh-1', 'expenses', rlsClient)).rejects.toThrow(/026_household_automations\.sql/)
   })
 
   it('fetches signed URLs and deletes receipts', async () => {

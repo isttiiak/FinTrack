@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Check, Copy, Lock, Plus, X } from 'lucide-react'
+import ReceiptUploader from '@/components/common/ReceiptUploader'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { scaleIn } from '@/lib/animations'
 import { round2, toISODateString } from '@/lib/utils'
@@ -131,6 +132,7 @@ export default function SettleForm({
   const [customMethodDraft, setCustomMethodDraft] = useState('')
   const [referenceCode, setReferenceCode] = useState('')
   const [note, setNote] = useState('')
+  const [receiptPath, setReceiptPath] = useState<string | null>(null)
   const [copiedPayout, setCopiedPayout] = useState(false)
   const [submitted, setSubmitted] = useState(false)
 
@@ -199,6 +201,7 @@ export default function SettleForm({
         payment_method: paymentMethod || null,
         reference_code: referenceCode.trim() || null,
         note: note.trim() || null,
+        receipt_path: receiptPath,
         request_id: initial?.requestId ?? null,
       })
       if (paymentMethod) {
@@ -442,6 +445,14 @@ export default function SettleForm({
               />
             </div>
           </div>
+
+          <ReceiptUploader
+            entity="settlements"
+            householdId={household.id}
+            value={receiptPath}
+            onChange={setReceiptPath}
+            label="Payment proof (bKash / bank screenshot)"
+          />
 
           <div className="hh-bridge-note">
             Submitted as <strong>pending verification</strong>. Balances update once{' '}

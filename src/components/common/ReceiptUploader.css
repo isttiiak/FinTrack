@@ -183,3 +183,63 @@
   border-color: rgba(79, 169, 129, 0.35);
   color: var(--accent-primary);
 }
+.ru-inline-thumb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 5px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    background 0.12s,
+    color 0.12s;
+}
+.ru-inline-thumb-compact {
+  padding: 3px 8px 3px 3px;
+  gap: 6px;
+  font-size: 11px;
+}
+.ru-inline-thumb-btn:hover:not(:disabled) {
+  border-color: rgba(79, 169, 129, 0.45);
+  background: rgba(79, 169, 129, 0.08);
+  color: var(--accent-primary);
+}
+.ru-inline-img {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  display: block;
+}
+.ru-inline-img-compact {
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+}
+.ru-inline-pdf {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--accent-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ru-inline-thumb-compact .ru-inline-pdf {
+  width: 24px;
+  height: 24px;
+}
+.ru-inline-thumb-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

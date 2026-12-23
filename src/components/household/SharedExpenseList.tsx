@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Check, Clock, FileEdit, Pencil, Trash2, X } from 'lucide-react'
+import { Check, Clock, FileEdit, Paperclip, Pencil, Trash2, X } from 'lucide-react'
+import { ReceiptPreviewThumb } from '@/components/common/ReceiptUploader'
 import { formatDate } from '@/lib/utils'
 import {
   formatGraceRemaining,
@@ -109,6 +110,12 @@ export function SharedExpenseList({
                   {loggedByOther && (
                     <span className="hh-badge">Logged by {loggerDisplay}</span>
                   )}
+                  {e.receipt_path && (
+                    <span className="hh-badge">
+                      <Paperclip size={10} style={{ verticalAlign: -1, marginRight: 3 }} />
+                      Receipt
+                    </span>
+                  )}
                   {editAccess.kind === 'grace' && (
                     <span className="hh-badge hh-badge-verified">
                       <Clock size={10} style={{ verticalAlign: -1, marginRight: 3 }} />
@@ -146,6 +153,11 @@ export function SharedExpenseList({
                   ))}
                 </div>
                 {e.notes && <p className="hh-notes">{e.notes}</p>}
+                {e.receipt_path && (
+                  <div style={{ marginTop: 4 }}>
+                    <ReceiptPreviewThumb path={e.receipt_path} label="Bill / receipt" />
+                  </div>
+                )}
 
                 {pendingAdminRequests.map((req) => (
                   <div key={req.id} className="hh-inline-prompt">

@@ -1,3 +1,5 @@
+import type { RecurringCadence } from '@/lib/constants'
+
 export type HouseholdRole = 'owner' | 'admin' | 'member'
 export type HouseholdStatus = 'active' | 'disabled'
 export type MemberStatus = 'active' | 'left' | 'removed'
@@ -5,6 +7,7 @@ export type SettlementStatus = 'pending' | 'verified' | 'rejected' | 'cancelled'
 export type PaymentRequestStatus = 'open' | 'fulfilled' | 'declined' | 'cancelled'
 export type EditRequestStatus = 'pending' | 'approved' | 'declined' | 'consumed'
 export type WhoCanLogForOthers = 'admins_only' | 'everyone'
+export type RecurringBillSplitMode = 'equal' | 'weights' | 'custom'
 
 export interface Household {
   id: string
@@ -144,6 +147,44 @@ export interface HouseholdActivity {
   created_at: string
 }
 
+export interface HouseholdRecurringBill {
+  id: string
+  household_id: string
+  paid_by: string
+  amount: number
+  description: string
+  category: string | null
+  payment_method: string | null
+  notes: string | null
+  cadence: RecurringCadence
+  start_date: string
+  end_date: string | null
+  split_mode: RecurringBillSplitMode
+  custom_splits: ExpenseSplit[] | null
+  is_active: boolean
+  last_materialized_date: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string | null
+}
+
+export interface HouseholdRecurringBillInput {
+  id?: string
+  household_id: string
+  paid_by: string
+  amount: number
+  description: string
+  category: string | null
+  payment_method: string | null
+  notes: string | null
+  cadence: RecurringCadence
+  start_date: string
+  end_date: string | null
+  split_mode: RecurringBillSplitMode
+  custom_splits: ExpenseSplit[] | null
+  is_active: boolean
+}
+
 export interface HouseholdDetail {
   household: Household
   members: HouseholdMember[]
@@ -154,6 +195,7 @@ export interface HouseholdDetail {
   paymentRequests: PaymentRequest[]
   editRequests: ExpenseEditRequest[]
   activity: HouseholdActivity[]
+  recurringBills: HouseholdRecurringBill[]
 }
 
 export interface HouseholdHubSummary {
@@ -177,5 +219,6 @@ export interface SharedExpenseInput {
   notes: string | null
   payment_method?: string | null
   receipt_path?: string | null
+  clear_receipt?: boolean
   splits: ExpenseSplit[]
 }

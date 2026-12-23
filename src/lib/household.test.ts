@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   splitEqual,
+  splitByWeights,
+  splitByPercentages,
   computeBalances,
   computePendingTotals,
   suggestSettlements,
@@ -391,5 +393,68 @@ describe('Phase 2 governance: pairwise owed, who_can_log_for_others & 7-minute g
     expect(consumed?.status).toBe('consumed')
 
     store.exitDemo()
+  })
+})
+
+describe('splitByWeights & splitByPercentages', () => {
+  it('distributes exact cents proportionally by weights and excludes zero weights', () => {
+    const even = splitByWeights(100, [
+      { member_id: 'a', weight: 1 },
+      { member_id: 'b', weight: 1 },
+      { member_id: 'c', weight: 1 },
+    ])
+    expect(even).toEqual([
+      { member_id: 'a', share: 33.34 },
+      { member_id: 'b', share: 33.33 },
+      { member_id: 'c', share: 33.33 },
+    ])
+
+    const unequal = splitByWeights(100, [
+      { member_id: 'a', weight: 2 },
+      { member_id: 'b', weight: 1 },
+      { member_id: 'c', weight: 1 },
+    ])
+    expect(unequal).toEqual([
+      { member_id: 'a', share: 50 },
+      { member_id: 'b', share: 25 },
+      { member_id: 'c', share: 25 },
+    ])
+
+    const decimal = splitByWeights(100, [
+      { member_id: 'a', weight: 1.5 },
+      { member_id: 'b', weight: 1 },
+      { member_id: 'c', weight: 0.5 },
+      { member_id: 'd', weight: 0 },
+    ])
+    expect(decimal).toEqual([
+      { member_id: 'a', share: 50 },
+      { member_id: 'b', share: 33.33 },
+      { member_id: 'c', share: 16.67 },
+    ])
+    expect(sum(decimal.map((s) => s.share))).toBe(100)
+  })
+
+  it('distributes exact cents proportionally by percentages', () => {
+    expect(
+      splitByPercentages(1000, [
+        { member_id: 'a', percent: 50 },
+        { member_id: 'b', percent: 30 },
+        { member_id: 'c', percent: 20 },
+      ]),
+    ).toEqual([
+      { member_id: 'a', share: 500 },
+      { member_id: 'b', share: 300 },
+      { member_id: 'c', share: 200 },
+    ])
+
+    const thirds = splitByPercentages(100, [
+      { member_id: 'a', percent: 33.33 },
+      { member_id: 'b', percent: 33.33 },
+      { member_id: 'c', percent: 33.34 },
+    ])
+    expect(sum(thirds.map((s) => s.share))).toBe(100)
+
+    expect(splitByPercentages(100, [{ member_id: 'a', percent: -10 }])).toEqual([])
+    expect(splitByPercentages(0, [{ member_id: 'a', percent: 100 }])).toEqual([])
   })
 })

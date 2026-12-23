@@ -1,5 +1,6 @@
 import type {
   ExpenseEditRequest,
+  ExpenseSplit,
   HouseholdMember,
   HouseholdRole,
   HouseholdSettlement,
@@ -31,6 +32,66 @@ export function splitEqual(amount: number, count: number): number[] {
   const base = Math.floor(total / count)
   const extra = total - base * count
   return Array.from({ length: count }, (_, i) => fromCents(base + (i < extra ? 1 : 0)))
+}
+
+// Distributes integer cents proportionally using the Largest Remainder Method
+// (tie-break by input order), guaranteeing shares sum to exactly `amount`.
+function distributeProportional(
+  amount: number,
+  entries: Array<{ member_id: string; value: number }>,
+): ExpenseSplit[] {
+  const positive = entries.filter((e) => Number.isFinite(e.value) && e.value > 0)
+  if (positive.length === 0 || !Number.isFinite(amount) || amount <= 0) return []
+
+  const totalCents = toCents(amount)
+  const totalValue = positive.reduce((sum, e) => sum + e.value, 0)
+  if (totalValue <= 0) return []
+
+  const raw = positive.map((e, idx) => {
+    const exact = (totalCents * e.value) / totalValue
+    const base = Math.floor(exact)
+    return {
+      member_id: e.member_id,
+      idx,
+      cents: base,
+      frac: exact - base,
+    }
+  })
+
+  const assigned = raw.reduce((sum, r) => sum + r.cents, 0)
+  const leftover = totalCents - assigned
+
+  const byRemainder = [...raw].sort((a, b) => {
+    if (Math.abs(b.frac - a.frac) > 1e-12) return b.frac - a.frac
+    return a.idx - b.idx
+  })
+  for (let i = 0; i < leftover; i++) {
+    byRemainder[i % byRemainder.length].cents += 1
+  }
+
+  return raw
+    .filter((r) => r.cents > 0)
+    .map((r) => ({ member_id: r.member_id, share: fromCents(r.cents) }))
+}
+
+export function splitByWeights(
+  amount: number,
+  weights: Array<{ member_id: string; weight: number }>,
+): ExpenseSplit[] {
+  return distributeProportional(
+    amount,
+    weights.map((w) => ({ member_id: w.member_id, value: w.weight })),
+  )
+}
+
+export function splitByPercentages(
+  amount: number,
+  percentages: Array<{ member_id: string; percent: number }>,
+): ExpenseSplit[] {
+  return distributeProportional(
+    amount,
+    percentages.map((p) => ({ member_id: p.member_id, value: p.percent })),
+  )
 }
 
 // Net position per member id. Positive = the group owes them; negative = they
