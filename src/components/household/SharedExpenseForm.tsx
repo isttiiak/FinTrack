@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import ModalPortal from '@/components/common/ModalPortal'
 import { motion } from 'framer-motion'
-import { Lock, Plus, X } from 'lucide-react'
+import { Lock, Plus, Sparkles, X } from 'lucide-react'
 import ReceiptUploader from '@/components/common/ReceiptUploader'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
+import { isAIReady } from '@/lib/groq'
+import { parseNaturalLanguageSharedExpense } from '@/lib/aiParseSharedExpense'
 import { scaleIn } from '@/lib/animations'
 import { round2, toISODateString, getActiveCurrency } from '@/lib/utils'
 import {
@@ -192,6 +194,50 @@ export default function SharedExpenseForm({
   const [submitted, setSubmitted] = useState(false)
   const [logOverride, setLogOverride] = useState<boolean | null>(null)
   const [categoryOverride, setCategoryOverride] = useState<string | null | undefined>(undefined)
+
+  const showQuickFill = !editing && isAIReady()
+  const [quickText, setQuickText] = useState('')
+  const [quickLoading, setQuickLoading] = useState(false)
+  const [quickError, setQuickError] = useState<string | null>(null)
+  const [quickFilled, setQuickFilled] = useState(false)
+
+  async function handleQuickFill() {
+    const text = quickText.trim()
+    if (!text || quickLoading) return
+    setQuickLoading(true)
+    setQuickError(null)
+    setQuickFilled(false)
+    try {
+      const parsed = await parseNaturalLanguageSharedExpense(text, {
+        members,
+        meId,
+        categories: availableCategories,
+        paymentMethods: availableMethods,
+        currency: household.currency,
+        today: toISODateString(new Date()),
+        canPickAnyPayer,
+      })
+      if (!parsed) {
+        setQuickError("Couldn't parse that — try including what it was for and an amount.")
+        return
+      }
+      if (parsed.description !== undefined) setDescription(parsed.description)
+      if (parsed.amount !== undefined) setAmount(parsed.amount)
+      if (parsed.expense_date) setDate(parsed.expense_date)
+      if (parsed.category !== undefined) setCategory(parsed.category)
+      if (parsed.payment_method !== undefined) setPaymentMethod(parsed.payment_method)
+      if (canPickAnyPayer && parsed.paid_by) setPaidBy(parsed.paid_by)
+      if (parsed.split_member_ids && parsed.split_member_ids.length > 0) {
+        setMode('equal')
+        setIncluded(new Set(parsed.split_member_ids))
+      }
+      setQuickFilled(true)
+    } catch (e: unknown) {
+      setQuickError(e instanceof Error ? e.message : 'Quick fill failed — try again.')
+    } finally {
+      setQuickLoading(false)
+    }
+  }
 
   const effectivePaidBy = canPickAnyPayer ? paidBy : (editing?.paid_by ?? meId ?? paidBy)
   const lockedPayerMember = members.find((m) => m.id === effectivePaidBy) ?? null
@@ -405,6 +451,48 @@ export default function SharedExpenseForm({
         </div>
 
         <form className="hh-form" onSubmit={onSubmit}>
+          {showQuickFill && (
+            <div className="hh-quickfill">
+              <div className="hh-quickfill-row">
+                <input
+                  type="text"
+                  className="hh-input"
+                  style={{ flex: 1, fontSize: 13 }}
+                  placeholder="✨ Quick fill: e.g. I paid 1200 for groceries split with Rahim"
+                  aria-label="Quick fill shared expense from natural language"
+                  value={quickText}
+                  onChange={(e) => {
+                    setQuickText(e.target.value)
+                    if (quickError) setQuickError(null)
+                    if (quickFilled) setQuickFilled(false)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleQuickFill()
+                    }
+                  }}
+                  disabled={quickLoading}
+                />
+                <button
+                  type="button"
+                  className="hh-ghost-btn"
+                  style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                  onClick={handleQuickFill}
+                  disabled={quickLoading || !quickText.trim()}
+                >
+                  {quickLoading ? '…' : <><Sparkles size={13} /> Fill</>}
+                </button>
+              </div>
+              {quickError && <p className="hh-error" style={{ margin: 0, fontSize: 11 }}>{quickError}</p>}
+              {quickFilled && !quickError && (
+                <p className="hh-note" style={{ margin: 0, fontSize: 11, color: 'var(--accent-primary)' }}>
+                  Filled — review splits &amp; save below
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="hh-field">
             <label className="hh-label" htmlFor="hx-desc">What was it for?</label>
             <input

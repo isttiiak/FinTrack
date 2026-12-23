@@ -24,6 +24,7 @@ function clearMatchingStorageKeys(storage: Storage | undefined, prefix: string):
 export function clearLocalUserData(): void {
   if (typeof localStorage !== 'undefined') {
     localStorage.removeItem('groq_api_key')
+    localStorage.removeItem('groq_model')
     clearMatchingStorageKeys(localStorage, 'fintrack_')
   }
   if (typeof sessionStorage !== 'undefined') {

@@ -10,7 +10,7 @@ import { useEvents } from '@/hooks/useEvents'
 import { useCreateExpense, useUpdateExpense } from '@/hooks/useExpenses'
 import { useCreateRecurringRule } from '@/hooks/useRecurring'
 import { useAICategorySuggest } from '@/hooks/useAICategorySuggest'
-import { isGroqConfigured } from '@/lib/groq'
+import { isAIReady } from '@/lib/groq'
 import { parseNaturalLanguageTxn } from '@/lib/aiParseTransaction'
 import { defaultEventTxnDate, safeEventColor } from '@/lib/events'
 import { TXN_TYPES, RECURRING_CADENCES } from '@/lib/constants'
@@ -81,7 +81,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
   const [makeRecurring, setMakeRecurring] = useState(false)
   const [recurringCadence, setRecurringCadence] = useState<RecurringCadence>('Monthly')
 
-  const showQuickFill = !editing && isGroqConfigured()
+  const showQuickFill = !editing && isAIReady()
   const [quickText, setQuickText] = useState('')
   const [quickLoading, setQuickLoading] = useState(false)
   const [quickError, setQuickError] = useState<string | null>(null)
@@ -161,9 +161,14 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
   )
 
   const filteredCategories = categories.filter((c) => c.type === selectedType)
+  const suggestCategories = useMemo(() => {
+    if (eventCategories.length === 0) return filteredCategories
+    const seen = new Set(filteredCategories.map((c) => c.id))
+    return [...filteredCategories, ...eventCategories.filter((c) => !seen.has(c.id))]
+  }, [filteredCategories, eventCategories])
 
   const { suggestedCategory, loading: suggestLoading, dismiss: dismissSuggest } =
-    useAICategorySuggest(description, filteredCategories, categoryId)
+    useAICategorySuggest(description, suggestCategories, categoryId)
 
   // Categories are per type, so switching Expense↔Income clears the pick —
   // including when editing, or the hidden old category would be saved with
@@ -235,6 +240,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
         const eventChanged = parsed.event_id !== selectedEventId
         eventOnOpen.current = parsed.event_id
         setValue('event_id', parsed.event_id, { shouldValidate: true, shouldDirty: true })
+        if (parsed.event_id) setMakeRecurring(false)
         if (
           eventChanged &&
           parsed.category_id === undefined &&

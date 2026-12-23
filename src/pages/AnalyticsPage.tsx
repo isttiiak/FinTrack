@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
+import { Link } from '@tanstack/react-router'
 import { motion } from 'framer-motion'
-import { CalendarDays } from 'lucide-react'
+import { CalendarDays, Settings } from 'lucide-react'
 import {
   ResponsiveContainer,
   LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
@@ -17,6 +18,7 @@ import SpendingForecast from '@/components/analytics/SpendingForecast'
 import TrendArrow from '@/components/common/TrendArrow'
 import ErrorBanner from '@/components/common/ErrorBanner'
 import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
+import { isAIEnabled } from '@/lib/groq'
 import { CHART_COLORS, TOOLTIP_STYLE } from '@/lib/chartTheme'
 import './AnalyticsPage.css'
 
@@ -164,7 +166,7 @@ export default function AnalyticsPage() {
     const daysInMonth = new Date(y, m, 0).getDate()
     const firstDow = new Date(y, m - 1, 1).getDay() // 0=Sun
     const spendMap: Record<string, number> = {}
-    scopedAllTxns.filter((t) => {
+    scopedThisTxns.filter((t) => {
       const [ty, tm] = t.txn_date.split('-').map(Number)
       return ty === y && tm === m && t.type === 'Expense'
     }).forEach((t) => {
@@ -173,7 +175,7 @@ export default function AnalyticsPage() {
     })
     const maxSpend = Math.max(...Object.values(spendMap), 1)
     return { daysInMonth, firstDow, spendMap, maxSpend, y, m }
-  }, [scopedAllTxns, selectedMonth])
+  }, [scopedThisTxns, selectedMonth])
 
   const thisExpense = useMemo(() => scopedThisTxns.filter((t) => t.type === 'Expense').reduce((s, t) => s + t.amount, 0), [scopedThisTxns])
   const thisIncome  = useMemo(() => scopedThisTxns.filter((t) => t.type === 'Income').reduce((s, t) => s + t.amount, 0), [scopedThisTxns])
@@ -387,12 +389,20 @@ export default function AnalyticsPage() {
                   <Tooltip {...TOOLTIP_STYLE} formatter={(v) => formatCurrency(Number(v ?? 0))} />
                   <Legend wrapperStyle={{ fontSize: 12, color: '#8A968C' }} />
                   <Bar dataKey="Budget" fill="#212A24" radius={[0, 4, 4, 0]} />
-                  <Bar dataKey="Actual"
-                    radius={[0, 4, 4, 0]}
-                    fill="#4FA981"
-                    // Red if over budget
-                    label={false}
-                  />
+                  <Bar dataKey="Actual" radius={[0, 4, 4, 0]} fill="#4FA981">
+                    {budgetData.map((entry, idx) => (
+                      <Cell
+                        key={`${entry.name}-${idx}`}
+                        fill={
+                          entry.Actual > entry.Budget
+                            ? '#C25B55'
+                            : entry.Actual > entry.Budget * 0.8
+                              ? '#C2A24E'
+                              : '#4FA981'
+                        }
+                      />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -419,7 +429,7 @@ export default function AnalyticsPage() {
                   .sort((a, b) => b.amount - a.amount)
                   .slice(0, 8)
                   .map((d, i) => {
-                    const [y, m] = selectedMonth.split('-').map(Number)
+                    const [y, m] = parseMonthSafe(selectedMonth)
                     const date = new Date(y, m - 1, Number(d.day))
                     const label = date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
                     return (
@@ -447,10 +457,16 @@ export default function AnalyticsPage() {
       )}
 
       {tab === 'ai' && (
-        localStorage.getItem('fintrack_ai_enabled') === 'false' ? (
-          <div style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--text-muted)', fontSize: 14 }}>
-            <div style={{ fontSize: 32, marginBottom: 12 }}>✨</div>
-            AI Insights is turned off. Enable it in <strong style={{ color: 'var(--accent-primary)' }}>Settings → AI Insights</strong>.
+        !isAIEnabled() ? (
+          <div className="aih-setup">
+            <div className="aih-setup-icon">✨</div>
+            <h3 className="aih-setup-title">AI Insights is turned off</h3>
+            <p className="aih-setup-desc">
+              Enable it in <strong>Settings → AI Insights</strong> to unlock analytics, briefs, and chat.
+            </p>
+            <Link to="/settings" className="aih-setup-link">
+              <Settings size={14} /> Go to Settings
+            </Link>
           </div>
         ) : (
           <AIHub selectedMonth={selectedMonth} excludeEvents={excludeEvents} />

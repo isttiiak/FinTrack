@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { groqChatStream } from '@/lib/groq'
+import {
+  clearGroqKey,
+  groqChat,
+  groqChatStream,
+  isAIEnabled,
+  isAIReady,
+  testGroqConnection,
+} from '@/lib/groq'
 
 function makeStorageMock(): Storage {
   const store = new Map<string, string>()
@@ -126,5 +133,94 @@ describe('groqChatStream', () => {
     expect(secondBody.max_tokens).toBe(900)
     expect(full).toBe('Completed after retry')
     expect(deltas).toEqual(['Completed after retry'])
+  })
+
+  it('forwards multi-turn history messages in both groqChat and groqChatStream', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ choices: [{ message: { content: 'Chat reply' } }] }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(
+        makeSseResponse([
+          'data: {"choices":[{"delta":{"content":"Stream reply"}}]}\n\n',
+          'data: [DONE]\n\n',
+        ]),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const history = [
+      { role: 'user' as const, content: 'Earlier question' },
+      { role: 'assistant' as const, content: 'Earlier answer' },
+    ]
+    await groqChat('sys', 'follow up', { history })
+    await groqChatStream('sys', 'follow up 2', () => {}, { history })
+
+    const body1 = JSON.parse(fetchMock.mock.calls[0][1].body as string)
+    expect(body1.messages).toEqual([
+      { role: 'system', content: 'sys' },
+      { role: 'user', content: 'Earlier question' },
+      { role: 'assistant', content: 'Earlier answer' },
+      { role: 'user', content: 'follow up' },
+    ])
+
+    const body2 = JSON.parse(fetchMock.mock.calls[1][1].body as string)
+    expect(body2.messages).toEqual([
+      { role: 'system', content: 'sys' },
+      { role: 'user', content: 'Earlier question' },
+      { role: 'assistant', content: 'Earlier answer' },
+      { role: 'user', content: 'follow up 2' },
+    ])
+  })
+})
+
+describe('AI config helpers & testGroqConnection', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', makeStorageMock())
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('tracks isAIEnabled, isAIReady, and clearGroqKey accurately', () => {
+    expect(isAIEnabled()).toBe(true)
+    expect(isAIReady()).toBe(false)
+
+    localStorage.setItem('groq_api_key', 'gsk_123')
+    expect(isAIReady()).toBe(true)
+
+    localStorage.setItem('fintrack_ai_enabled', 'false')
+    expect(isAIEnabled()).toBe(false)
+    expect(isAIReady()).toBe(false)
+
+    localStorage.setItem('fintrack_ai_enabled', 'true')
+    expect(isAIReady()).toBe(true)
+
+    clearGroqKey()
+    expect(localStorage.getItem('groq_api_key')).toBeNull()
+    expect(isAIReady()).toBe(false)
+  })
+
+  it('tests Groq connectivity with an override key and surfaces errors', async () => {
+    await expect(testGroqConnection('')).rejects.toThrow('Enter a Groq API key first.')
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ choices: [{ message: { content: 'OK' } }] }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: 'Invalid API Key' } }), { status: 401 }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const ok = await testGroqConnection('gsk_override')
+    expect(ok.model).toBeTruthy()
+    expect(ok.latencyMs).toBeGreaterThanOrEqual(1)
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer gsk_override')
+
+    await expect(testGroqConnection('gsk_bad')).rejects.toThrow('Invalid API Key')
   })
 })

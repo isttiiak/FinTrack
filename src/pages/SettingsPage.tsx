@@ -33,7 +33,14 @@ import ErrorBanner from '@/components/common/ErrorBanner'
 import { formatCurrency, getActiveCurrencySymbol } from '@/lib/utils'
 import { fadeUp, staggerContainer, staggerItem } from '@/lib/animations'
 import { cn } from '@/lib/utils'
-import { getGroqModel, setGroqModel } from '@/lib/groq'
+import {
+  clearGroqKey,
+  getGroqKey,
+  getGroqModel,
+  isAIEnabled,
+  setGroqModel,
+  testGroqConnection,
+} from '@/lib/groq'
 import { GROQ_MODELS } from '@/lib/constants'
 import './SettingsPage.css'
 
@@ -828,21 +835,53 @@ function ImportSection() {
 // ── AI Analytics Section (Groq only) ─────────────────────────────────────────
 
 function AISection() {
-  const [apiKey, setApiKey]     = useState(() => localStorage.getItem('groq_api_key') ?? '')
-  const [showKey, setShowKey]   = useState(false)
-  const [saved, setSaved]       = useState(false)
-  const [aiEnabled, setAiEnabled] = useState(() => localStorage.getItem('fintrack_ai_enabled') !== 'false')
-  const [model, setModel]       = useState(() => getGroqModel())
+  const [savedKey, setSavedKey]   = useState(() => getGroqKey() ?? '')
+  const [apiKey, setApiKey]       = useState(() => getGroqKey() ?? '')
+  const [showKey, setShowKey]     = useState(false)
+  const [saved, setSaved]         = useState(false)
+  const [testing, setTesting]     = useState(false)
+  const [testStatus, setTestStatus] = useState<{ ok: boolean; text: string } | null>(null)
+  const [aiEnabled, setAiEnabled] = useState(() => isAIEnabled())
+  const [model, setModel]         = useState(() => getGroqModel())
 
   function handleSaveKey() {
-    localStorage.setItem('groq_api_key', apiKey.trim())
+    const trimmed = apiKey.trim()
+    localStorage.setItem('groq_api_key', trimmed)
+    setSavedKey(trimmed)
+    setApiKey(trimmed)
+    setTestStatus(null)
     setSaved(true)
     setTimeout(() => setSaved(false), 2500)
+  }
+
+  function handleClearKey() {
+    clearGroqKey()
+    setApiKey('')
+    setSavedKey('')
+    setSaved(false)
+    setTestStatus(null)
+  }
+
+  async function handleTestKey() {
+    const keyToTest = apiKey.trim()
+    if (!keyToTest || testing) return
+    setTesting(true)
+    setTestStatus(null)
+    try {
+      const { model: usedModel, latencyMs } = await testGroqConnection(keyToTest)
+      const label = GROQ_MODELS.find((m) => m.id === usedModel)?.label ?? usedModel
+      setTestStatus({ ok: true, text: `Connected · ${label} (${latencyMs}ms)` })
+    } catch (e: unknown) {
+      setTestStatus({ ok: false, text: e instanceof Error ? e.message : 'Connection test failed.' })
+    } finally {
+      setTesting(false)
+    }
   }
 
   function handleModelChange(id: string) {
     setModel(id)
     setGroqModel(id)
+    setTestStatus(null)
   }
 
   function toggleAI() {
@@ -851,7 +890,8 @@ function AISection() {
     localStorage.setItem('fintrack_ai_enabled', String(next))
   }
 
-  const configured = !!apiKey.trim()
+  const configured = !!savedKey
+  const hasUnsavedKeyChanges = apiKey.trim() !== savedKey
 
   return (
     <section className={`settingspage-settings-section ai-section ${aiEnabled ? 'ai-section-on' : 'ai-section-off'}`}>
@@ -860,7 +900,7 @@ function AISection() {
           <h2 className="settings-section-title"><Sparkles size={16} /> AI Insights</h2>
           <p className="settings-section-desc">
             Powered by <strong style={{ color: 'var(--accent-teal)' }}>Groq</strong> — free tier, no credit card.
-            Smart analysis, anomaly detection, goal planning, and chat on the Analytics page.
+            Smart analysis, anomaly detection, goal planning, quick fill, and chat across the app.
           </p>
         </div>
         <button className={`ai-power-btn ${aiEnabled ? 'ai-power-on' : 'ai-power-off'}`} onClick={toggleAI}>
@@ -880,21 +920,25 @@ function AISection() {
             style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <label className="pf-label">Groq API Key</label>
+              <label className="pf-label" htmlFor="groq-api-key-input">Groq API Key</label>
               {configured && (
                 <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 20, background: 'rgba(79, 169, 129,0.12)', color: 'var(--accent-teal)', fontWeight: 600 }}>
-                  ✓ Connected
+                  {hasUnsavedKeyChanges ? 'Unsaved changes' : '✓ Connected'}
                 </span>
               )}
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <div style={{ position: 'relative', flex: 1, minWidth: 200 }}>
                 <input
+                  id="groq-api-key-input"
                   type={showKey ? 'text' : 'password'}
                   className="pf-input"
                   placeholder="gsk_…"
                   value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
+                  onChange={(e) => {
+                    setApiKey(e.target.value)
+                    if (testStatus) setTestStatus(null)
+                  }}
                   style={{ paddingRight: 40 }}
                 />
                 <button type="button" aria-label={showKey ? 'Hide API key' : 'Show API key'} onClick={() => setShowKey((v) => !v)}
@@ -907,7 +951,29 @@ function AISection() {
                 onClick={handleSaveKey} disabled={!apiKey.trim()}>
                 {saved ? <><Check size={14} /> Saved!</> : 'Save key'}
               </button>
+              <button
+                type="button"
+                className="btn-ghost ai-key-action-btn"
+                onClick={handleTestKey}
+                disabled={testing || !apiKey.trim()}
+              >
+                {testing ? <><span className="settingspage-auth-spinner" /> Testing…</> : 'Test key'}
+              </button>
+              {configured && (
+                <button
+                  type="button"
+                  className="btn-ghost ai-key-action-btn ai-key-clear-btn"
+                  onClick={handleClearKey}
+                >
+                  Clear key
+                </button>
+              )}
             </div>
+            {testStatus && (
+              <p className={`ai-test-status ${testStatus.ok ? 'ai-test-status-ok' : 'ai-test-status-err'}`} role="status">
+                {testStatus.text}
+              </p>
+            )}
             <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: 0 }}>
               Free key at <strong>console.groq.com</strong> → API Keys → Create API key. 14,400 requests/day. Stored in your browser only.
             </p>
