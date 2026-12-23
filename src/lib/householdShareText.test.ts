@@ -11,8 +11,8 @@ import type { HouseholdDetail } from '@/types/household.types'
 
 describe('householdShareText', () => {
   it('builds household share URL and encoded WhatsApp URL', () => {
-    const url = getHouseholdShareUrl('hh-123', 'https://fintrack.example/')
-    expect(url).toBe('https://fintrack.example/household/hh-123')
+    const url = getHouseholdShareUrl('hh-123', 'https://pencekeep.bustandeen.com/')
+    expect(url).toBe('https://pencekeep.bustandeen.com/household/hh-123')
     const wa = buildWhatsAppUrl('Hi Sara & Tom — ৳500 due')
     expect(wa).toBe(`https://wa.me/?text=${encodeURIComponent('Hi Sara & Tom — ৳500 due')}`)
   })
@@ -26,14 +26,14 @@ describe('householdShareText', () => {
       amount: 1250.5,
       note: 'September WiFi share',
       payoutInfo: 'bKash: 01711-000000',
-      householdUrl: 'https://fintrack.example/household/h1',
+      householdUrl: 'https://pencekeep.bustandeen.com/household/h1',
     })
     expect(text).toContain('Hi Rafiq')
     expect(text).toContain('Flat 4B')
     expect(text).toContain('৳1,250.50')
     expect(text).toContain('Note: September WiFi share')
     expect(text).toContain('Pay to: bKash: 01711-000000')
-    expect(text).toContain('https://fintrack.example/household/h1')
+    expect(text).toContain('https://pencekeep.bustandeen.com/household/h1')
   })
 
   it('formats household summary with balances and handles settled-up households', () => {
@@ -43,7 +43,7 @@ describe('householdShareText', () => {
       to: null,
       label: 'All Time',
     })
-    const activeText = buildHouseholdSummaryText(activeReport, 'https://fintrack.example/household/h1')
+    const activeText = buildHouseholdSummaryText(activeReport, 'https://pencekeep.bustandeen.com/household/h1')
     expect(activeText).toContain('Flat 4B — All Time')
     expect(activeText).toContain('To settle up:')
     expect(activeText).toContain('→')
@@ -54,7 +54,7 @@ describe('householdShareText', () => {
       to: null,
       label: 'All Time',
     })
-    const archivedText = buildHouseholdSummaryText(archivedReport, 'https://fintrack.example/household/h2')
+    const archivedText = buildHouseholdSummaryText(archivedReport, 'https://pencekeep.bustandeen.com/household/h2')
     expect(archivedText).toContain('[Closed]')
     expect(archivedText).toContain('Everyone is settled up')
   })

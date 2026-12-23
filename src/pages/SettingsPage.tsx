@@ -458,10 +458,10 @@ function ExportSection() {
           <div className="export-card-title">This month</div>
           <div className="export-card-sub">{thisMonthTxns.length} transactions</div>
           <div className="export-card-actions">
-            <button className="export-btn" onClick={() => exportTransactionsExcel(thisMonthTxns, `fintrack-${thisMonthLabel}`)}>
+            <button className="export-btn" onClick={() => exportTransactionsExcel(thisMonthTxns, `pencekeep-${thisMonthLabel}`)}>
               Excel
             </button>
-            <button className="export-btn export-btn-secondary" onClick={() => exportTransactionsCSV(thisMonthTxns, `fintrack-${thisMonthLabel}`)}>
+            <button className="export-btn export-btn-secondary" onClick={() => exportTransactionsCSV(thisMonthTxns, `pencekeep-${thisMonthLabel}`)}>
               CSV
             </button>
           </div>
@@ -471,10 +471,10 @@ function ExportSection() {
           <div className="export-card-title">All transactions</div>
           <div className="export-card-sub">{allTransactions.length} total</div>
           <div className="export-card-actions">
-            <button className="export-btn" onClick={() => exportTransactionsExcel(allTransactions, 'fintrack-all-transactions')}>
+            <button className="export-btn" onClick={() => exportTransactionsExcel(allTransactions, 'pencekeep-all-transactions')}>
               Excel
             </button>
-            <button className="export-btn export-btn-secondary" onClick={() => exportTransactionsCSV(allTransactions, 'fintrack-all-transactions')}>
+            <button className="export-btn export-btn-secondary" onClick={() => exportTransactionsCSV(allTransactions, 'pencekeep-all-transactions')}>
               CSV
             </button>
           </div>
@@ -492,7 +492,7 @@ function ExportSection() {
                 exportLedgers,
                 exportPayments,
                 investments,
-                'fintrack-full-export',
+                'pencekeep-full-export',
                 events,
                 budgets,
                 recurringRules,
@@ -544,7 +544,7 @@ function ImportSection() {
     const blob = new Blob([TEMPLATE_CSV], { type: 'text/csv' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
-    a.href = url; a.download = 'fintrack-import-template.csv'
+    a.href = url; a.download = 'pencekeep-import-template.csv'
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
@@ -603,7 +603,7 @@ function ImportSection() {
         try {
           const rows = results.data
           // Fetch all user categories (including event-scoped ones) so CSV imports
-          // exported from FinTrack preserve event category mappings accurately.
+          // exported from Pencekeep preserve event category mappings accurately.
           const { data: dbCategories } = await supabase
             .from('categories')
             .select('*')
@@ -1402,7 +1402,7 @@ function DangerSection() {
                   persons.flatMap((p) => p.ledgers ?? []),
                   persons.flatMap((p) => p.payments ?? []),
                   investments,
-                  'fintrack-full-export',
+                  'pencekeep-full-export',
                   events,
                   budgets,
                   recurringRules,

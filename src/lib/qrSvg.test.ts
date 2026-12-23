@@ -3,7 +3,7 @@ import { generateQrMatrix, qrMatrixToSvgPath } from './qrSvg'
 
 describe('qrSvg', () => {
   it('generates a deterministic square QR matrix with 7x7 finder patterns', () => {
-    const url = 'https://fintrack.app/household?join=flat-4b-london'
+    const url = 'https://pencekeep.bustandeen.com/household?join=flat-4b-london'
     const matrix = generateQrMatrix(url)
     const size = matrix.length
 

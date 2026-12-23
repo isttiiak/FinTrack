@@ -53,7 +53,7 @@ export default function AppShell() {
           </button>
           <div className="topbar-brand">
             <Logo size={24} />
-            <span>FinTrack</span>
+            <span>Pencekeep</span>
           </div>
           <div className="topbar-actions">
             {isAIEnabled() && (

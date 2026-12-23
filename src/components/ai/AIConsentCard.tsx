@@ -27,7 +27,7 @@ export default function AIConsentCard({ compact = false, onConsentGranted }: AIC
         <div>
           <h3 className="aic-title">Review AI data sharing before activating</h3>
           <p className="aic-sub">
-            Requests go directly from your browser to <strong>Groq</strong> using your own API key — never through a FinTrack server.
+            Requests go directly from your browser to <strong>Groq</strong> using your own API key — never through a Pencekeep server.
           </p>
         </div>
       </div>

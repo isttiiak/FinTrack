@@ -128,7 +128,7 @@ export default function ProfilePage() {
 
           <div className="profile-avatar-info">
             <div className="profile-avatar-name">{displayName}</div>
-            <div className="profile-avatar-email">{isDemo ? 'demo@fintrack.app' : profile?.email}</div>
+            <div className="profile-avatar-email">{isDemo ? 'demo@pencekeep.bustandeen.com' : profile?.email}</div>
           </div>
 
           {profile?.created_at && !isDemo && (

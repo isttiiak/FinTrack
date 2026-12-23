@@ -380,7 +380,7 @@ export default function FinancialAdvisorChat({
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `fintrack-advisor-${toISODateString(new Date())}.md`
+    a.download = `pencekeep-advisor-${toISODateString(new Date())}.md`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)

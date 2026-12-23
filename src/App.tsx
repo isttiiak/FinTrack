@@ -248,7 +248,7 @@ function Root() {
           </h1>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}>
             Your account was marked for deletion on <strong style={{ color: 'var(--text-primary)' }}>{formatDate(profile.deleted_at)}</strong>.
-            Restore your account to cancel deletion and continue using FinTrack, or sign out.
+            Restore your account to cancel deletion and continue using Pencekeep, or sign out.
           </p>
           {restoreError && (
             <p style={{ fontSize: 12, color: '#FCA5A5', margin: 0 }}>{restoreError}</p>

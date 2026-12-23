@@ -3,7 +3,7 @@ import type { HouseholdAnalyticsReport } from '@/lib/householdAnalytics'
 
 export function getHouseholdShareUrl(householdId: string, origin?: string): string {
   const base =
-    origin ?? (typeof window !== 'undefined' ? window.location.origin : 'https://fintrack.app')
+    origin ?? (typeof window !== 'undefined' ? window.location.origin : 'https://pencekeep.bustandeen.com')
   return `${base.replace(/\/+$/, '')}/household/${householdId}`
 }
 

@@ -111,7 +111,7 @@ export default function LoginPage() {
             <Logo size={40} withWordmark />
           </div>
           <h1 className="auth-title">Welcome back</h1>
-          <p className="auth-subtitle">Sign in to FinTrack and pick up where you left off</p>
+          <p className="auth-subtitle">Sign in to Pencekeep and pick up where you left off</p>
         </motion.div>
 
         {/* Google OAuth */}

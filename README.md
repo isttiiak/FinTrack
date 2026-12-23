@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="public/brand/readme-header.svg" alt="FinTrack" width="340" />
+  <img src="public/brand/readme-header.svg" alt="Pencekeep" width="380" />
 </p>
 
 > **Personal finance management — track expenses, events, household splits, lent & debt, and investments with AI-powered insights.**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-fin--track--eight--blue.vercel.app-4FA981?style=flat-square)](https://fin-track-eight-blue.vercel.app/)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-pencekeep.bustandeen.com-4FA981?style=flat-square)](https://pencekeep.bustandeen.com/)
 [![Version](https://img.shields.io/badge/version-1.10.0-4FA981?style=flat-square)](https://github.com/isttiiak/FinTrack/releases)
 [![Built with React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript)](https://typescriptlang.org)
@@ -13,15 +13,15 @@
 
 ---
 
-## What is FinTrack?
+## What is Pencekeep?
 
-FinTrack is an open-source personal finance app built for Bangladesh and for everyone else — especially international students and families supporting each other across borders. bKash/Nagad and ৳ work out of the box, and new accounts outside Bangladesh start with their own currency, timezone, and a neutral category set. It combines expense tracking, occasion/trip budgets, shared household expense splitting, a lent & debt ledger, an investment portfolio tracker, and a full AI assistant — all in a dark UI (muted Emerald & Gold) with smooth animations.
+Pencekeep is an open-source personal finance app — part of the [BustanDeen](https://bustandeen.com) open-source suite — built for Bangladesh and for everyone else, especially international students and families supporting each other across borders. bKash/Nagad and ৳ work out of the box, and new accounts outside Bangladesh start with their own currency, timezone, and a neutral category set. It combines expense tracking, occasion/trip budgets, shared household expense splitting, a lent & debt ledger, an investment portfolio tracker, and a full AI assistant — all in a dark UI (muted Emerald & Gold) with smooth animations.
 
 **Everything is yours.** Your data lives in your own Supabase project. You can export it anytime, delete it anytime, and self-host the app in under 10 minutes.
 
-**Installable as an app.** FinTrack is a PWA — on mobile, open the site and choose "Add to Home Screen" (Android Chrome / iOS Safari) to install it like a native app, complete with its own icon and no browser address bar.
+**Installable as an app.** Pencekeep is a PWA — on mobile, open the site and choose "Add to Home Screen" (Android Chrome / iOS Safari) to install it like a native app, complete with its own icon and no browser address bar.
 
-**Try without signing up.** FinTrack includes an **Interactive Demo Mode** accessible right from the landing/login flow with seeded transactions, events, budgets, recurring rules, household splits, ledger entries, and investments — editable in-memory for the session with zero writes to Supabase.
+**Try without signing up.** Pencekeep includes an **Interactive Demo Mode** accessible right from the landing/login flow with seeded transactions, events, budgets, recurring rules, household splits, ledger entries, and investments — editable in-memory for the session with zero writes to Supabase.
 
 ---
 
@@ -193,7 +193,7 @@ Then import the GitHub repo in Vercel and add the environment variables.
 ## Setting up AI Features
 
 1. Go to [console.groq.com](https://console.groq.com) → sign up free → **API Keys → Create API key**
-2. In FinTrack: **Settings → AI Insights → paste your key → Save**
+2. In Pencekeep: **Settings → AI Insights → paste your key → Save**
 3. Navigate to **Analytics → ✨ AI Insights**
 
 Your key is stored only in your browser's `localStorage` — never sent to any server other than Groq directly.

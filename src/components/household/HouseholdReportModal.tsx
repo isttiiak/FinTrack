@@ -161,7 +161,7 @@ export default function HouseholdReportModal({
     }
 
     doc.open()
-    doc.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${h.name.replace(/[<>&"]/g, '')} — FinTrack Report</title><style>${PRINT_STYLES}</style></head><body>${sheetEl.outerHTML}</body></html>`)
+    doc.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${h.name.replace(/[<>&"]/g, '')} — Pencekeep Report</title><style>${PRINT_STYLES}</style></head><body>${sheetEl.outerHTML}</body></html>`)
     doc.close()
 
     const cleanup = () => {
@@ -264,7 +264,7 @@ export default function HouseholdReportModal({
               {/* 1. Branded Header */}
               <div className="hhr-header">
                 <div>
-                  <div className="hhr-brand">FinTrack Household Statement</div>
+                  <div className="hhr-brand">Pencekeep Household Statement</div>
                   <h1 className="hhr-title">{h.name}</h1>
                   {h.description && <p className="hhr-subtitle">{h.description}</p>}
                 </div>
@@ -546,7 +546,7 @@ export default function HouseholdReportModal({
               </div>
 
               <div className="hhr-footer">
-                <span>FinTrack · Household Financial Report</span>
+                <span>Pencekeep · Household Financial Report</span>
                 <span>Currency: {currency} · Balances reflect verified payments only</span>
               </div>
             </div>
