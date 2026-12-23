@@ -1,0 +1,87 @@
+.sd-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 12px;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.sd-trigger:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.sd-trigger:focus-visible,
+.sd-trigger[data-state="open"] {
+  outline: none;
+  border-color: var(--border-focus);
+}
+
+.sd-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 0.15s;
+}
+.sd-trigger[data-state="open"] .sd-icon {
+  transform: rotate(180deg);
+}
+
+.sd-content {
+  z-index: 80;
+  min-width: var(--radix-select-trigger-width);
+  max-height: var(--radix-select-content-available-height);
+  overflow: hidden;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.sd-viewport {
+  padding: 4px;
+}
+
+.sd-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+.sd-item[data-highlighted] {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.sd-item[data-state="checked"] {
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.sd-item-check {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent-primary);
+  flex-shrink: 0;
+}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, CalendarDays, Edit2, Receipt, Sparkles, History, Copy, AlertTriangle, ChevronDown } from 'lucide-react'
+import { Plus, CalendarDays, Edit2, Receipt, Sparkles, History, Copy, AlertTriangle } from 'lucide-react'
 import { useEvents, useDuplicateEvent } from '@/hooks/useEvents'
 import { useExpenses } from '@/hooks/useExpenses'
 import {
@@ -19,6 +19,7 @@ import ExpenseForm from '@/components/expenses/ExpenseForm'
 import EmptyState from '@/components/common/EmptyState'
 import ErrorBanner from '@/components/common/ErrorBanner'
 import SearchToggle from '@/components/common/SearchToggle'
+import SelectDropdown from '@/components/common/SelectDropdown'
 import AnimatedNumber from '@/components/common/AnimatedNumber'
 import type { FinEvent } from '@/types/event.types'
 import type { Transaction } from '@/types/expense.types'
@@ -327,19 +328,17 @@ export default function EventsPage() {
           </div>
 
           <div className="ev-toolbar-right">
-            <div className="ev-sort-wrap">
-              <select
-                aria-label="Sort events"
-                className="ev-sort-select"
-                value={sort}
-                onChange={(e) => setSort(e.target.value as EventSort)}
-              >
-                <option value="newest">Newest</option>
-                <option value="highest_spend">Highest Spend</option>
-                <option value="budget_pct">Budget % Used</option>
-              </select>
-              <ChevronDown size={13} className="ev-sort-icon" />
-            </div>
+            <SelectDropdown
+              ariaLabel="Sort events"
+              className="ev-sort-trigger"
+              value={sort}
+              onChange={(v) => setSort(v as EventSort)}
+              options={[
+                { value: 'newest', label: 'Newest' },
+                { value: 'highest_spend', label: 'Highest Spend' },
+                { value: 'budget_pct', label: 'Budget % Used' },
+              ]}
+            />
             <SearchToggle value={search} onChange={setSearch} placeholder="Search events…" />
           </div>
         </div>

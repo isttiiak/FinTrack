@@ -108,33 +108,12 @@
   color: #fff;
 }
 
-.pmp-rel-filter-wrap {
-  position: relative;
-}
-.pmp-rel-filter {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  cursor: pointer;
-  padding: 7px 30px 7px 14px;
+.pmp-rel-trigger {
+  padding: 7px 14px;
   border-radius: 20px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 500;
-}
-.pmp-rel-filter:focus {
-  outline: none;
-  border-color: var(--border-focus);
-}
-.pmp-rel-filter-icon {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-muted);
-  pointer-events: none;
 }
 
 /* Content + list */
