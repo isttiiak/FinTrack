@@ -141,5 +141,8 @@ _(If `_dmarc` already exists in Porkbun for `bustandeen.com`, keep the existing 
 - [x] **Google Search Console (Verified & Live):**
   - `sc-domain:bustandeen.com` → `https://pencekeep.bustandeen.com/sitemap.xml`: **`Success`** (Last read `Dec 24, 2026`)
   - Dedicated URL-prefix property `https://pencekeep.bustandeen.com/` → **Verified owner**, `robots.txt: Valid`, `/sitemap.xml`: **`Success`** (will pick up newly added `/privacy` and `/terms` on next crawl)
-- [ ] **GCP Brand Verification (`pencekeep-518621`):** Automated Brand Verification triggered (`"Verification in progress…"` — zero sensitive/restricted scopes, Data Access verification not required). Upload `public/pwa-192.png` (or the 120×120 PNG) directly in GCP **Branding → App logo** if desired (uploading a logo triggers a quick re-verification).
-- [ ] Complete the CAPTCHA directly in the open Google Search Console tab if you want to manually trigger **Request Indexing** for `https://pencekeep.bustandeen.com/`
+- [x] **GCP Brand Verification (`pencekeep-518621`):** Pencekeep logo uploaded & saved, Brand Verification passed, and **`Publish branding`** completed (`"Your branding has been verified and is being shown to users."`, green checkmark)
+- [x] **Google Search Console Request Indexing:** Submitted by user for `https://pencekeep.bustandeen.com/`
+- [x] **Supabase Project Renamed:** Dashboard project name `fintrack` → **`pencekeep`** (`pqaehnscdhmgnwiqapiy` ref, API keys, and URLs unchanged)
+- [x] **Vercel Project Renamed:** Project name `fin-track` → **`pencekeep`** (`pencekeep.bustandeen.com` Valid / Production; `fin-track-eight-blue.vercel.app` still `308 → pencekeep.bustandeen.com`)
+- [x] **Free-Tier Limits & Scaling Reference:** Documented in [SCALING_AND_LIMITS.md](SCALING_AND_LIMITS.md)
