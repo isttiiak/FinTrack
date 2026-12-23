@@ -84,11 +84,18 @@ _(If `_dmarc` already exists in Porkbun for `bustandeen.com`, keep the existing 
       _(Optional)_ Configure Resend as Custom SMTP in Supabase Auth so signup/password-reset emails come from `mail.bustandeen.com`, and point `Reply-To` to your existing Zoho address (e.g. `support@bustandeen.com`).
 - [x] **`cron-job.org`:** Update **`FinTrack Supabase Keep-Alive`** (ID `9079303`) title to `Pencekeep Supabase Keep-Alive` and URL to `https://pencekeep.bustandeen.com/api/keep-alive` _(Test Run verified `200 OK`)_
 - [x] **Legal Pages:** Added public `/privacy` ([PrivacyPage.tsx](src/pages/PrivacyPage.tsx)) and `/terms` ([TermsPage.tsx](src/pages/TermsPage.tsx)) pages, linked from Sign-Up, Landing footer, and `public/sitemap.xml` (`d2c94aa`)
-- [x] **Dedicated `Pencekeep` GCP Project (`pencekeep` / `113948562499`, `authuser=1`):**
+- [x] **Dedicated `Pencekeep` GCP Project (`pencekeep-518621` / `889815005196`, `authuser=1`):**
   - Publishing status: **`In production`** (External)
-  - Branding: App name **`Pencekeep`**, Home `https://pencekeep.bustandeen.com`, Privacy `https://pencekeep.bustandeen.com/privacy`, Terms `https://pencekeep.bustandeen.com/terms`, Authorized domains `bustandeen.com` + `pqaehnscdhmgnwiqapiy.supabase.co`
-  - OAuth Client: **`Pencekeep`** (`113948562499-9c7sk6cgr1qm8uuit298qmsv6hij4jln.apps.googleusercontent.com`), JS origin `https://pencekeep.bustandeen.com`, Redirect URI `https://pqaehnscdhmgnwiqapiy.supabase.co/auth/v1/callback`
-  - Supabase Google Provider (`pqaehnscdhmgnwiqapiy`): updated directly in-browser and verified persisted after reload _(Client Secret never stored in git)_
+  - Branding: App name **`Pencekeep`**, Home `https://pencekeep.bustandeen.com`, Privacy `https://pencekeep.bustandeen.com/privacy`, Terms `https://pencekeep.bustandeen.com/terms`
+  - OAuth Client: **`Pencekeep`** (`889815005196-lkkqjl2kidafrpgjjrifhumaeogk4j8j.apps.googleusercontent.com`), Authorized JS origins `https://pencekeep.bustandeen.com`, `http://localhost:5173`, `http://localhost`, Redirect URI `https://pqaehnscdhmgnwiqapiy.supabase.co/auth/v1/callback`
+  - Supabase Google Provider (`pqaehnscdhmgnwiqapiy`): verified active with `889815005196-lkkqjl2...` _(Client Secret never stored in git)_
+  - Duplicate unused GCP project `pencekeep` (`113948562499`) **shut down** (scheduled for permanent deletion after Jan 23, 2027)
+- [x] **Free Branded Google Sign-In Domain (`signInWithIdToken` + GIS):**
+  - Added `GoogleSignInButton` using Google Identity Services (`accounts.google.com/gsi/client`) + SHA-256 nonce + `supabase.auth.signInWithIdToken()` so Google shows **`pencekeep.bustandeen.com`** instead of `pqaehnscdhmgnwiqapiy.supabase.co` (falls back to `signInWithOAuth` if `VITE_GOOGLE_CLIENT_ID` is unset or blocked)
+  - Added `VITE_GOOGLE_CLIENT_ID` to Vercel (**All Environments**) and updated `vercel.json` CSP + `Cross-Origin-Opener-Policy: same-origin-allow-popups`
+- [x] **Post-Migration Cleanup:**
+  - Removed obsolete `https://fin-track-eight-blue.vercel.app/` and `https://fin-track-eight-blue.vercel.app/**` from Supabase Redirect URLs (3 remain: `localhost:5173/**`, `pencekeep.bustandeen.com`, `pencekeep.bustandeen.com/**`)
+  - Deleted merged local branch `rebrand/pencekeep`
 - [x] **Dedicated `Foldline` GCP Project (`optical-precept-405506`, `authuser=1`):**
   - Renamed project `My First Project` → **`Foldline`**
   - Branding: App name **`Foldline`**, Home `https://foldline.bustandeen.com`, removed `pqaehnscdhmgnwiqapiy.supabase.co` from Authorized domains _(kept `ugfyxuhuxyzxxeckqgcx.supabase.co`, `myfoldline.vercel.app`, `bustandeen.com`)_
