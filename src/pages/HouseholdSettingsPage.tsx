@@ -1063,7 +1063,7 @@ function SettingsBody({
                       value={billCategory}
                       onChange={(e) => setBillCategory(e.target.value)}
                     >
-                      <option value="">—</option>
+                      <option value="">None</option>
                       {detail.categories.map((c) => (
                         <option key={c.id} value={c.name}>{c.name}</option>
                       ))}
@@ -1077,7 +1077,7 @@ function SettingsBody({
                       value={billMethod}
                       onChange={(e) => setBillMethod(e.target.value)}
                     >
-                      <option value="">—</option>
+                      <option value="">None</option>
                       {detail.paymentMethods.map((pm) => (
                         <option key={pm.id} value={pm.name}>{pm.name}</option>
                       ))}

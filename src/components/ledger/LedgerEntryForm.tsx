@@ -136,7 +136,7 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
             ))}
           </div>
           <p className="lef-type-hint">
-            {selectedType === 'Lent' ? 'You gave money — they owe you' : 'You received money — you owe them'}
+            {selectedType === 'Lent' ? 'You gave money (they owe you)' : 'You received money (you owe them)'}
           </p>
 
           {/* Amount */}

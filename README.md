@@ -2,7 +2,7 @@
   <img src="public/brand/readme-header.svg" alt="Pencekeep" width="380" />
 </p>
 
-> **Personal finance management — track expenses, events, household splits, lent & debt, and investments with AI-powered insights.**
+> **Personal finance management: track expenses, events, household splits, lent & debt, and investments with AI-powered insights.**
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-pencekeep.bustandeen.com-4FA981?style=flat-square)](https://pencekeep.bustandeen.com/)
 [![Version](https://img.shields.io/badge/version-1.10.0-4FA981?style=flat-square)](https://github.com/isttiiak/pencekeep/releases)
@@ -15,13 +15,13 @@
 
 ## What is Pencekeep?
 
-Pencekeep is an open-source personal finance app — part of the [Bustandeen](https://bustandeen.com) open-source suite — built for Bangladesh and for everyone else, especially international students and families supporting each other across borders. bKash/Nagad and ৳ work out of the box, and new accounts outside Bangladesh start with their own currency, timezone, and a neutral category set. It combines expense tracking, occasion/trip budgets, shared household expense splitting, a lent & debt ledger, an investment portfolio tracker, and a full AI assistant — all in a dark UI (muted Emerald & Gold) with smooth animations.
+Pencekeep is an open-source personal finance app (part of the [Bustandeen](https://bustandeen.com) open-source suite) built for Bangladesh and for everyone else, especially international students and families supporting each other across borders. bKash/Nagad and ৳ work out of the box, and new accounts outside Bangladesh start with their own currency, timezone, and a neutral category set. It combines expense tracking, occasion/trip budgets, shared household expense splitting, a lent & debt ledger, an investment portfolio tracker, and a full AI assistant, all in a dark UI (muted Emerald & Gold) with smooth animations.
 
 **Everything is yours.** Your data lives in your own Supabase project. You can export it anytime, delete it anytime, and self-host the app in under 10 minutes.
 
-**Installable as an app.** Pencekeep is a PWA — on mobile, open the site and choose "Add to Home Screen" (Android Chrome / iOS Safari) to install it like a native app, complete with its own icon and no browser address bar.
+**Installable as an app.** Pencekeep is a PWA. On mobile, open the site and choose "Add to Home Screen" (Android Chrome / iOS Safari) to install it like a native app, complete with its own icon and no browser address bar.
 
-**Try without signing up.** Pencekeep includes an **Interactive Demo Mode** accessible right from the landing/login flow with seeded transactions, events, budgets, recurring rules, household splits, ledger entries, and investments — editable in-memory for the session with zero writes to Supabase.
+**Try without signing up.** Pencekeep includes an **Interactive Demo Mode** accessible right from the landing/login flow with seeded transactions, events, budgets, recurring rules, household splits, ledger entries, and investments. Everything is editable in-memory for the session with zero writes to Supabase.
 
 ---
 
@@ -30,23 +30,23 @@ Pencekeep is an open-source personal finance app — part of the [Bustandeen](ht
 ### 💸 Expenses & Tracking Mode
 
 - Add, edit, and delete transactions (`Expense` / `Income`) with quick-add FAB and undo toasts
-- **Tracking Mode** — switch between **Both income & expenses** and **Expenses only** in Settings (hides income entry, summaries, and charts app-wide for students or expense-only budgets)
+- **Tracking Mode:** switch between **Both income & expenses** and **Expenses only** in Settings (hides income entry, summaries, and charts app-wide for students or expense-only budgets)
 - Smart category system with main groups and sub-categories
-- **AI-powered category suggestion** — type a description, Groq auto-suggests the category
+- **AI-powered category suggestion:** type a description, and Groq auto-suggests the category
 - Search, filter by category, type, payment method, event tag, and month
-- **Budget limits & Budget Rollover** — per-category monthly spending caps (amber at 80%, red at 100%) with optional rollover carrying last month's unspent amount forward one month
-- **Recurring Rules** — schedule Daily / Weekly / Monthly / Yearly bills and income, auto-materialize due occurrences on Dashboard open (with Undo), and preview upcoming bills this month
+- **Budget limits & Budget Rollover:** per-category monthly spending caps (amber at 80%, red at 100%) with optional rollover carrying last month's unspent amount forward one month
+- **Recurring Rules:** schedule Daily / Weekly / Monthly / Yearly bills and income, auto-materialize due occurrences on Dashboard open (with Undo), and preview upcoming bills this month
 - No-spend streak tracker with calendar heatmap
 - CSV import with column preview, duplicate detection, and Supabase bulk insert
 - Export to Excel (multi-sheet full backup including Transactions with `Event`, Events, Budgets, Recurring Rules, Ledger, Persons, and Investments) or CSV
-- **Inline expression amount field** — type `60*4` directly into the Amount field and it evaluates live as you type
-- **Floating calculator** — a global, draggable calculator reachable from every page, with copy-to-clipboard
+- **Inline expression amount field:** type `60*4` directly into the Amount field and it evaluates live as you type
+- **Floating calculator:** a global, draggable calculator reachable from every page, with copy-to-clipboard
 
 ### 🎉 Events (Trips, Weddings & Occasions)
 
 - Group one-off spending (trips, weddings, festivals, projects) under dedicated events with custom color, date range, and optional budget
-- **Event-scoped categories** — create categories specific to an event without cluttering your regular category list
-- **Quick-track** — log event expenses directly from `/events` or `/events/$eventId`, or tag any transaction from `ExpenseForm`
+- **Event-scoped categories:** create categories specific to an event without cluttering your regular category list
+- **Quick-track:** log event expenses directly from `/events` or `/events/$eventId`, or tag any transaction from `ExpenseForm`
 - **Ongoing events snapshot** on the Dashboard and filterable event tags in Expenses, Analytics (`"Exclude event expenses"` toggle), AI context, Command Palette, and Excel/CSV exports
 
 ### 🏠 Household (Shared Expenses & Settlements)
@@ -71,7 +71,7 @@ Pencekeep is an open-source personal finance app — part of the [Bustandeen](ht
 - Payment method + account picker on every payment and return form
 - Detail page per investment with payments and returns tabs
 
-### 🤖 AI Insights (Powered by Groq — free BYOK)
+### 🤖 AI Insights (Powered by Groq, free BYOK)
 
 All features use your own free Groq API key (14,400 requests/day, no credit card):
 
@@ -90,8 +90,8 @@ All features use your own free Groq API key (14,400 requests/day, no credit card
 
 ### 📊 Analytics & Spending Forecast
 
-- **Spending Forecast** — end-of-month projection combining daily run-rate, remaining days, and upcoming recurring bills, plus per-category budget burn-down bars
-- **"Exclude event expenses" toggle** — strip out one-off event expenses across KPIs, charts, forecast, and AI Insights to inspect baseline spending
+- **Spending Forecast:** end-of-month projection combining daily run-rate, remaining days, and upcoming recurring bills, plus per-category budget burn-down bars
+- **"Exclude event expenses" toggle:** strip out one-off event expenses across KPIs, charts, forecast, and AI Insights to inspect baseline spending
 - Monthly trend (12 months, expense + income lines)
 - Category donut for selected month, daily spending bars, payment method split, and budget vs actual horizontal bars
 - No-spend calendar heatmap with streak counter
@@ -103,7 +103,7 @@ All features use your own free Groq API key (14,400 requests/day, no credit card
 
 ### ⚙️ Settings & Preferences
 
-- **Data Preferences** — full CRUD for categories (tree view), payment methods, and accounts
+- **Data Preferences:** full CRUD for categories (tree view), payment methods, and accounts
 - Payment method smart picker: Cash → auto account · MFS/Wallet → bKash/Nagad/Rocket in Bangladesh, PayPal/Wise/Revolut elsewhere (fully editable) · Card/Bank Transfer → bank selector
 - Budget limits & rollover management, Recurring rules management, Tracking mode toggle, CSV import, Full Excel/CSV export, and account deletion (30-day soft-delete recovery)
 
@@ -170,8 +170,8 @@ VITE_SUPABASE_ANON_KEY=your-anon-key
 
 Optional environment variables:
 
-- `VITE_GOOGLE_CLIENT_ID` — public Google Identity Services Web Client ID. When set, Google Sign-In uses `signInWithIdToken` so Google's sign-in prompt shows your own domain instead of `*.supabase.co` (falls back to standard Supabase OAuth when omitted).
-- `CRON_SECRET` — Vercel server-only secret if you schedule an external cron (such as cron-job.org) to hit `GET /api/keep-alive` with `Authorization: Bearer <CRON_SECRET>` to keep a free-tier Supabase database from pausing after 7 days of inactivity.
+- `VITE_GOOGLE_CLIENT_ID`: public Google Identity Services Web Client ID. When set, Google Sign-In uses `signInWithIdToken` so Google's sign-in prompt shows your own domain instead of `*.supabase.co` (falls back to standard Supabase OAuth when omitted).
+- `CRON_SECRET`: Vercel server-only secret if you schedule an external cron (such as cron-job.org) to hit `GET /api/keep-alive` with `Authorization: Bearer <CRON_SECRET>` to keep a free-tier Supabase database from pausing after 7 days of inactivity.
 
 See [SCALING_AND_LIMITS.md](SCALING_AND_LIMITS.md) for current free-tier limits and recommended upgrade paths as usage grows.
 
@@ -201,7 +201,7 @@ Then import the GitHub repo in Vercel and add the environment variables.
 2. In Pencekeep: **Settings → AI Insights → paste your key → Save**
 3. Navigate to **Analytics → ✨ AI Insights**
 
-Your key is stored only in your browser's `localStorage` — never sent to any server other than Groq directly.
+Your key is stored only in your browser's `localStorage` and never sent to any server other than Groq directly.
 
 ---
 
@@ -308,7 +308,7 @@ src/
 | `investment_payments`   | Installment payments into investments                          |
 | `investment_returns`    | Returns received from investments                              |
 
-All tables have **Row Level Security** — users can only access their own or shared household data.
+All tables have **Row Level Security**, so users can only access their own or shared household data.
 
 ---
 
@@ -332,7 +332,7 @@ All tables have **Row Level Security** — users can only access their own or sh
 
 ## License
 
-MIT — fork it, self-host it, build on it.
+MIT. Fork it, self-host it, and build on it.
 
 ---
 

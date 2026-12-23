@@ -103,7 +103,7 @@ export default function PaymentForm({ personId, personName, ledgerType, remainin
       >
         <div className="payf-header">
           <div>
-            <h2 id="payf-modal-title" className="payf-title">{editing ? 'Edit payment' : 'Log payment'} — {personName}</h2>
+            <h2 id="payf-modal-title" className="payf-title">{editing ? 'Edit payment' : 'Log payment'}: {personName}</h2>
             <p className="payf-sub">
               {ledgerType === 'Lent' ? 'They paid you back' : 'You paid them'}
               {' · '}

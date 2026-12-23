@@ -68,7 +68,7 @@ export default function InvestmentDetailPage() {
         <button className="idp-back" onClick={() => navigate({ to: '/investments' })}>
           <ArrowLeft size={15} /> Back to Investments
         </button>
-        <ErrorBanner message="Couldn't load this investment — your connection or session may have hiccuped." onRetry={refetch} />
+        <ErrorBanner message="Couldn't load this investment. Your connection or session may have hiccuped." onRetry={refetch} />
       </div>
     )
   }
@@ -170,7 +170,7 @@ export default function InvestmentDetailPage() {
         <motion.div className="idp-kpi idp-kpi-amber" variants={staggerItem}>
           <div className="idp-kpi-icon"><Wallet size={16} /></div>
           <div className="idp-kpi-label">Committed</div>
-          <div className="idp-kpi-value">{hasCommitment ? formatCurrency(committed) : '—'}</div>
+          <div className="idp-kpi-value">{hasCommitment ? formatCurrency(committed) : '-'}</div>
           <div className="idp-kpi-sub">{hasCommitment ? 'Total agreed amount' : 'Open-ended investment'}</div>
         </motion.div>
 
@@ -203,10 +203,10 @@ export default function InvestmentDetailPage() {
           <div className="idp-kpi-icon"><BarChart3 size={16} /></div>
           <div className="idp-kpi-label">Net P&amp;L</div>
           <div className="idp-kpi-value" style={{ color: (profitLoss ?? 0) >= 0 ? 'var(--accent-teal)' : 'var(--accent-coral)' }}>
-            {profitLoss !== undefined ? <><TrendArrow positive={profitLoss >= 0} />{`${profitLoss >= 0 ? '+' : ''}${formatCurrency(profitLoss)}`}</> : '—'}
+            {profitLoss !== undefined ? <><TrendArrow positive={profitLoss >= 0} />{`${profitLoss >= 0 ? '+' : ''}${formatCurrency(profitLoss)}`}</> : '-'}
           </div>
           <div className="idp-kpi-sub">
-            {roi !== undefined ? `${roi >= 0 ? '+' : ''}${roi.toFixed(1)}% ROI` : '—'}
+            {roi !== undefined ? `${roi >= 0 ? '+' : ''}${roi.toFixed(1)}% ROI` : '-'}
             {summary.annual != null && ` · ${fmtPct(summary.annual)}/yr`}
           </div>
         </motion.div>
@@ -215,7 +215,7 @@ export default function InvestmentDetailPage() {
           <div className="idp-kpi-icon"><TrendingUp size={16} /></div>
           <div className="idp-kpi-label">Current value</div>
           <div className="idp-kpi-value">{formatCurrency(currentValue)}</div>
-          <div className="idp-kpi-sub">{inv.value_is_estimate ? 'At cost — edit to add a market value' : 'Market value'}</div>
+          <div className="idp-kpi-sub">{inv.value_is_estimate ? 'At cost. Edit to add a market value.' : 'Market value'}</div>
         </motion.div>
       </motion.div>
 
@@ -288,7 +288,7 @@ export default function InvestmentDetailPage() {
                     </div>
                     <div className="idp-row-remaining">
                       {remaining === null ? (
-                        <span className="idp-remaining-label">—</span>
+                        <span className="idp-remaining-label">-</span>
                       ) : remaining > 0 ? (
                         <>
                           <span className="idp-remaining-label">Remaining</span>

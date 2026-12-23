@@ -114,7 +114,7 @@ export default function InvestmentAnalytics({ investments }: { investments: Inve
               aria-label={`${inv.name}: total ${total == null ? 'unknown' : pct(total)}, per year ${annual == null ? (note ?? 'unknown') : pct(annual)}`}>
               <span className="ia-row-name">{inv.name}</span>
               <span className={total == null ? 'ia-muted' : total >= 0 ? 'ia-pos' : 'ia-neg'}>
-                {total == null ? '—' : pct(total)}
+                {total == null ? '-' : pct(total)}
               </span>
               <span className={annual == null ? 'ia-muted' : annual >= 0 ? 'ia-pos' : 'ia-neg'}>
                 {annual == null ? note : pct(annual)}
@@ -127,7 +127,7 @@ export default function InvestmentAnalytics({ investments }: { investments: Inve
       {/* Maturity calendar */}
       <motion.section className="ia-card ia-card-wide" variants={staggerItem}>
         <h2 className="ia-card-title"><CalendarClock size={14} style={{ verticalAlign: -2 }} /> Maturity calendar</h2>
-        <p className="ia-card-sub">Investments with an end date — FDs, bonds, fixed-term deals.</p>
+        <p className="ia-card-sub">Investments with an end date, such as FDs, bonds, or fixed-term deals.</p>
         {maturities.length === 0 ? (
           <div className="ia-empty">No end dates set. Add one when editing an investment to see it here.</div>
         ) : (

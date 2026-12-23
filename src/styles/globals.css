@@ -23,6 +23,13 @@
   --text-secondary: #8a968c;
   --text-muted: #7e8a81;
 
+  --font-sans:
+    "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display:
+    "Plus Jakarta Sans Variable", "Plus Jakarta Sans", var(--font-sans);
+  --font-mono:
+    ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+
   --grad-brand: linear-gradient(135deg, #3e9b72, #4fa981 60%, #c2a24e);
 
   --radius-sm: 6px;
@@ -49,15 +56,47 @@ body,
 body {
   background-color: var(--bg-page);
   color: var(--text-primary);
-  font-family:
-    "Inter",
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+h1,
+h2,
+h3,
+.logo-wordmark,
+.lp-headline,
+.lp-section-title,
+.lp-final-title,
+.dash-title,
+.page-title {
+  font-family: var(--font-display);
+}
+h1,
+h2 {
+  letter-spacing: -0.02em;
+}
+
+td,
+[class*="-kpi-value"],
+[class*="-amount"],
+[class*="-total"],
+[class*="-balance"],
+.sf-stat-value,
+.lp-stat-val,
+.aih-score-num {
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── Gradient utilities ─────────────────────────── */
@@ -137,12 +176,14 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 .card-elevated {
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 /* ── Featured card — full brand-gradient border ──── */

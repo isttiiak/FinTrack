@@ -164,7 +164,7 @@ describe('buildPersonalTxnFromSettlement', () => {
       type: 'Expense',
       amount: 320.5,
       category_id: 'c-others',
-      description: 'Settled with Sara — Bank transfer (Household: Flat 4B)',
+      description: 'Settled with Sara: Bank transfer (Household: Flat 4B)',
       txn_date: '2026-10-06',
       payment_method: null,
       account: null,

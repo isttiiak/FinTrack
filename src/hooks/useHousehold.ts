@@ -466,7 +466,7 @@ export function useRotateInviteCode() {
       if (error) throw error
       return data as string
     },
-    'Invite code replaced — the old one no longer works',
+    'Invite code replaced. The old one no longer works.',
     (v) => useDemoStore.getState().rotateHouseholdInviteCode(v.household_id),
   )
 }

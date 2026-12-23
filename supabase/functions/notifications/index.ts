@@ -165,8 +165,8 @@ async function runBudgetAlerts(supabase: SupabaseClient) {
         await sendEmail(
           user.email,
           `Budget exceeded: ${categoryName}`,
-          `<p>You've spent <strong>${formatMoney(spent, user.currency)}</strong> on <strong>${categoryNameHtml}</strong> this month — over your ${formatMoney(limit, user.currency)} budget${carry > 0 ? ` (including ${formatMoney(carry, user.currency)} rolled over from last month)` : ''}.</p>
-           <p>— Pencekeep</p>`,
+          `<p>You've spent <strong>${formatMoney(spent, user.currency)}</strong> on <strong>${categoryNameHtml}</strong> this month, over your ${formatMoney(limit, user.currency)} budget${carry > 0 ? ` (including ${formatMoney(carry, user.currency)} rolled over from last month)` : ''}.</p>
+           <p>The Pencekeep Team</p>`,
         )
         await supabase.from('budget_alert_log').insert({ user_id: user.id, category_id: b.category_id, alert_month: currentMonth })
         sent++
@@ -221,8 +221,8 @@ async function runBudgetAlerts(supabase: SupabaseClient) {
           ? `Event budget exceeded: ${ev.name}`
           : `Event budget warning (${pct}%): ${ev.name}`
         const body = threshold === 100
-          ? `<p>Your event <strong>${eventNameHtml}</strong> has reached <strong>${formatMoney(spent, user.currency)}</strong> — ${pct}% of its ${formatMoney(budget, user.currency)} budget.</p><p>— Pencekeep</p>`
-          : `<p>Your event <strong>${eventNameHtml}</strong> is at <strong>${formatMoney(spent, user.currency)}</strong> (${pct}% of its ${formatMoney(budget, user.currency)} budget).</p><p>— Pencekeep</p>`
+          ? `<p>Your event <strong>${eventNameHtml}</strong> has reached <strong>${formatMoney(spent, user.currency)}</strong> (${pct}% of its ${formatMoney(budget, user.currency)} budget).</p><p>The Pencekeep Team</p>`
+          : `<p>Your event <strong>${eventNameHtml}</strong> is at <strong>${formatMoney(spent, user.currency)}</strong> (${pct}% of its ${formatMoney(budget, user.currency)} budget).</p><p>The Pencekeep Team</p>`
 
         try {
           await sendEmail(user.email, subject, body)
@@ -275,7 +275,7 @@ async function runWeeklyDigest(supabase: SupabaseClient) {
         'Your weekly spending digest',
         `<p>You spent <strong>${formatMoney(total, user.currency)}</strong> over the last 7 days.</p>
          <p>Top categories:</p><ul>${topHtml}</ul>
-         <p>— Pencekeep</p>`,
+         <p>The Pencekeep Team</p>`,
       )
       sent++
     } catch (err) {
@@ -326,7 +326,7 @@ async function runMonthlyDigest(supabase: SupabaseClient) {
         `<p><strong>${safeMonthLabel}</strong></p>
          <p>Income: ${formatMoney(income, user.currency)}<br>Expenses: ${formatMoney(expense, user.currency)}<br>Net: ${formatMoney(income - expense, user.currency)}</p>
          <p>Top categories:</p><ul>${topHtml}</ul>
-         <p>— Pencekeep</p>`,
+         <p>The Pencekeep Team</p>`,
       )
       sent++
     } catch (err) {

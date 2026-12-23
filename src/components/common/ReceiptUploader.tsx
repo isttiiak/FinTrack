@@ -165,7 +165,7 @@ export default function ReceiptUploader({
           aria-disabled="true"
         >
           <Paperclip size={15} />
-          <span>Receipt upload is disabled in Demo Mode — sign in to attach files.</span>
+          <span>Receipt upload is disabled in Demo Mode. Sign in to attach files.</span>
         </button>
       ) : value ? (
         <div className="ru-preview-card">

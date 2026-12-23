@@ -212,7 +212,7 @@ export function computeFinancialHealth(input: {
 
   const summaryForAI = [
     `Financial Health Score: ${score}/100 (${grade})`,
-    ...metrics.map((m) => `  - ${m.label}: ${m.score}/100 (weight ${m.weight}%) — ${m.detail}`),
+    ...metrics.map((m) => `  - ${m.label}: ${m.score}/100 (weight ${m.weight}%): ${m.detail}`),
   ].join('\n')
 
   return {

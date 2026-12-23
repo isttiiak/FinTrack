@@ -1,6 +1,6 @@
 # Pencekeep
 
-> Open-source personal finance management web app — expense tracking, a lent & debt
+> Open-source personal finance management web app: expense tracking, a lent & debt
 > ledger, household splits, an investment portfolio tracker, and AI-powered insights, in a
 > self-hostable, mobile-first PWA. Part of the Bustandeen open-source suite
 > (https://bustandeen.com). Users own their data 100%: it lives in their own Supabase

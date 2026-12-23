@@ -7,7 +7,7 @@ test('demo-mode end-to-end smoke suite', async ({ page }) => {
   await page.getByRole('button', { name: 'Try demo', exact: true }).click()
 
   await expect(page).toHaveURL(/\/dashboard$/)
-  await expect(page.getByText('Demo mode — data is not saved.')).toBeVisible()
+  await expect(page.getByText('Demo mode: data is not saved.')).toBeVisible()
 
   // 2. Dashboard (KPIs & Ongoing Events card)
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()

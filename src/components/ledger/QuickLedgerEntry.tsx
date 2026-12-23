@@ -206,8 +206,8 @@ export default function QuickLedgerEntry({ onClose }: QuickLedgerEntryProps) {
           </div>
           <p className="qle-type-hint">
             {selectedType === 'Lent'
-              ? 'You gave money — they owe you back'
-              : 'You received money — you owe them back'}
+              ? 'You gave money (they owe you back)'
+              : 'You received money (you owe them back)'}
           </p>
 
           {/* Person combobox */}
@@ -367,7 +367,7 @@ export default function QuickLedgerEntry({ onClose }: QuickLedgerEntryProps) {
                             newPersonRelField.onChange(e)
                           }}
                         >
-                          <option value="">— Select —</option>
+                          <option value="">Select...</option>
                           {RELATIONSHIPS.map((r) => (
                             <option key={r} value={r}>{r}</option>
                           ))}

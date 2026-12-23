@@ -134,7 +134,7 @@ export default function InvestmentForm({ editing, onClose }: InvestmentFormProps
             <div className="invf-field">
               <label className="invf-label">Category</label>
               <select aria-label="Category" {...register('category', { setValueAs: (v) => v || undefined })} className="invf-select">
-                <option value="">— Select —</option>
+                <option value="">Select...</option>
                 {INVESTMENT_CATEGORIES.map((c) => (
                   <option key={c} value={c}>{CATEGORY_ICONS[c]} {c}</option>
                 ))}
@@ -177,12 +177,12 @@ export default function InvestmentForm({ editing, onClose }: InvestmentFormProps
               <label className="invf-label">Maturity / exit date <span className="invf-optional">(optional)</span></label>
               <input aria-label="End date" {...register('end_date')} type="date" className={cn('invf-input', errors.end_date && 'invf-input-error')} />
               {errors.end_date && <p className="invf-error">{errors.end_date.message}</p>}
-              <p className="field-hint">When you expect to exit or get capital back — e.g. lease end date, bond maturity, or planned sale date.</p>
+              <p className="field-hint">When you expect to exit or get capital back (e.g. lease end date, bond maturity, or planned sale date).</p>
             </div>
           </div>
 
           <div className="invf-field">
-            <label className="invf-label">Current market value ({getActiveCurrencySymbol()}) <span className="invf-optional">(optional — update any time)</span></label>
+            <label className="invf-label">Current market value ({getActiveCurrencySymbol()}) <span className="invf-optional">(optional, update any time)</span></label>
             <Controller
               control={control}
               name="market_value"

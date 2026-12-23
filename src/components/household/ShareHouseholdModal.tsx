@@ -253,7 +253,7 @@ export default function ShareHouseholdModal({
                         </button>
                       </div>
                       <span className={`hh-note ${draftValid ? '' : 'hh-neg'}`}>
-                        Preview: <code>{normalizedDraft || '—'}</code> (6–24 lowercase letters, numbers, or hyphens)
+                        Preview: <code>{normalizedDraft || '-'}</code> (6–24 lowercase letters, numbers, or hyphens)
                       </span>
                     </form>
                   )}

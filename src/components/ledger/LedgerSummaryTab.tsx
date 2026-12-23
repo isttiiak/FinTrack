@@ -198,7 +198,7 @@ export default function LedgerSummaryTab({ persons }: { persons: PersonWithLedge
               <div className="lst-cell" data-label="Paid back">
                 {row.paid > 0
                   ? <span className="lst-amt-paid">{formatCurrency(row.paid)}</span>
-                  : <span className="lst-cell-muted">—</span>}
+                  : <span className="lst-cell-muted">-</span>}
               </div>
 
               {/* Remaining */}
@@ -221,7 +221,7 @@ export default function LedgerSummaryTab({ persons }: { persons: PersonWithLedge
 
               {/* Last activity */}
               <div className="lst-cell lst-cell-muted" data-label="Last activity">
-                {row.lastDate ? formatDate(row.lastDate) : '—'}
+                {row.lastDate ? formatDate(row.lastDate) : '-'}
               </div>
             </div>
           )

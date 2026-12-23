@@ -90,7 +90,7 @@ describe('AIHub', () => {
   it('renders Financial Health Score, new AI features, and resets FeatureCard on month change', async () => {
     localStorage.setItem('groq_api_key', 'gsk_test')
     grantAIConsent()
-    vi.mocked(groqChat).mockResolvedValue('All good — budget is on track.')
+    vi.mocked(groqChat).mockResolvedValue('All good, budget is on track.')
 
     const user = userEvent.setup()
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -107,7 +107,7 @@ describe('AIHub', () => {
 
     const invRow = screen.getByText('Investment Portfolio Review').closest('.aih-row') as HTMLElement
     await user.click(invRow.querySelector('button.aih-run-btn')!)
-    expect(await screen.findByText('All good — budget is on track.')).toBeInTheDocument()
+    expect(await screen.findByText('All good, budget is on track.')).toBeInTheDocument()
 
     // Changing selectedMonth clears stale result
     rerender(
@@ -116,7 +116,7 @@ describe('AIHub', () => {
       </QueryClientProvider>,
     )
     await waitFor(() => {
-      expect(screen.queryByText('All good — budget is on track.')).not.toBeInTheDocument()
+      expect(screen.queryByText('All good, budget is on track.')).not.toBeInTheDocument()
     })
   })
 

@@ -193,7 +193,7 @@ export default function LedgerPaymentLogs({ persons }: { persons: PersonWithLedg
               <div className="lpl-row-balance">
                 <span className="lpl-balance-label">Balance</span>
                 <span className="lpl-balance-value">
-                  {row.runningBalance === 0 ? '—' : formatCurrency(row.runningBalance)}
+                  {row.runningBalance === 0 ? '-' : formatCurrency(row.runningBalance)}
                 </span>
               </div>
 

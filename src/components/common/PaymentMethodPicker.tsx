@@ -197,7 +197,7 @@ export default function PaymentMethodPicker({
                 <div className="pmp-select-wrap" style={{ flex: 1 }}>
                   <select aria-label="Account / Bank" className="pmp-select" value={account ?? ''}
                     onChange={(e) => onAccountChange(e.target.value || undefined)}>
-                    <option value="">— Select bank —</option>
+                    <option value="">Select bank...</option>
                     {bankAccounts.map((a) => (
                       <option key={a} value={a}>{a}</option>
                     ))}

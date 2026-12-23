@@ -208,7 +208,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
         allowIncome: !isExpensesOnly,
       })
       if (!parsed) {
-        setQuickError("Couldn't parse that — try including an amount and what it was for.")
+        setQuickError("Couldn't parse that. Try including an amount and what it was for.")
         return
       }
       if (!isExpensesOnly && parsed.type) {
@@ -253,7 +253,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
       }
       setQuickFilled(true)
     } catch (e: unknown) {
-      setQuickError(e instanceof Error ? e.message : 'Quick fill failed — try again.')
+      setQuickError(e instanceof Error ? e.message : 'Quick fill failed. Try again.')
     } finally {
       setQuickLoading(false)
     }
@@ -364,7 +364,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
               </div>
               {quickError && <p className="ef-quickfill-error">{quickError}</p>}
               {quickFilled && !quickError && (
-                <p className="ef-quickfill-hint">Filled — review &amp; save below</p>
+                <p className="ef-quickfill-hint">Filled. Review &amp; save below</p>
               )}
             </div>
           )}
@@ -420,7 +420,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
             <label className="ef-label">
               Category{' '}
               {selectedEvent ? (
-                <span className="ef-optional">(optional — uses {selectedEvent.name})</span>
+                <span className="ef-optional">(optional, uses {selectedEvent.name})</span>
               ) : (
                 <span className="req">*</span>
               )}

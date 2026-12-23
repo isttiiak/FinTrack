@@ -64,7 +64,7 @@ export function SharedExpenseList({
   const isAdmin = isHouseholdAdminRole(myRole)
 
   if (expenses.length === 0) {
-    return <div className="hh-empty">No shared expenses yet. Add the first one — pick who paid and who shares it.</div>
+    return <div className="hh-empty">No shared expenses yet. Add the first one by picking who paid and who shares it.</div>
   }
 
   return (

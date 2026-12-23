@@ -150,7 +150,7 @@ async function requestOnce(
     if (reqCtrl.didTimeout() || (err instanceof DOMException && err.name === 'AbortError')) {
       throw new Error('The AI took too long to respond (30s timeout). Try again.', { cause: err })
     }
-    throw new Error('Could not reach Groq — check your internet connection and try again.', { cause: err })
+    throw new Error('Could not reach Groq. Check your internet connection and try again.', { cause: err })
   }
 }
 
@@ -185,13 +185,13 @@ async function fetchWithRetry(
 async function handleErrorResponse(res: Response): Promise<never> {
   const body = await res.json().catch(() => undefined)
   if (isModelUnavailable(res.status, body)) {
-    throw new Error('This AI model is no longer available — pick a different one in Settings → AI Insights.')
+    throw new Error('This AI model is no longer available. Pick a different one in Settings → AI Insights.')
   }
   if (res.status === 429) {
-    throw new Error('Free-tier rate limit hit — try again in a minute.')
+    throw new Error('Free-tier rate limit hit. Try again in a minute.')
   }
   if (res.status === 503) {
-    throw new Error('Groq is temporarily overloaded — try again shortly.')
+    throw new Error('Groq is temporarily overloaded. Try again shortly.')
   }
   const message = (body as { error?: { message?: string } } | undefined)?.error?.message
   const lower = (message ?? '').toLowerCase()
@@ -202,7 +202,7 @@ async function handleErrorResponse(res: Response): Promise<never> {
     lower.includes('context_length')
   ) {
     throw new Error(
-      'That request exceeded Groq free-tier size limits — try switching scope to "This Year" or "Selected Month", or clear older chat messages.',
+      'That request exceeded Groq free-tier size limits. Try switching scope to "This Year" or "Selected Month", or clear older chat messages.',
     )
   }
   throw new Error(message ?? `Groq error (HTTP ${res.status})`)
@@ -273,8 +273,8 @@ export async function groqChat(
   // through the same error UI every feature already has.
   throw new Error(
     result.emptyReason === 'length'
-      ? 'The AI ran out of room "thinking" before finishing an answer, even after a retry — try again, or switch to a smaller/simpler question.'
-      : 'No response received from Groq — try again.',
+      ? 'The AI ran out of room "thinking" before finishing an answer, even after a retry. Try again, or switch to a smaller/simpler question.'
+      : 'No response received from Groq. Try again.',
   )
 }
 
@@ -350,7 +350,7 @@ async function readSseStream(
     if (reqCtrl.didTimeout() || (err instanceof DOMException && err.name === 'AbortError')) {
       throw new Error('The AI took too long to respond (30s timeout). Try again.', { cause: err })
     }
-    throw new Error('Could not reach Groq — check your internet connection and try again.', { cause: err })
+    throw new Error('Could not reach Groq. Check your internet connection and try again.', { cause: err })
   } finally {
     reader.releaseLock()
   }
@@ -398,8 +398,8 @@ export async function groqChatStream(
 
   throw new Error(
     result.emptyReason === 'length'
-      ? 'The AI ran out of room "thinking" before finishing an answer, even after a retry — try again, or switch to a smaller/simpler question.'
-      : 'No response received from Groq — try again.',
+      ? 'The AI ran out of room "thinking" before finishing an answer, even after a retry. Try again, or switch to a smaller/simpler question.'
+      : 'No response received from Groq. Try again.',
   )
 }
 

@@ -166,7 +166,7 @@ export default function ProfilePage() {
           </motion.div>
 
           <motion.div className="profilepage-pf-field" variants={staggerItem}>
-            <label className="pf-label">Avatar URL <span className="pf-optional">(optional — paste any image URL)</span></label>
+            <label className="pf-label">Avatar URL <span className="pf-optional">(optional, paste any image URL)</span></label>
             <input
               {...register('avatar_url')}
               className={cn('pf-input', errors.avatar_url && 'pf-input-error')}

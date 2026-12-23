@@ -66,7 +66,7 @@ export default function PersonDetailPage() {
         <button className="pd-back" onClick={() => navigate({ to: '/ledger' })}>
           <ArrowLeft size={16} /> Back
         </button>
-        <ErrorBanner message="Couldn't load this person — your connection or session may have hiccuped." onRetry={refetch} />
+        <ErrorBanner message="Couldn't load this person. Your connection or session may have hiccuped." onRetry={refetch} />
       </div>
     )
   }

@@ -13,8 +13,8 @@ describe('householdShareText', () => {
   it('builds household share URL and encoded WhatsApp URL', () => {
     const url = getHouseholdShareUrl('hh-123', 'https://pencekeep.bustandeen.com/')
     expect(url).toBe('https://pencekeep.bustandeen.com/household/hh-123')
-    const wa = buildWhatsAppUrl('Hi Sara & Tom — ৳500 due')
-    expect(wa).toBe(`https://wa.me/?text=${encodeURIComponent('Hi Sara & Tom — ৳500 due')}`)
+    const wa = buildWhatsAppUrl('Hi Sara & Tom: ৳500 due')
+    expect(wa).toBe(`https://wa.me/?text=${encodeURIComponent('Hi Sara & Tom: ৳500 due')}`)
   })
 
   it('formats a polite payment nudge with optional note and payout details', () => {
@@ -44,7 +44,7 @@ describe('householdShareText', () => {
       label: 'All Time',
     })
     const activeText = buildHouseholdSummaryText(activeReport, 'https://pencekeep.bustandeen.com/household/h1')
-    expect(activeText).toContain('Flat 4B — All Time')
+    expect(activeText).toContain('Flat 4B (All Time)')
     expect(activeText).toContain('To settle up:')
     expect(activeText).toContain('→')
 

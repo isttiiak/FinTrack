@@ -345,7 +345,7 @@ export default function DashboardPage() {
                   }} />
                   <div className="dash-recent-info">
                     <span className="dash-recent-desc">{t.description || t.category?.name || t.event?.name || 'No description'}</span>
-                    <span className="dash-recent-cat">{t.category?.name ?? t.event?.name ?? '—'} · {t.txn_date}</span>
+                    <span className="dash-recent-cat">{t.category?.name ?? t.event?.name ?? '-'} · {t.txn_date}</span>
                   </div>
                   <div className={`dash-recent-amount ${t.type === 'Income' ? 'dash-amount-income' : 'dash-amount-expense'}`}>
                     {t.type === 'Income' ? '+' : '−'}{formatCurrency(t.amount)}

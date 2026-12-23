@@ -27,9 +27,9 @@ function buildMetadataRows(
   const meta = act.metadata ?? {}
   const rows: DiffRow[] = []
   const fmt = (val: unknown) =>
-    typeof val === 'number' ? formatMoney(val, currency) : String(val ?? '—')
+    typeof val === 'number' ? formatMoney(val, currency) : String(val ?? '-')
   const memberName = (id: unknown) => {
-    if (typeof id !== 'string') return String(id ?? '—')
+    if (typeof id !== 'string') return String(id ?? '-')
     return members.find((m) => m.id === id)?.name ?? id
   }
 
@@ -40,8 +40,8 @@ function buildMetadataRows(
     if (before.description !== after.description) {
       rows.push({
         label: 'Description',
-        before: String(before.description ?? '—'),
-        after: String(after.description ?? '—'),
+        before: String(before.description ?? '-'),
+        after: String(after.description ?? '-'),
       })
     }
     if (Number(before.amount) !== Number(after.amount)) {
@@ -61,8 +61,8 @@ function buildMetadataRows(
     if (before.date !== after.date) {
       rows.push({
         label: 'Date',
-        before: before.date ? formatDate(String(before.date)) : '—',
-        after: after.date ? formatDate(String(after.date)) : '—',
+        before: before.date ? formatDate(String(before.date)) : '-',
+        after: after.date ? formatDate(String(after.date)) : '-',
       })
     }
     if (rows.length === 0) {

@@ -154,7 +154,7 @@ export default function CategoryCombobox({
   }
 
   const placeholderText = selectedEvent
-    ? `Optional — defaults to ${selectedEvent.name}`
+    ? `Optional (defaults to ${selectedEvent.name})`
     : 'Select category…'
 
   const hasExactMatch = useMemo(() => {

@@ -569,7 +569,7 @@ export default function FinancialAdvisorChat({
     ? 'Loading full financial history…'
     : stats && stats.totalTxns > 0
       ? `${stats.yearsCovered} yr${stats.yearsCovered === 1 ? '' : 's'} · ${stats.totalTxns.toLocaleString()} txns · ${stats.modulesIncluded.join(', ')}`
-      : 'No transactions yet — general finance coaching is ready.'
+      : 'No transactions yet. General finance coaching is ready.'
 
   return (
     <div className={`fac-shell fac-${variant}`} role="region" aria-label="AI Financial Advisor">
@@ -851,7 +851,7 @@ export default function FinancialAdvisorChat({
               <div className="fac-welcome-head">
                 <h2 className="fac-welcome-title">Your Personal Financial Advisor</h2>
                 <p className="fac-empty-text">
-                  Ask anything across your <strong>entire financial history</strong> — multi-year trends, budgets, investments, lent &amp; debt, households, specific purchases, or general financial advice.
+                  Ask anything across your <strong>entire financial history</strong>: multi-year trends, budgets, investments, lent &amp; debt, households, specific purchases, or general financial advice.
                 </p>
               </div>
 

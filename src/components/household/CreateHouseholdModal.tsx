@@ -186,7 +186,7 @@ export default function CreateHouseholdModal({ onClose, onCreated }: CreateHouse
                 />
                 {customCodeRaw.trim() && (
                   <p className={`hh-note ${customValid ? 'hh-pos' : 'hh-neg'}`}>
-                    Code: <code>{normalizedCustom || '—'}</code> ({customValid ? 'valid' : '6–24 lowercase letters, digits, or hyphens'})
+                    Code: <code>{normalizedCustom || '-'}</code> ({customValid ? 'valid' : '6–24 lowercase letters, digits, or hyphens'})
                   </p>
                 )}
               </>

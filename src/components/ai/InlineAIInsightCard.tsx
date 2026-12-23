@@ -72,7 +72,7 @@ export default function InlineAIInsightCard({
       setUsedModel(model)
     } catch (e: unknown) {
       if (controller.signal.aborted) return
-      setError(e instanceof Error ? e.message : 'Analysis failed — try again.')
+      setError(e instanceof Error ? e.message : 'Analysis failed. Try again.')
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null
