@@ -1,0 +1,107 @@
+import { Link } from '@tanstack/react-router'
+import { Logo } from '@/components/common/Logo'
+import './LegalPage.css'
+
+export default function PrivacyPage() {
+  return (
+    <div className="legal-shell">
+      <nav className="legal-nav">
+        <Link to="/" className="legal-nav-brand">
+          <Logo size={28} withWordmark />
+        </Link>
+        <div className="legal-nav-links">
+          <Link to="/terms" className="legal-nav-link">Terms</Link>
+          <Link to="/login" className="legal-nav-link">Sign in</Link>
+        </div>
+      </nav>
+
+      <main className="legal-main">
+        <article className="legal-card">
+          <h1 className="legal-title">Privacy Policy</h1>
+          <p className="legal-updated">Last updated: December 24, 2026</p>
+
+          <p>
+            Pencekeep (<a href="https://pencekeep.bustandeen.com">pencekeep.bustandeen.com</a>) is an
+            open-source personal finance manager and part of the{' '}
+            <a href="https://bustandeen.com" target="_blank" rel="noopener noreferrer">Bustandeen</a>{' '}
+            suite. We do not sell your personal data, run advertising trackers, or monetize your
+            financial records.
+          </p>
+
+          <h2>1. Information We Collect</h2>
+          <ul>
+            <li>
+              <strong>Account information:</strong> When you create an account using email or Google
+              Sign-In, we store your email address, display name, and optional profile photo URL.
+            </li>
+            <li>
+              <strong>Financial records you enter:</strong> Transactions, categories, budgets,
+              recurring rules, events, lent &amp; debt ledger entries, investments, receipt files,
+              and shared household records you choose to add.
+            </li>
+            <li>
+              <strong>Preferences:</strong> Currency, timezone, tracking mode, and notification
+              opt-in flags.
+            </li>
+          </ul>
+
+          <h2>2. How Your Data Is Stored</h2>
+          <p>
+            All account and financial data is stored in Supabase PostgreSQL with Row-Level Security
+            (RLS) policies ensuring users can only access their own records or households they
+            explicitly belong to. Because Pencekeep is open-source (MIT License), you can also
+            self-host it on your own Supabase project.
+          </p>
+
+          <h2>3. Optional AI Features (Bring Your Own Key)</h2>
+          <p>
+            AI features are optional and require explicit consent plus your own Groq API key. Your
+            Groq key is stored only in your browser&apos;s <code>localStorage</code> and cleared on
+            sign-out. When enabled, AI requests are sent directly from your browser to{' '}
+            <code>api.groq.com</code> — never proxied through a Pencekeep server.
+          </p>
+
+          <h2>4. Optional Email Notifications</h2>
+          <p>
+            If you opt in to budget alerts, weekly digests, or monthly summaries, emails are sent
+            via Resend from <code>pencekeep@mail.bustandeen.com</code>. You can turn off any email
+            notification anytime in Settings. Essential account emails (such as signup confirmation
+            and password resets) are sent by Supabase Auth.
+          </p>
+
+          <h2>5. Data Ownership, Export &amp; Deletion</h2>
+          <ul>
+            <li>
+              <strong>Export anytime:</strong> Download your data as Excel or CSV from Settings at
+              any time.
+            </li>
+            <li>
+              <strong>Delete anytime:</strong> You may delete your account from Settings. Account
+              deletion starts a 30-day recovery window, after which your data is permanently
+              removed.
+            </li>
+          </ul>
+
+          <h2>6. Source Code &amp; Contact</h2>
+          <p>
+            Pencekeep&apos;s source code is publicly auditable at{' '}
+            <a href="https://github.com/isttiiak/pencekeep" target="_blank" rel="noopener noreferrer">
+              github.com/isttiiak/pencekeep
+            </a>
+            . For privacy questions or data requests, email{' '}
+            <a href="mailto:isttiiak@gmail.com">isttiiak@gmail.com</a>.
+          </p>
+        </article>
+      </main>
+
+      <footer className="legal-footer">
+        <span>Pencekeep · Part of Bustandeen · MIT License</span>
+        <div className="legal-footer-links">
+          <Link to="/">Home</Link>
+          <Link to="/terms">Terms of Service</Link>
+          <a href="https://github.com/isttiiak/pencekeep" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+      </footer>
+    </div>
+  )
+}

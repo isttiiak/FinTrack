@@ -46,6 +46,8 @@ const DataSettingsPage     = lazyRouteComponent(() => import('@/pages/DataSettin
 const RecurringPage        = lazyRouteComponent(() => import('@/pages/RecurringPage'))
 const ProfilePage          = lazyRouteComponent(() => import('@/pages/ProfilePage'))
 const LandingPage          = lazyRouteComponent(() => import('@/pages/LandingPage'))
+const PrivacyPage          = lazyRouteComponent(() => import('@/pages/PrivacyPage'))
+const TermsPage            = lazyRouteComponent(() => import('@/pages/TermsPage'))
 
 // Layout — not split: AppShell is needed immediately by every protected
 // route, so lazy-loading it would only add a waterfall hop with no payoff.
@@ -296,6 +298,18 @@ const landingRoute = createRoute({
   component: LandingPage,
 })
 
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/privacy',
+  component: PrivacyPage,
+})
+
+const termsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/terms',
+  component: TermsPage,
+})
+
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
@@ -370,6 +384,8 @@ const profileRoute        = createRoute({ getParentRoute: () => appRoute, path: 
 // ── Router ────────────────────────────────────────
 const routeTree = rootRoute.addChildren([
   landingRoute,
+  privacyRoute,
+  termsRoute,
   loginRoute,
   signupRoute,
   forgotPasswordRoute,

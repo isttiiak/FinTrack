@@ -316,6 +316,8 @@ export default function LandingPage() {
             <a href="https://foldline.bustandeen.com" target="_blank" rel="noopener noreferrer" className="lp-footer-link">
               Foldline
             </a>
+            <Link to="/privacy" className="lp-footer-link">Privacy</Link>
+            <Link to="/terms" className="lp-footer-link">Terms</Link>
             <a href="https://github.com/isttiiak/pencekeep" target="_blank" rel="noopener noreferrer" className="lp-footer-link">
               ⭐ GitHub
             </a>

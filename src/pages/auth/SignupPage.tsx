@@ -305,9 +305,9 @@ export default function SignupPage() {
 
         <p className="auth-terms">
           By creating an account you agree to our{' '}
-          <span className="auth-terms-link">Terms of Service</span>
+          <Link to="/terms" className="auth-terms-link">Terms of Service</Link>
           {' '}and{' '}
-          <span className="auth-terms-link">Privacy Policy</span>.
+          <Link to="/privacy" className="auth-terms-link">Privacy Policy</Link>.
         </p>
       </motion.div>
 
