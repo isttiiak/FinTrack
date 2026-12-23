@@ -75,16 +75,13 @@ _(If `_dmarc` already exists in Porkbun for `bustandeen.com`, keep the existing 
 - [x] **Vercel:** `pencekeep.bustandeen.com` shows **Valid Configuration** with SSL active, and `fin-track-eight-blue.vercel.app` is set to **308 Permanent Redirect** → `https://pencekeep.bustandeen.com`
 - [x] Add all 4 Resend/DMARC records in Porkbun (`TTL 600`; total records `21 → 25`, all 21 prior records intact):
   - `TXT` `resend._domainkey.mail.bustandeen.com` (Record ID `613703214`) — **Verified** in Resend
-  - `CNAME` `rsend.mail.bustandeen.com` → `rsend-apne1.forge.rmta.net` (Record ID `613703228`) — `Pending`
+  - `CNAME` `rsend.mail.bustandeen.com` → `rsend-apne1.forge.rmta.net` (Record ID `613703228`) — **Verified** in Resend
   - `CNAME` `send.mail.bustandeen.com` → `send.forge.rmta.net` (Record ID `613703261`) — **Verified** in Resend
   - `TXT` `_dmarc.bustandeen.com` → `v=DMARC1; p=none;` (Record ID `613703339`)
 - [x] Test Run `cron-job.org` job `9079303` (`https://pencekeep.bustandeen.com/api/keep-alive`) — **`200 OK`**, `{"ok":true,"timestamp":"2026-12-23T18:37:44.329Z"}` (`2.2 s`)
-- [ ] **Resend:** Confirm `mail.bustandeen.com` moves from **Partially Verified** (`DKIM` + `SPF 2` Verified, `Resend Forge` Ready, `SPF 1` Pending) to **Verified**
-- [ ] **Supabase Secret:** Set `RESEND_FROM_EMAIL` to your new domain sender:
-  ```bash
-  supabase secrets set --remote=pqaehnscdhmgnwiqapiy RESEND_FROM_EMAIL="Pencekeep <pencekeep@mail.bustandeen.com>"
-  ```
-  _(Optional)_ Configure Resend as Custom SMTP in Supabase Auth so signup/password-reset emails come from `mail.bustandeen.com`, and set up a free Cloudflare/Porkbun forwarding address (e.g. `support@bustandeen.com`) as `Reply-To`.
+- [x] **Resend:** `mail.bustandeen.com` is **Verified** (`DKIM` + `SPF 1` + `SPF 2` Verified, `Resend Forge` Ready — ready to send emails)
+- [x] **Supabase Secret:** Set `RESEND_FROM_EMAIL="Pencekeep <pencekeep@mail.bustandeen.com>"` on `pqaehnscdhmgnwiqapiy` (`updated_at: 2026-12-23T18:42:18.274Z`)
+      _(Optional)_ Configure Resend as Custom SMTP in Supabase Auth so signup/password-reset emails come from `mail.bustandeen.com`, and point `Reply-To` to your existing Zoho address (e.g. `support@bustandeen.com`).
 - [x] **`cron-job.org`:** Update **`FinTrack Supabase Keep-Alive`** (ID `9079303`) title to `Pencekeep Supabase Keep-Alive` and URL to `https://pencekeep.bustandeen.com/api/keep-alive` _(Test Run verified `200 OK`)_
 - [ ] **Google Cloud OAuth Consent Screen:** Update **App Name** → `Pencekeep`, **Application Home Page** → `https://pencekeep.bustandeen.com`, and add `bustandeen.com` under **Authorized Domains** _(Supabase's `*.supabase.co/auth/v1/callback` redirect URI stays unchanged)_
 - [ ] **Verify Live Production:**
