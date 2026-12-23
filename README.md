@@ -119,7 +119,7 @@ All features use your own free Groq API key (14,400 requests/day, no credit card
 | Routing         | TanStack Router v1 (type-safe code-split routes)         |
 | Data fetching   | TanStack Query v5                                        |
 | State           | Zustand                                                  |
-| Animations      | Framer Motion v14                                        |
+| Animations      | Framer Motion v15                                        |
 | Forms           | React Hook Form v7 + Zod v4                              |
 | Charts          | Recharts v3                                              |
 | Icons           | Lucide React                                             |
@@ -127,7 +127,7 @@ All features use your own free Groq API key (14,400 requests/day, no credit card
 | AI              | Groq API (selectable models, browser-direct BYOK)        |
 | Export          | SheetJS (Excel) + Papa Parse (CSV)                       |
 | PWA             | vite-plugin-pwa (installable, offline app-shell caching) |
-| Testing         | Vitest 5                                                 |
+| Testing         | Vitest 5 + Playwright (E2E)                              |
 | Hosting         | Vercel (+ `/api/keep-alive` cron endpoint)               |
 | Package manager | pnpm                                                     |
 
@@ -152,7 +152,7 @@ pnpm install
 ### 2. Set up Supabase
 
 1. Create a new Supabase project
-2. Go to **SQL Editor** and run **all** migrations in `supabase/migrations/` in numeric order (`001_initial_schema.sql` through `021_event_categories.sql`)
+2. Go to **SQL Editor** and run **all** migrations in `supabase/migrations/` in numeric order (`001_initial_schema.sql` through `027_event_audit_fixes.sql`)
 3. Copy your project URL and anon key from **Settings → API**
 
 ### 3. Configure environment
@@ -168,7 +168,12 @@ VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-anon-key
 ```
 
-Optional for Vercel deployments: set `CRON_SECRET` in Vercel environment variables if you schedule an external cron (such as cron-job.org) to hit `GET /api/keep-alive` with `Authorization: Bearer <CRON_SECRET>` to keep a free-tier Supabase database from pausing after 7 days of inactivity.
+Optional environment variables:
+
+- `VITE_GOOGLE_CLIENT_ID` — public Google Identity Services Web Client ID. When set, Google Sign-In uses `signInWithIdToken` so Google's sign-in prompt shows your own domain instead of `*.supabase.co` (falls back to standard Supabase OAuth when omitted).
+- `CRON_SECRET` — Vercel server-only secret if you schedule an external cron (such as cron-job.org) to hit `GET /api/keep-alive` with `Authorization: Bearer <CRON_SECRET>` to keep a free-tier Supabase database from pausing after 7 days of inactivity.
+
+See [SCALING_AND_LIMITS.md](SCALING_AND_LIMITS.md) for current free-tier limits and recommended upgrade paths as usage grows.
 
 ### 4. Run locally
 
@@ -207,8 +212,9 @@ api/
 └── keep-alive.ts       ← Vercel serverless cron endpoint to keep Supabase awake
 src/
 ├── components/
-│   ├── ai/             ← AIHub (all 10 AI features)
+│   ├── ai/             ← AIHub (14+ AI features), AIConsentCard, FinancialAdvisorChat, GlobalAdvisorDrawer
 │   ├── analytics/      ← SpendingForecast (projection & budget burn-down)
+│   ├── auth/           ← GoogleSignInButton (GIS signInWithIdToken + OAuth fallback)
 │   ├── common/         ← CommandPalette, DeleteButton, ConfirmDialog, PaymentMethodPicker, SmartAmountInput, FloatingCalculatorPanel, ToastContainer
 │   ├── events/         ← EventForm
 │   ├── expenses/       ← ExpenseForm, ExpenseCard, QuickAddFAB, CategoryCombobox, CategoryManagerModal
@@ -243,6 +249,7 @@ src/
 │   └── utils.ts
 ├── pages/
 │   ├── auth/           ← Login, Signup, ForgotPassword, ResetPassword
+│   ├── AdvisorPage.tsx
 │   ├── AnalyticsPage.tsx
 │   ├── DashboardPage.tsx
 │   ├── DataSettingsPage.tsx
@@ -250,15 +257,19 @@ src/
 │   ├── EventsPage.tsx
 │   ├── ExpensesPage.tsx
 │   ├── HouseholdPage.tsx
+│   ├── HouseholdDetailPage.tsx
+│   ├── HouseholdSettingsPage.tsx
 │   ├── InvestmentDetailPage.tsx
 │   ├── InvestmentsPage.tsx
 │   ├── LandingPage.tsx
 │   ├── LedgerPage.tsx
 │   ├── PeoplePage.tsx
 │   ├── PersonDetailPage.tsx
+│   ├── PrivacyPage.tsx
 │   ├── ProfilePage.tsx
 │   ├── RecurringPage.tsx
-│   └── SettingsPage.tsx
+│   ├── SettingsPage.tsx
+│   └── TermsPage.tsx
 ├── stores/
 │   ├── authStore.ts
 │   ├── confirmStore.ts
@@ -324,5 +335,7 @@ All tables have **Row Level Security** — users can only access their own or sh
 MIT — fork it, self-host it, build on it.
 
 ---
+
+Part of [Bustandeen](https://bustandeen.com) · [Foldline](https://foldline.bustandeen.com) · [Pencekeep](https://pencekeep.bustandeen.com)
 
 _Built by [Istiak Islam](https://github.com/isttiiak)_
