@@ -46,15 +46,19 @@ const CORE_FEATURES = [
 
 const AI_FEATURES = [
   { icon: '✨', label: 'Smart Categorization',    desc: 'AI suggests the category as you type the description — one click to accept.' },
-  { icon: '🚨', label: 'Anomaly Detection',        desc: 'Flags spending spikes vs your 3-month average before they become a problem.' },
-  { icon: '📋', label: 'Weekly Digest',            desc: 'A friendly 7-day summary with highlights, concerns, and a motivational tip.' },
-  { icon: '⚖️', label: 'Budget Analysis',          desc: 'Explains WHY you\'re over budget and exactly what to cut.' },
-  { icon: '💬', label: 'Ask Anything',             desc: '"How much did I spend on food?" — chat in plain language about your data.' },
-  { icon: '🎯', label: 'Goal-Based Planning',      desc: 'Enter a savings goal, get a month-by-month spending plan with specific cuts.' },
-  { icon: '🔄', label: 'Spending Patterns',        desc: 'Identifies expensive habits and recurring costs across your 6-month history.' },
-  { icon: '💡', label: 'Budget Recommendations',   desc: 'Suggests realistic budgets based on your actual spending averages.' },
-  { icon: '📊', label: 'Benchmarking',             desc: 'Compares your spending with typical households where you live.' },
-  { icon: '🏦', label: 'Debt Payoff Strategy',     desc: 'Snowball vs Avalanche analysis directly from your lent & debt records.' },
+  { icon: '⚡', label: 'Natural-Language Quick Fill', desc: 'Type a sentence in personal or shared expenses to populate the form instantly.' },
+  { icon: '🏅', label: 'Health Score & Brief',    desc: '0–100 financial health score with an executive AI monthly briefing.' },
+  { icon: '🚨', label: 'Anomaly Detection',       desc: 'Flags spending spikes and brand-new categories vs your prior 3-month average.' },
+  { icon: '📋', label: 'Weekly Digest',           desc: 'A friendly 7-day summary with highlights, concerns, and a motivational tip.' },
+  { icon: '⚖️', label: 'Budget Analysis',         desc: 'Explains WHY you\'re over budget and exactly what to adjust.' },
+  { icon: '🔁', label: 'Recurring Audit',         desc: 'Audits scheduled bills plus unscheduled repeated expenses in your history.' },
+  { icon: '📈', label: 'Portfolio Review',        desc: 'Concentration risk, XIRR/ROI, cost-basis holdings & upcoming maturities.' },
+  { icon: '🎉', label: 'Event & Household Briefs', desc: 'Inline AI summaries for trip budgets and shared household fairness.' },
+  { icon: '💬', label: 'Multi-Turn Chat',         desc: 'Streaming Q&A with conversation memory across your entire financial picture.' },
+  { icon: '🎯', label: 'Goal-Based Planning',     desc: 'Enter a savings goal, get a month-by-month spending plan with specific cuts.' },
+  { icon: '🔄', label: 'Spending Patterns',       desc: 'Identifies expensive habits and recurring costs across your 6-month history.' },
+  { icon: '💡', label: 'Budget Recommendations',  desc: 'Suggests realistic budgets based on your actual spending averages.' },
+  { icon: '🏦', label: 'Debt Payoff Strategy',    desc: 'Snowball vs Avalanche analysis directly from your lent & debt records.' },
 ]
 
 const STEPS = [
@@ -215,7 +219,7 @@ export default function LandingPage() {
               Your AI finance analyst
             </h2>
             <p className="lp-section-sub" style={{ marginBottom: 0 }}>
-              Add your free Groq API key (console.groq.com, no credit card) and unlock 10 AI features across the app.
+              Add your free Groq API key (console.groq.com, no credit card) and unlock 14+ AI features across the app.
             </p>
           </motion.div>
 

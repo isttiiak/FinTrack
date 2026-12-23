@@ -29,7 +29,8 @@ const CRON_SECRET           = Deno.env.get('CRON_SECRET') ?? ''
 function formatMoney(n: number, currency: string | null | undefined): string {
   const cur = currency || 'BDT'
   if (cur === 'BDT') {
-    return `৳${n.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+    const sign = n < 0 ? '-' : ''
+    return `${sign}৳${Math.abs(n).toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
   }
   try {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n)

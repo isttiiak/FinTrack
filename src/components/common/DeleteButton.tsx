@@ -3,10 +3,14 @@ import { useConfirmStore } from '@/stores/confirmStore'
 
 interface DeleteButtonProps {
   onConfirm: () => void
+  /** Dialog heading, e.g. "Remove Alice?" */
+  title?: string
   /** Short description shown in the dialog, e.g. "This will remove the entry permanently." */
   description?: string
   /** Highlighted item name shown in the dialog, e.g. "John's lent entry — ৳500" */
   itemName?: string
+  /** True when the deletion can be undone via a toast notification */
+  undoable?: boolean
   /** Extra CSS class on the trigger button */
   className?: string
   iconSize?: number
@@ -14,8 +18,10 @@ interface DeleteButtonProps {
 
 export default function DeleteButton({
   onConfirm,
+  title = 'Delete this entry?',
   description = 'This entry will be permanently removed.',
   itemName,
+  undoable,
   className = '',
   iconSize = 13,
 }: DeleteButtonProps) {
@@ -24,9 +30,10 @@ export default function DeleteButton({
   async function handleClick(e: React.MouseEvent) {
     e.stopPropagation()
     const ok = await confirm({
-      title: 'Delete this entry?',
+      title,
       description,
       itemName,
+      undoable,
     })
     if (ok) onConfirm()
   }

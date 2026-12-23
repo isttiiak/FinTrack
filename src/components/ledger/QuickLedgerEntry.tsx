@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import ModalPortal from '@/components/common/ModalPortal'
 import { useForm, Controller } from 'react-hook-form'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { z } from 'zod'
@@ -158,6 +159,7 @@ export default function QuickLedgerEntry({ onClose }: QuickLedgerEntryProps) {
   }
 
   return (
+    <ModalPortal>
     <div className="qle-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         role="dialog"
@@ -474,5 +476,6 @@ export default function QuickLedgerEntry({ onClose }: QuickLedgerEntryProps) {
       </motion.div>
 
     </div>
+    </ModalPortal>
   )
 }

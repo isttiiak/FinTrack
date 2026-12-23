@@ -1195,7 +1195,8 @@
 }
 .hh-donut-wrap {
   display: grid;
-  grid-template-columns: minmax(150px, 180px) 1fr;
+  grid-template-columns: 1fr;
+  justify-items: stretch;
   gap: 12px;
   align-items: center;
 }
@@ -1397,4 +1398,20 @@
   .hh-hero-amount {
     font-size: 24px;
   }
+}
+
+/* AI natural-language Quick Fill */
+.hh-quickfill {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(79, 169, 129, 0.06);
+  border: 1px dashed rgba(79, 169, 129, 0.28);
+}
+.hh-quickfill-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }

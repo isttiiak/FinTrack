@@ -172,7 +172,7 @@ describe('EventDetailPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'All categories' }))
     await user.click(screen.getByRole('button', { name: /Search/i }))
-    await user.type(await screen.findByPlaceholderText('Search event transactions…'), 'snacks')
+    await user.type(await screen.findByPlaceholderText('Search transactions…'), 'snacks')
     expect(screen.getByText('Beach snacks & water')).toBeInTheDocument()
     expect(screen.queryByText('Sea view hotel room')).not.toBeInTheDocument()
   })

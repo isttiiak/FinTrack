@@ -167,11 +167,47 @@
   justify-content: center;
   flex-shrink: 0;
 }
-.aih-row-title {
+.aih-row-meta {
   flex: 1;
+  min-width: 0;
+}
+.aih-row-title {
   font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
+}
+.aih-row-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+  margin-top: 1px;
+}
+.aih-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.aih-action-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    color 0.12s,
+    border-color 0.12s,
+    background 0.12s;
+}
+.aih-action-icon-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+  border-color: rgba(79, 169, 129, 0.35);
 }
 
 .aih-run-btn {
@@ -235,6 +271,184 @@
   border: none;
   border-top: 1px solid var(--border);
   margin: 10px 0;
+}
+.aih-result-heading {
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 10px 0 4px;
+  font-size: 13px;
+}
+.aih-result-bullet {
+  display: flex;
+  gap: 8px;
+  margin: 3px 0;
+}
+.aih-result-bullet-nested {
+  padding-left: 18px;
+}
+.aih-result-bullet-dot {
+  color: var(--accent-primary);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.aih-result-bullet-num {
+  color: var(--accent-primary);
+  font-weight: 600;
+  font-size: 12px;
+  flex-shrink: 0;
+  min-width: 18px;
+  margin-top: 1px;
+}
+.aih-result-bullet-text {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.aih-result-p {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 4px 0;
+  line-height: 1.55;
+}
+.aih-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+.aih-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.aih-table th,
+.aih-table td {
+  text-align: left;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.aih-table th {
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+}
+
+/* Health Score card */
+.aih-health-card {
+  border-color: rgba(79, 169, 129, 0.25);
+}
+.aih-health-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.aih-score-ring-wrap {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+}
+.aih-score-ring {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.aih-score-ring-bg {
+  fill: none;
+  stroke: var(--bg-elevated);
+  stroke-width: 7;
+}
+.aih-score-ring-fg {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s ease;
+}
+.aih-score-ring-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.aih-score-num {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.aih-score-den {
+  font-size: 9px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.aih-health-info {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.aih-health-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.aih-grade-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 20px;
+}
+.aih-grade-teal {
+  background: rgba(79, 169, 129, 0.14);
+  color: var(--accent-teal);
+}
+.aih-grade-gold {
+  background: rgba(194, 162, 78, 0.16);
+  color: var(--accent-gold);
+}
+.aih-grade-coral {
+  background: rgba(194, 91, 85, 0.14);
+  color: var(--accent-red);
+}
+.aih-health-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.aih-metric-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 11px;
+}
+.aih-metric-name {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.aih-metric-score {
+  font-weight: 700;
+}
+.aih-metric-detail {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.aih-metric-teal .aih-metric-score {
+  color: var(--accent-teal);
+}
+.aih-metric-gold .aih-metric-score {
+  color: var(--accent-gold);
+}
+.aih-metric-coral .aih-metric-score {
+  color: var(--accent-red);
 }
 
 /* Goal planner */
@@ -340,6 +554,38 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+.aih-msg-error {
+  border-color: rgba(194, 91, 85, 0.35);
+  background: rgba(194, 91, 85, 0.08);
+}
+.aih-msg-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+.aih-msg-footer .aih-model-footer {
+  margin: 0;
+}
+.aih-msg-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 5px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.aih-msg-copy-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+.aih-chat-stop {
+  background: linear-gradient(135deg, #c25b55, #c9736e);
 }
 
 .aih-chat-hints {

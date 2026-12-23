@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef } from 'react'
+import ModalPortal from '@/components/common/ModalPortal'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Plus, Check, Search } from 'lucide-react'
 import { useCategories, useCreateCategory } from '@/hooks/useCategories'
@@ -99,6 +100,7 @@ export default function CategoryManagerModal({
     <>
     <AnimatePresence>
       {open && (
+        <ModalPortal>
         <div className="cmm-overlay" onClick={onClose}>
           <motion.div
             role="dialog"
@@ -271,6 +273,7 @@ export default function CategoryManagerModal({
             </div>
           </motion.div>
         </div>
+        </ModalPortal>
       )}
     </AnimatePresence>
     </>

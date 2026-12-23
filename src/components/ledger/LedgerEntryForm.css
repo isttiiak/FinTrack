@@ -65,10 +65,18 @@
 .lef-form {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.lef-body {
+  display: flex;
+  flex-direction: column;
   gap: 14px;
   overflow-y: auto;
   flex: 1;
-  padding: 0 24px 0;
+  min-height: 0;
+  padding: 0 24px 16px;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
@@ -166,12 +174,13 @@
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  position: sticky;
-  bottom: 0;
   background: var(--bg-elevated);
   border-top: 1px solid var(--border);
-  padding: 14px 24px 24px;
+  padding: 14px 24px 20px;
   flex-shrink: 0;
+}
+.lef-actions .btn-ghost {
+  background: var(--bg-card);
 }
 .lef-submit {
   min-width: 110px;

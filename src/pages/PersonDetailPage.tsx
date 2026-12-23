@@ -12,7 +12,6 @@ import { fadeUp, staggerContainer, staggerItem } from '@/lib/animations'
 import { formatCurrency, formatDate, isSafeHttpUrl } from '@/lib/utils'
 import { usePerson, useDeleteLedgerEntry, useDeletePerson } from '@/hooks/useLedger'
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
-import { useConfirmStore } from '@/stores/confirmStore'
 import LedgerEntryForm from '@/components/ledger/LedgerEntryForm'
 import PaymentForm from '@/components/ledger/PaymentForm'
 import PersonForm from '@/components/ledger/PersonForm'
@@ -35,7 +34,6 @@ export default function PersonDetailPage() {
   const { data: person, isLoading, isError, refetch } = usePerson(personId)
   const { mutate: deleteEntry } = useDeleteLedgerEntry()
   const { mutateAsync: deletePerson } = useDeletePerson()
-  const confirm = useConfirmStore((s) => s.confirm)
 
   const [activeTab, setActiveTab] = useState<'timeline' | 'payments'>('timeline')
   const [showAddEntry, setShowAddEntry] = useState(false)
@@ -88,13 +86,6 @@ export default function PersonDetailPage() {
   const netPosition = person.total_outstanding_lent - person.total_outstanding_debt
 
   async function handleDeletePerson() {
-    const p = person!
-    const ok = await confirm({
-      title: `Remove ${p.name}?`,
-      description: 'This removes the person and all their ledger entries permanently.',
-      itemName: p.name,
-    })
-    if (!ok) return
     try {
       await deletePerson(personId)
       navigate({ to: '/ledger' })
@@ -160,7 +151,13 @@ export default function PersonDetailPage() {
             >
               <Edit2 size={13} /> Edit
             </button>
-            <DeleteButton onConfirm={handleDeletePerson} iconSize={13} />
+            <DeleteButton
+              onConfirm={handleDeletePerson}
+              title={`Remove ${person.name}?`}
+              description="This removes the person and all their ledger entries permanently."
+              itemName={person.name}
+              iconSize={13}
+            />
           </div>
         </div>
       </motion.div>

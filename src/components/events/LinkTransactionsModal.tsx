@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import ModalPortal from '@/components/common/ModalPortal'
 import { motion } from 'framer-motion'
 import { X, Search, Link2 } from 'lucide-react'
 import { useExpenses, useBulkAssignEvent } from '@/hooks/useExpenses'
@@ -112,6 +113,7 @@ export default function LinkTransactionsModal({ event, onClose }: LinkTransactio
   }
 
   return (
+    <ModalPortal>
     <div className="ltm-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         role="dialog"
@@ -245,5 +247,6 @@ export default function LinkTransactionsModal({ event, onClose }: LinkTransactio
         </div>
       </motion.div>
     </div>
+    </ModalPortal>
   )
 }

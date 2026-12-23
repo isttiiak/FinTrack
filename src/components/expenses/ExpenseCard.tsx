@@ -187,7 +187,7 @@ export default function ExpenseCard({ txn, onEdit, activeEvents }: ExpenseCardPr
               >
                 <Edit2 size={13} /> Edit
               </button>
-              <DeleteButton onConfirm={handleDelete} iconSize={13} />
+              <DeleteButton onConfirm={handleDelete} undoable iconSize={13} />
             </motion.div>
           )}
         </AnimatePresence>

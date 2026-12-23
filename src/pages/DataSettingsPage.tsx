@@ -474,8 +474,10 @@ function PaymentMethodsTab() {
         <span style={{ fontSize: 12, color: 'var(--text-secondary)', flex: '1 1 220px' }}>
           Start from a preset — replaces both lists below, then edit freely.
         </span>
-        <button type="button" className="btn-ghost" onClick={() => loadPreset('bd')}>🇧🇩 Bangladesh (bKash, Nagad…)</button>
-        <button type="button" className="btn-ghost" onClick={() => loadPreset('global')}>🌍 Global (PayPal, Wise…)</button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="btn-ghost" onClick={() => loadPreset('bd')}>🇧🇩 Bangladesh (bKash, Nagad…)</button>
+          <button type="button" className="btn-ghost" onClick={() => loadPreset('global')}>🌍 Global (PayPal, Wise…)</button>
+        </div>
       </div>
 
       {/* Cash — fixed */}

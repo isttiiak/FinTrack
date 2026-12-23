@@ -112,6 +112,8 @@
   position: relative;
 }
 .pmp-rel-filter {
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
   cursor: pointer;
   padding: 7px 30px 7px 14px;

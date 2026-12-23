@@ -25,11 +25,11 @@
 /* KPI grid */
 .dash-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }
-@media (max-width: 400px) {
+@media (max-width: 480px) {
   .dash-kpi-grid {
     grid-template-columns: 1fr 1fr;
     gap: 8px;
@@ -103,10 +103,11 @@
   margin-bottom: 6px;
 }
 .dash-kpi-value {
-  font-size: 24px;
+  font-size: clamp(18px, 2vw, 22px);
   font-weight: 700;
   margin-bottom: 6px;
   min-height: 30px;
+  white-space: nowrap;
 }
 .dash-kpi-skeleton {
   display: inline-block;

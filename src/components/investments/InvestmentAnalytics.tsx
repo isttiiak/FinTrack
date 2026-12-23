@@ -10,6 +10,9 @@ import {
   allocationByCategory, returnSummary, maturitySchedule,
   type MaturityItem,
 } from '@/lib/investmentAnalytics'
+import { buildInvestmentDeepContext } from '@/lib/aiContext'
+import { groqChat } from '@/lib/groq'
+import InlineAIInsightCard from '@/components/ai/InlineAIInsightCard'
 import type { Investment } from '@/types/investment.types'
 import './InvestmentAnalytics.css'
 
@@ -39,11 +42,30 @@ export default function InvestmentAnalytics({ investments }: { investments: Inve
   )
 
   const maturities = useMemo(() => maturitySchedule(investments, today), [investments, today])
+  const invResetKey = `${investments.length}:${allocationTotal}`
 
   const open = (id: string) => navigate({ to: '/investments/$investmentId', params: { investmentId: id } })
 
   return (
     <motion.div className="ia-grid" variants={staggerContainer} initial="initial" animate="animate">
+      {investments.length > 0 && (
+        <motion.div className="ia-card-wide" variants={staggerItem}>
+          <InlineAIInsightCard
+            title="AI Portfolio Review"
+            subtitle="Concentration risk, XIRR/ROI, cost-basis holdings & upcoming maturities"
+            accent="#C2A24E"
+            resetKey={invResetKey}
+            onRun={(signal) =>
+              groqChat(
+                'You are an objective portfolio analyst (not giving licensed financial advice). Review concentration risk by category, holdings valued at cost vs market value, realized returns & XIRR/ROI, and upcoming maturities. Give 3-4 concise bullet points, never a markdown table.',
+                `${buildInvestmentDeepContext(investments, today)}\n\nAdd a brief closing note that this is informational, not licensed financial advice.`,
+                { maxTokens: 500, signal },
+              )
+            }
+          />
+        </motion.div>
+      )}
+
       {/* Allocation */}
       <motion.section className="ia-card" variants={staggerItem}>
         <h2 className="ia-card-title">Allocation by category</h2>

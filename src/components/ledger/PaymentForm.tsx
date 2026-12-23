@@ -1,4 +1,5 @@
 import { useForm, Controller } from 'react-hook-form'
+import ModalPortal from '@/components/common/ModalPortal'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -88,6 +89,7 @@ export default function PaymentForm({ personId, personName, ledgerType, remainin
   }
 
   return (
+    <ModalPortal>
     <div className="payf-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         role="dialog"
@@ -179,5 +181,6 @@ export default function PaymentForm({ personId, personName, ledgerType, remainin
       </motion.div>
 
     </div>
+    </ModalPortal>
   )
 }

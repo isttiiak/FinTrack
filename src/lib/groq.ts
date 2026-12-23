@@ -9,23 +9,40 @@ const DEFAULT_RETRY_DELAY_MS = 2_000
 const MAX_RETRY_DELAY_MS = 10_000
 
 export function getGroqKey(): string | null {
+  if (typeof localStorage === 'undefined') return null
   return localStorage.getItem('groq_api_key')?.trim() || null
+}
+
+export function clearGroqKey(): void {
+  if (typeof localStorage === 'undefined') return
+  localStorage.removeItem('groq_api_key')
 }
 
 export function isGroqConfigured(): boolean {
   return !!getGroqKey()
 }
 
+export function isAIEnabled(): boolean {
+  if (typeof localStorage === 'undefined') return true
+  return localStorage.getItem('fintrack_ai_enabled') !== 'false'
+}
+
+export function isAIReady(): boolean {
+  return isAIEnabled() && isGroqConfigured()
+}
+
 // The active model is user-configurable (Settings → AI Insights), not hardcoded —
 // see TODO.md §1.1. Falls back to the default if the stored id isn't in GROQ_MODELS
 // (e.g. this app shipped a new list after the stored model was itself decommissioned).
 export function getGroqModel(): string {
+  if (typeof localStorage === 'undefined') return DEFAULT_GROQ_MODEL
   const stored = localStorage.getItem('groq_model')?.trim()
   if (stored && GROQ_MODELS.some((m) => m.id === stored)) return stored
   return DEFAULT_GROQ_MODEL
 }
 
 export function setGroqModel(modelId: string): void {
+  if (typeof localStorage === 'undefined') return
   localStorage.setItem('groq_model', modelId)
 }
 
@@ -49,10 +66,16 @@ function isModelUnavailable(status: number, body: unknown): boolean {
   )
 }
 
+export interface GroqMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
 export interface GroqRequestOpts {
   maxTokens?: number
   temperature?: number
   signal?: AbortSignal
+  history?: GroqMessage[]
 }
 
 interface RequestController {
@@ -109,6 +132,7 @@ async function requestOnce(
         model,
         messages: [
           { role: 'system', content: system },
+          ...(opts?.history ?? []),
           { role: 'user', content: user },
         ],
         temperature: opts?.temperature ?? 0.35,
@@ -365,6 +389,34 @@ export async function groqChatStream(
       ? 'The AI ran out of room "thinking" before finishing an answer, even after a retry — try again, or switch to a smaller/simpler question.'
       : 'No response received from Groq — try again.',
   )
+}
+
+// Lightweight connectivity check used by Settings → AI Insights → "Test key".
+export async function testGroqConnection(
+  overrideKey?: string,
+  opts?: { signal?: AbortSignal },
+): Promise<{ model: string; latencyMs: number }> {
+  const key = overrideKey?.trim() || getGroqKey()
+  if (!key) throw new Error('Enter a Groq API key first.')
+  const model = getGroqModel()
+  const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now()
+  const { res, reqCtrl } = await requestOnce(
+    key,
+    model,
+    'Reply with OK.',
+    'ping',
+    { maxTokens: 64, temperature: 0, signal: opts?.signal },
+    false,
+  )
+  try {
+    if (!res.ok) {
+      await handleErrorResponse(res)
+    }
+    const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    return { model, latencyMs: Math.max(1, Math.round(endedAt - startedAt)) }
+  } finally {
+    reqCtrl.cleanup()
+  }
 }
 
 // Convenience: single-turn with no system prompt

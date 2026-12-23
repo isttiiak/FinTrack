@@ -78,12 +78,12 @@
   gap: 8px;
   margin-bottom: 16px;
 }
-@media (max-width: 900px) {
+@media (max-width: 1180px) {
   .analytics-kpis {
     grid-template-columns: repeat(3, 1fr);
   }
 }
-@media (max-width: 500px) {
+@media (max-width: 540px) {
   .analytics-kpis {
     grid-template-columns: 1fr 1fr;
     gap: 6px;
@@ -94,6 +94,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 10px 12px;
+  min-width: 0;
 }
 .analytics-kpi-label {
   font-size: 11px;
@@ -102,10 +103,12 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: 4px;
+  word-break: normal;
 }
 .analytics-kpi-value {
-  font-size: 18px;
+  font-size: clamp(15px, 1.8vw, 18px);
   font-weight: 700;
+  white-space: nowrap;
 }
 
 /* Tabs */

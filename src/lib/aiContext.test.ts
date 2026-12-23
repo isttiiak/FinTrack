@@ -2,9 +2,19 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   buildMonthlyContext,
   buildInvestmentsContext,
+  buildInvestmentDeepContext,
   buildEventsContext,
+  buildEventDeepContext,
   buildRecurringContext,
+  buildRecurringAuditContext,
+  buildHouseholdAnalyticsContext,
+  buildAnomalySummary,
+  buildBudgetRecommendationsSummary,
+  buildGoalBaseline,
+  buildDynamicChatHints,
+  catBreakdown,
 } from '@/lib/aiContext'
+import type { HouseholdAnalyticsReport } from '@/lib/householdAnalytics'
 import { setActiveCurrency } from '@/lib/utils'
 import type { Category, Transaction } from '@/types/expense.types'
 import type { FinEvent } from '@/types/event.types'
@@ -324,5 +334,254 @@ describe('buildRecurringContext', () => {
     expect(ctx).toContain('- Expense: Weekly groceries (Food) — ৳600/weekly')
     expect(ctx).toContain('- Expense: Domain renewal (Utility) — ৳1,200/yearly')
     expect(ctx).toContain('- Income: Salary — ৳50,000/monthly')
+  })
+
+  it('omits recurring income rules when expensesOnly is true', () => {
+    const rules: RecurringRule[] = [
+      {
+        id: 'r1',
+        user_id: 'u1',
+        category_id: 'c1',
+        type: 'Expense',
+        amount: 1000,
+        description: 'Internet',
+        cadence: 'Monthly',
+        start_date: '2026-01-01',
+        end_date: null,
+        payment_method: null,
+        account: null,
+        is_active: true,
+        last_materialized_date: null,
+        created_at: '',
+        category: makeCat('c1', 'Utility'),
+      },
+      {
+        id: 'r2',
+        user_id: 'u1',
+        category_id: 'c2',
+        type: 'Income',
+        amount: 50000,
+        description: 'Salary',
+        cadence: 'Monthly',
+        start_date: '2026-01-01',
+        end_date: null,
+        payment_method: null,
+        account: null,
+        is_active: true,
+        last_materialized_date: null,
+        created_at: '',
+        category: { ...makeCat('c2', 'Salary'), type: 'Income' },
+      },
+    ]
+
+    const ctx = buildRecurringContext(rules, { expensesOnly: true })
+    expect(ctx).toContain('Estimated monthly recurring expenses: ৳1,000')
+    expect(ctx).not.toContain('recurring income')
+    expect(ctx).not.toContain('Salary')
+  })
+})
+
+describe('catBreakdown & expensesOnly monthly context', () => {
+  beforeEach(() => {
+    setActiveCurrency('BDT')
+  })
+
+  it('labels uncategorized event expenses with the event name', () => {
+    const ev = makeEvent('ev1', 'Sylhet Trip')
+    const txns = [
+      makeTxn({ id: 't1', category: null, category_id: null, event_id: 'ev1', event: ev, amount: 1500 }),
+      makeTxn({ id: 't2', category: null, category_id: null, event_id: null, event: null, amount: 300 }),
+    ]
+    expect(catBreakdown(txns)).toEqual({
+      'Sylhet Trip (Event)': 1500,
+      Uncategorized: 300,
+    })
+  })
+
+  it('omits income and net lines when expensesOnly is true', () => {
+    const txns = [
+      makeTxn({ id: 't1', amount: 2000 }),
+      makeTxn({ id: 't2', type: 'Income', amount: 40000, category: makeCat('c2', 'Salary') }),
+    ]
+    const ctx = buildMonthlyContext(txns, txns, [], '2026-11', { expensesOnly: true })
+    expect(ctx).toContain('Tracking mode: Expenses only')
+    expect(ctx).toContain('Total spent: ৳2,000')
+    expect(ctx).not.toContain('Total income:')
+    expect(ctx).not.toContain('Net:')
+    expect(ctx).not.toContain(', income ')
+  })
+})
+
+describe('buildAnomalySummary, buildBudgetRecommendationsSummary & buildGoalBaseline', () => {
+  beforeEach(() => {
+    setActiveCurrency('BDT')
+  })
+
+  it('builds anomaly summary strictly from months before selectedMonth', () => {
+    const thisTxns = [
+      makeTxn({ id: 't1', txn_date: '2026-11-10', amount: 3000, category: makeCat('c1', 'Food') }),
+      makeTxn({ id: 't2', txn_date: '2026-11-12', amount: 900, category: makeCat('c2', 'Coffee') }),
+    ]
+    const allTxns = [
+      makeTxn({ id: 'a1', txn_date: '2026-09-05', amount: 1000, category: makeCat('c1', 'Food') }),
+      makeTxn({ id: 'a2', txn_date: '2026-10-05', amount: 2000, category: makeCat('c1', 'Food') }),
+      // Future month should never leak into the baseline
+      makeTxn({ id: 'f1', txn_date: '2026-12-05', amount: 99999, category: makeCat('c1', 'Food') }),
+      ...thisTxns,
+    ]
+    const res = buildAnomalySummary(thisTxns, allTxns, '2026-11')
+    expect(res.hasExpenses).toBe(true)
+    expect(res.hasBaseline).toBe(true)
+    expect(res.baselineMonths).toEqual(['2026-09', '2026-10'])
+    expect(res.lines).toContain('Food: ৳3,000 (avg: ৳1,500, +100%)')
+    expect(res.lines).toContain('Coffee: ৳900 (NEW')
+  })
+
+  it('computes budget recommendations using the full number of prior months as denominator', () => {
+    const allTxns = [
+      makeTxn({ id: 'm1', txn_date: '2026-08-10', amount: 3000, category: makeCat('c1', 'Food') }),
+      makeTxn({ id: 'm2', txn_date: '2026-09-10', amount: 0, category: makeCat('c1', 'Food') }),
+      makeTxn({ id: 'm2b', txn_date: '2026-09-12', amount: 500, category: makeCat('c2', 'Coffee') }),
+      makeTxn({ id: 'm3', txn_date: '2026-10-10', amount: 0, category: makeCat('c2', 'Coffee') }),
+    ]
+    const res = buildBudgetRecommendationsSummary(allTxns, '2026-11')
+    expect(res.hasData).toBe(true)
+    expect(res.monthsUsed).toEqual(['2026-08', '2026-09', '2026-10'])
+    // 3000 / 3 = 1000 (not 3000 / 1)
+    expect(res.lines).toContain('Food: avg ৳1,000/month')
+    expect(res.lines).toContain('Coffee: avg ৳167/month')
+  })
+
+  it('returns null from buildGoalBaseline when history is empty and excludes selectedMonth', () => {
+    expect(buildGoalBaseline([], '2026-11')).toBeNull()
+
+    const txns = [
+      makeTxn({ id: 'p1', txn_date: '2026-09-01', type: 'Income', amount: 40000 }),
+      makeTxn({ id: 'p2', txn_date: '2026-09-05', type: 'Expense', amount: 20000 }),
+      makeTxn({ id: 'p3', txn_date: '2026-10-01', type: 'Income', amount: 50000 }),
+      makeTxn({ id: 'p4', txn_date: '2026-10-05', type: 'Expense', amount: 24000 }),
+      makeTxn({ id: 'c1', txn_date: '2026-11-02', type: 'Expense', amount: 1000 }),
+    ]
+    const baseline = buildGoalBaseline(txns, '2026-11')
+    expect(baseline).not.toBeNull()
+    expect(baseline!.baselineMonths).toEqual(['2026-09', '2026-10'])
+    expect(baseline!.avgIncome).toBe(45000)
+    expect(baseline!.avgExpense).toBe(22000)
+  })
+})
+
+describe('deep context builders & dynamic chat hints', () => {
+  beforeEach(() => {
+    setActiveCurrency('BDT')
+  })
+
+  it('builds investment, event, recurring audit, and household analytics contexts', () => {
+    const inv: Investment = makeInvestment({
+      id: 'inv1',
+      name: 'Savings Bond',
+      category: 'Savings Bond',
+      committed_amount: 50000,
+      end_date: '2026-12-30',
+      market_value: null,
+    })
+    const invCtx = buildInvestmentDeepContext([inv], '2026-12-15')
+    expect(invCtx).toContain('Portfolio summary:')
+    expect(invCtx).toContain('Allocation by category:')
+    expect(invCtx).toContain('Savings Bond')
+    expect(invCtx).toContain('in 15d')
+
+    const ev: FinEvent = { ...makeEvent('ev1', "Cox's Bazar"), budget: 15000, end_date: '2026-12-20' }
+    const evTxns = [
+      makeTxn({ id: 'et1', txn_date: '2026-11-02', amount: 9000, event_id: 'ev1', event: ev }),
+      makeTxn({ id: 'et2', txn_date: '2026-11-03', type: 'Income', amount: 2000, event_id: 'ev1', event: ev }),
+    ]
+    const evCtx = buildEventDeepContext([ev], evTxns, '2026-11-10', 'ev1')
+    expect(evCtx).toContain("Cox's Bazar [active]")
+    expect(evCtx).toContain('Gross spent: ৳9,000')
+    expect(evCtx).toContain('Net cost: ৳7,000')
+    expect(evCtx).toContain('Burn rate:')
+
+    const rules: RecurringRule[] = [
+      {
+        id: 'r1',
+        user_id: 'u1',
+        category_id: 'c1',
+        type: 'Expense',
+        amount: 2000,
+        description: 'Gym',
+        cadence: 'Monthly',
+        start_date: '2026-01-01',
+        end_date: null,
+        payment_method: null,
+        account: null,
+        is_active: true,
+        last_materialized_date: null,
+        created_at: '',
+        category: makeCat('c1', 'Health'),
+      },
+    ]
+    const repeatedTxns = [
+      makeTxn({ id: 'd1', txn_date: '2026-09-01', amount: 800, description: 'Netflix', category: makeCat('c9', 'Entertainment'), category_id: 'c9' }),
+      makeTxn({ id: 'd2', txn_date: '2026-10-01', amount: 800, description: 'Netflix', category: makeCat('c9', 'Entertainment'), category_id: 'c9' }),
+      makeTxn({ id: 'd3', txn_date: '2026-11-01', amount: 800, description: 'Netflix', category: makeCat('c9', 'Entertainment'), category_id: 'c9' }),
+    ]
+    const recCtx = buildRecurringAuditContext(rules, repeatedTxns, '2026-11-15')
+    expect(recCtx).toContain('Scheduled recurring rules:')
+    expect(recCtx).toContain('Monthly fixed expenses: ৳2,000')
+    expect(recCtx).toContain('Netflix')
+
+    const hhReport: HouseholdAnalyticsReport = {
+      household: {
+        id: 'h1',
+        name: 'Flat 4B',
+        currency: 'BDT',
+        colorHex: '#4FA981',
+        status: 'active',
+        description: null,
+        monthlyBudget: 20000,
+      },
+      period: { from: '2026-11-01', to: '2026-11-30', label: 'November 2026' },
+      kpis: {
+        totalSpend: 12000,
+        expenseCount: 4,
+        avgMonthlySpend: 12000,
+        activeMonths: 1,
+        verifiedSettledVolume: 4000,
+        verifiedSettlementCount: 1,
+        outstandingDebt: 2000,
+        monthlyBudget: 20000,
+        budgetUtilizationPct: 60,
+      },
+      monthlyTrend: [{ month: '2026-11', label: 'Nov 26', totalSpend: 12000, verifiedSettled: 4000, expenseCount: 4 }],
+      categories: [{ name: 'Groceries', amount: 8000, count: 2, pct: 66.7, color: '#4FA981' }],
+      paymentMethods: [],
+      members: [
+        { memberId: 'm1', name: 'Istiak', role: 'owner', status: 'active', colorHex: '#4FA981', paid: 8000, fairShare: 6000, netInPeriod: 2000, verifiedBalanceAllTime: 2000 },
+      ],
+      settlementInstructions: [],
+      filteredExpenses: [],
+      filteredSettlements: [],
+    }
+    const hhCtx = buildHouseholdAnalyticsContext(hhReport, 'BDT')
+    expect(hhCtx).toContain('Household: Flat 4B (November 2026, currency: BDT)')
+    expect(hhCtx).toContain('Groceries: ৳8,000 (66.7%')
+    expect(hhCtx).toContain('Istiak: paid ৳8,000, fair share ৳6,000, net +৳2,000')
+  })
+
+  it('generates data-aware chat starter hints', () => {
+    const hints = buildDynamicChatHints({
+      thisTxns: [makeTxn({ id: 't1', amount: 5000, category: makeCat('c1', 'Food') })],
+      budgets: [{ category_id: 'c1', monthly_limit: 3000, category: { name: 'Food' } }],
+      investments: [makeInvestment()],
+      events: [makeEvent('ev1', 'Wedding')],
+      persons: [],
+      recurringRules: [],
+      excludeEvents: false,
+      expensesOnly: false,
+    })
+    expect(hints).toHaveLength(4)
+    expect(hints[0]).toBe('Why am I over budget on Food?')
+    expect(hints).toContain('How is my Wedding budget tracking?')
+    expect(hints).toContain('How is my investment portfolio performing?')
   })
 })

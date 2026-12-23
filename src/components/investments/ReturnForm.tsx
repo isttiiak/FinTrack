@@ -1,4 +1,5 @@
 import { useForm, Controller } from 'react-hook-form'
+import ModalPortal from '@/components/common/ModalPortal'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -87,6 +88,7 @@ export default function ReturnForm({ investment, editing, onClose }: ReturnFormP
   const totalReturned = investment.total_returned ?? 0
 
   return (
+    <ModalPortal>
     <div className="retf-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         role="dialog"
@@ -188,5 +190,6 @@ export default function ReturnForm({ investment, editing, onClose }: ReturnFormP
       </motion.div>
 
     </div>
+    </ModalPortal>
   )
 }

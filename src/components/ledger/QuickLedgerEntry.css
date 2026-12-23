@@ -314,6 +314,8 @@
 }
 .qle-select {
   width: 100%;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
   background: var(--bg-card);
   border: 1px solid var(--border);

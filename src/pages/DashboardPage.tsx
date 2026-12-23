@@ -45,7 +45,10 @@ export default function DashboardPage() {
   const [selectedMonth, setSelectedMonth] = useState(
     () => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`,
   )
-  const [selYear, selMon1] = selectedMonth.split('-').map(Number)
+  const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(selectedMonth)
+  const [selYear, selMon1] = validMonth
+    ? selectedMonth.split('-').map(Number)
+    : [now.getFullYear(), now.getMonth() + 1]
   const selMon0 = selMon1 - 1 // JS Date month is 0-indexed
 
   const thisMonth = getMonthRange(selYear, selMon0, 0)

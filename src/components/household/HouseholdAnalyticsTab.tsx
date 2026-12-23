@@ -25,6 +25,9 @@ import {
   buildWhatsAppUrl,
   getHouseholdShareUrl,
 } from '@/lib/householdShareText'
+import { buildHouseholdAnalyticsContext } from '@/lib/aiContext'
+import { groqChat } from '@/lib/groq'
+import InlineAIInsightCard from '@/components/ai/InlineAIInsightCard'
 import { useUIStore } from '@/stores/uiStore'
 import { cn, getActiveCurrencySymbol, toISODateString } from '@/lib/utils'
 import type { HouseholdDetail } from '@/types/household.types'
@@ -227,6 +230,22 @@ export default function HouseholdAnalyticsTab({
           </div>
         )}
       </div>
+
+      {report.kpis.expenseCount > 0 && (
+        <InlineAIInsightCard
+          title="AI Household Insights"
+          subtitle={`Spending fairness, budget pacing & category drivers (${period.label})`}
+          accent={accent}
+          resetKey={`${detail.household.id}:${period.label}:${report.kpis.totalSpend}`}
+          onRun={(signal) =>
+            groqChat(
+              'Analyze this shared household report concisely in 3-4 bullet points: top spending drivers, budget status if set, member contribution fairness, and one practical tip. Never use a markdown table.',
+              buildHouseholdAnalyticsContext(report, currency),
+              { maxTokens: 420, signal },
+            )
+          }
+        />
+      )}
 
       {report.kpis.expenseCount === 0 && report.monthlyTrend.length === 0 ? (
         <div className="hh-panel" style={{ alignItems: 'center', textAlign: 'center', padding: '28px 18px' }}>

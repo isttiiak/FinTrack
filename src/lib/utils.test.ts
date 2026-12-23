@@ -81,6 +81,13 @@ describe('resolveDateRange', () => {
     const month = getCurrentMonthRange()
     expect(resolveDateRange({ from: '2026-02-01' })).toEqual({ from: '2026-02-01', to: month.to })
   })
+
+  it('falls back to current month when given malformed or NaN date strings', () => {
+    const month = getCurrentMonthRange()
+    expect(resolveDateRange({ from: 'NaN-NaN-NaN', to: 'NaN-NaN-NaN' })).toEqual(month)
+    expect(resolveDateRange({ from: '', to: '2026-13-45' })).toEqual(month)
+    expect(resolveDateRange({ from: '2026-02-31', to: null })).toEqual({ from: month.from, to: null })
+  })
 })
 
 describe('isSafeHttpUrl', () => {
@@ -131,6 +138,12 @@ describe('formatCurrency & active currency', () => {
     expect(formatCurrency(1250)).toBe('৳1,250')
     expect(getActiveCurrencySymbol()).toBe('৳')
   })
+
+  it('places negative sign before the BDT currency symbol and avoids -৳0', () => {
+    expect(formatCurrency(-110, 'BDT')).toBe('-৳110')
+    expect(formatCurrency(-0, 'BDT')).toBe('৳0')
+    expect(formatCurrency(-115704.05, 'BDT')).toBe('-৳115,704.05')
+  })
 })
 
 function makeStorageMock(): Storage {
@@ -155,8 +168,9 @@ describe('clearLocalUserData', () => {
     vi.unstubAllGlobals()
   })
 
-  it('removes groq_api_key, fintrack_* localStorage keys, and fintrack_ai_chat_* sessionStorage keys', () => {
+  it('removes groq_api_key, groq_model, fintrack_* localStorage keys, and fintrack_ai_chat_* sessionStorage keys', () => {
     localStorage.setItem('groq_api_key', 'secret')
+    localStorage.setItem('groq_model', 'openai/gpt-oss-120b')
     localStorage.setItem('fintrack_last_method', 'Cash')
     localStorage.setItem('fintrack_theme', 'dark')
     localStorage.setItem('unrelated_key', 'keep')
@@ -168,6 +182,7 @@ describe('clearLocalUserData', () => {
     clearLocalUserData()
 
     expect(localStorage.getItem('groq_api_key')).toBeNull()
+    expect(localStorage.getItem('groq_model')).toBeNull()
     expect(localStorage.getItem('fintrack_last_method')).toBeNull()
     expect(localStorage.getItem('fintrack_theme')).toBeNull()
     expect(localStorage.getItem('unrelated_key')).toBe('keep')

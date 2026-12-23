@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import ModalPortal from '@/components/common/ModalPortal'
 import { motion } from 'framer-motion'
 import { Check, Copy, Lock, PauseCircle, RefreshCw, Share2, X } from 'lucide-react'
 import { scaleIn } from '@/lib/animations'
@@ -139,6 +140,7 @@ export default function ShareHouseholdModal({
   }
 
   return (
+    <ModalPortal>
     <div className="hh-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         className="hh-modal"
@@ -271,5 +273,6 @@ export default function ShareHouseholdModal({
         </div>
       </motion.div>
     </div>
+    </ModalPortal>
   )
 }

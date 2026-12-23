@@ -5,6 +5,7 @@ interface ConfirmConfig {
   description: string
   itemName?: string    // e.g. "John's lent entry of ৳500"
   confirmLabel?: string
+  undoable?: boolean
 }
 
 interface ConfirmState {

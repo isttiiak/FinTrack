@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ModalPortal from '@/components/common/ModalPortal'
 import { motion } from 'framer-motion'
 import { Check, Home, Lock, Sparkles, X } from 'lucide-react'
 import { scaleIn } from '@/lib/animations'
@@ -57,6 +58,7 @@ export default function CreateHouseholdModal({ onClose, onCreated }: CreateHouse
   }
 
   return (
+    <ModalPortal>
     <div className="hh-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         className="hh-modal"
@@ -202,5 +204,6 @@ export default function CreateHouseholdModal({ onClose, onCreated }: CreateHouse
         </form>
       </motion.div>
     </div>
+    </ModalPortal>
   )
 }

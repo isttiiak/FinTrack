@@ -120,7 +120,7 @@ export default function NotificationBell({
                       disabled={unreadCount === 0 || marking}
                       onClick={() => markRead(null)}
                     >
-                      <CheckCheck size={12} style={{ verticalAlign: -2, marginRight: 4 }} />
+                      <CheckCheck size={12} />
                       Mark all read
                     </button>
                     <button

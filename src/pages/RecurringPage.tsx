@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import ModalPortal from '@/components/common/ModalPortal'
 import { useNavigate } from '@tanstack/react-router'
 import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
@@ -128,6 +129,7 @@ function RecurringRuleForm({
   }
 
   return (
+    <ModalPortal>
     <div className="rf-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         role="dialog"
@@ -274,6 +276,7 @@ function RecurringRuleForm({
         </form>
       </motion.div>
     </div>
+    </ModalPortal>
   )
 }
 

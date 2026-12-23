@@ -7,6 +7,11 @@ import ExpenseForm from './ExpenseForm'
 import { useDemoStore } from '@/stores/demoStore'
 import { useUIStore } from '@/stores/uiStore'
 import { setActiveCurrency } from '@/lib/utils'
+import { parseNaturalLanguageTxn } from '@/lib/aiParseTransaction'
+
+vi.mock('@/lib/aiParseTransaction', () => ({
+  parseNaturalLanguageTxn: vi.fn(),
+}))
 
 function renderForm(props: Partial<React.ComponentProps<typeof ExpenseForm>> = {}) {
   const qc = new QueryClient({
@@ -113,5 +118,44 @@ describe('ExpenseForm', () => {
       event_id: 'ev1',
       category_id: null,
     })
+  })
+
+  it('hides Quick Fill when AI is disabled and clears Make recurring when Quick Fill selects an event', async () => {
+    localStorage.setItem('groq_api_key', 'gsk_test')
+    localStorage.setItem('fintrack_ai_enabled', 'false')
+
+    const { unmount } = renderForm()
+    expect(
+      screen.queryByLabelText('Quick fill transaction from natural language'),
+    ).not.toBeInTheDocument()
+    unmount()
+
+    localStorage.setItem('fintrack_ai_enabled', 'true')
+    vi.mocked(parseNaturalLanguageTxn).mockResolvedValueOnce({
+      type: 'Expense',
+      amount: 1200,
+      description: 'Hotel deposit',
+      event_id: 'ev1',
+    })
+
+    const user = userEvent.setup()
+    renderForm()
+
+    // Turn on recurring before Quick Fill attaches an event
+    const recurBtn = screen.getByRole('button', { name: /Make this recurring/i })
+    await user.click(recurBtn)
+    expect(recurBtn).toHaveClass('ef-recur-toggle-active')
+
+    await user.type(
+      screen.getByLabelText('Quick fill transaction from natural language'),
+      'Spent 1200 on Hotel deposit for Coxs Bazar trip',
+    )
+    await user.click(screen.getByRole('button', { name: 'Fill' }))
+
+    await waitFor(() => {
+      expect(screen.getByText(/Filled — review & save below/i)).toBeInTheDocument()
+    })
+    expect(screen.queryByRole('button', { name: /Make this recurring/i })).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText('0.00')).toHaveValue('1200')
   })
 })

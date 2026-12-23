@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import ModalPortal from '@/components/common/ModalPortal'
 import { useParams, useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -53,6 +54,9 @@ import {
   suggestedEventEndDate,
 } from '@/lib/events'
 import { AXIS_TICK, GRID_STROKE, TOOLTIP_STYLE } from '@/lib/chartTheme'
+import { buildEventDeepContext } from '@/lib/aiContext'
+import { groqChat } from '@/lib/groq'
+import InlineAIInsightCard from '@/components/ai/InlineAIInsightCard'
 import { exportEventCsv, exportEventExcel } from '@/lib/export'
 import { formatCurrency, formatDate, getActiveCurrencySymbol, toISODateString } from '@/lib/utils'
 import { fadeUp, staggerContainer, staggerItem, scaleIn } from '@/lib/animations'
@@ -101,6 +105,7 @@ function CompleteEventModal({
   const [endDate, setEndDate] = useState(defaultEndDate)
 
   return (
+    <ModalPortal>
     <div className="edp-modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         role="dialog"
@@ -177,6 +182,7 @@ function CompleteEventModal({
         </div>
       </motion.div>
     </div>
+    </ModalPortal>
   )
 }
 
@@ -727,6 +733,23 @@ export default function EventDetailPage() {
         </motion.div>
       </motion.div>
 
+      {/* AI Event Brief */}
+      {eventTxns.length > 0 && (
+        <InlineAIInsightCard
+          title="AI Event Brief"
+          subtitle="Budget pacing, burn rate, contributions & category takeaways"
+          accent={eventColor}
+          resetKey={`${event.id}:${eventTxns.length}:${summary.totalSpent}`}
+          onRun={(signal) =>
+            groqChat(
+              'Give a concise event spending brief in 3-4 bullet points: budget status, daily burn rate, top category driver, and one practical takeaway. Never use a markdown table.',
+              buildEventDeepContext([event], eventTxns, todayIso, event.id),
+              { maxTokens: 400, signal },
+            )
+          }
+        />
+      )}
+
       {/* Daily spend & burn-rate insights */}
       {summary.expenseCount > 0 && (
         <div className="edp-insights-card">
@@ -943,7 +966,7 @@ export default function EventDetailPage() {
           </h2>
           {eventTxns.length > 0 && (
             <div className="edp-history-controls">
-              <SearchToggle value={txnSearch} onChange={setTxnSearch} placeholder="Search event transactions…" />
+              <SearchToggle value={txnSearch} onChange={setTxnSearch} placeholder="Search transactions…" />
               {eventTxns.length > 1 && (
                 <div className="edp-sort-chips">
                   {SORT_OPTIONS.map(([val, label]) => (
