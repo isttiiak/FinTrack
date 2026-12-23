@@ -93,7 +93,7 @@ export default function LandingPage() {
         </div>
         <div className="lp-nav-right">
           <a
-            href="https://github.com/isttiiak/FinTrack"
+            href="https://github.com/isttiiak/pencekeep"
             target="_blank"
             rel="noopener noreferrer"
             className="lp-nav-link lp-gh-link"
@@ -294,7 +294,7 @@ export default function LandingPage() {
               )}
             </div>
             <div className="lp-final-links">
-              <a href="https://github.com/isttiiak/FinTrack" target="_blank" rel="noopener noreferrer" className="lp-final-link">
+              <a href="https://github.com/isttiiak/pencekeep" target="_blank" rel="noopener noreferrer" className="lp-final-link">
                 ⭐ View on GitHub <ChevronRight size={12} />
               </a>
             </div>
@@ -316,7 +316,7 @@ export default function LandingPage() {
             <a href="https://foldline.bustandeen.com" target="_blank" rel="noopener noreferrer" className="lp-footer-link">
               Foldline
             </a>
-            <a href="https://github.com/isttiiak/FinTrack" target="_blank" rel="noopener noreferrer" className="lp-footer-link">
+            <a href="https://github.com/isttiiak/pencekeep" target="_blank" rel="noopener noreferrer" className="lp-footer-link">
               ⭐ GitHub
             </a>
             {isLoggedIn ? (

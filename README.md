@@ -5,7 +5,7 @@
 > **Personal finance management — track expenses, events, household splits, lent & debt, and investments with AI-powered insights.**
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-pencekeep.bustandeen.com-4FA981?style=flat-square)](https://pencekeep.bustandeen.com/)
-[![Version](https://img.shields.io/badge/version-1.10.0-4FA981?style=flat-square)](https://github.com/isttiiak/FinTrack/releases)
+[![Version](https://img.shields.io/badge/version-1.10.0-4FA981?style=flat-square)](https://github.com/isttiiak/pencekeep/releases)
 [![Built with React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript)](https://typescriptlang.org)
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?style=flat-square&logo=supabase)](https://supabase.com)
@@ -144,8 +144,8 @@ All features use your own free Groq API key (14,400 requests/day, no credit card
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/isttiiak/FinTrack.git
-cd FinTrack
+git clone https://github.com/isttiiak/pencekeep.git
+cd pencekeep
 pnpm install
 ```
 

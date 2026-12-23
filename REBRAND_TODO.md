@@ -8,7 +8,7 @@
 - **Production URL:** `https://pencekeep.bustandeen.com`
 - **Tagline:** `Every pence, kept` (`EVERY PENCE, KEPT`)
 - **Parent Suite:** Part of the `BustanDeen` open-source suite (`https://bustandeen.com`, alongside `https://foldline.bustandeen.com`)
-- **GitHub Repo Links:** Kept at `https://github.com/isttiiak/FinTrack` until you optionally rename the repository.
+- **GitHub Repo:** `https://github.com/isttiiak/pencekeep` (renamed from `isttiiak/FinTrack`)
 
 ---
 
@@ -115,4 +115,4 @@
      ```
 10. **Optional Follow-ups**
     - Submit `https://pencekeep.bustandeen.com/sitemap.xml` in Google Search Console.
-    - Optionally rename the GitHub repository `isttiiak/FinTrack` → `isttiiak/pencekeep` (GitHub auto-redirects old URLs) and update GitHub links in `README.md`, `LandingPage.tsx`, and `public/llms.txt`.
+    - [x] Rename GitHub repository `isttiiak/FinTrack` → `isttiiak/pencekeep` and update GitHub links in `README.md`, `LandingPage.tsx`, and `public/llms.txt`.
