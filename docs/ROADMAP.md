@@ -28,9 +28,8 @@ Also open:
 
 ## 2. Release
 
-- [ ] Version bump, tag and GitHub release for everything since v1.10.0. That tag never got a release either.
-      Self-hosters must run migrations 020–029, so this is a major version.
-- [ ] Update the household section and project structure in `README.md` for household v2.
+- [x] v2.0.0: everything since v1.10.0. Self-hosters run migrations 022–029.
+- [x] Update the household section and project structure in `README.md` for household v2.
 
 ## 3. Build next
 

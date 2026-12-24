@@ -53,9 +53,7 @@ silently loses users' saved settings.
 
 ## Build Status
 
-Phases 1–7 shipped, then feature releases up to **v1.10.0**. `main` has moved well past that tag
-(household v2, AI Advisor, receipts, the rebrand) without a version bump, so the next release needs
-one. Detail up to v1.8.x is in `docs/HISTORY.md`; after that, use `git log` and `docs/archive/`.
+Phases 1–7 shipped, then feature releases up to **v2.0.0**. Detail up to v1.8.x is in `docs/HISTORY.md`; after that, use `git log` and `docs/archive/`.
 
 | Phase | Shipped | What |
 |---|---|---|
@@ -75,7 +73,7 @@ one. Detail up to v1.8.x is in `docs/HISTORY.md`; after that, use `git log` and 
 | 1.3–1.8 | Tracking mode, command palette, forecast, first household mode, accessibility pass, Bangladesh + global presets and onboarding, investment analytics, budget rollover, undo everywhere |
 | 1.9.0 | Audit remediation: URL/XSS guards, auth recovery, RLS `WITH CHECK`, editable demo mode, modal a11y |
 | 1.10.0 | Events (trips/occasions with budgets, own categories, exports), `/api/keep-alive` |
-| Untagged, on `main` | Household ↔ personal bridge · SSE chat and natural-language quick fill · budget suggestions, recurring detection, receipt uploads · component tests + Playwright · **Household v2** · all-time AI Advisor (`/advisor`) with consent gate · **Pencekeep rebrand** · Privacy/Terms pages · Google Identity Services sign-in · iOS PWA safe-area fixes |
+| 2.0.0 | Household ↔ personal bridge · SSE chat and natural-language quick fill · budget suggestions, recurring detection, receipt uploads · component tests + Playwright · **Household v2** · all-time AI Advisor (`/advisor`) with consent gate · **Pencekeep rebrand** · Privacy/Terms pages · Google Identity Services sign-in · iOS PWA safe-area fixes · recurring entries through one RPC, notification URL from Vault |
 
 ---
 

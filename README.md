@@ -5,7 +5,7 @@
 > **Personal finance management: track expenses, events, household splits, lent & debt, and investments with AI-powered insights.**
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-pencekeep.bustandeen.com-4FA981?style=flat-square)](https://pencekeep.bustandeen.com/)
-[![Version](https://img.shields.io/badge/version-1.10.0-4FA981?style=flat-square)](https://github.com/isttiiak/pencekeep/releases)
+[![Version](https://img.shields.io/badge/version-2.0.0-4FA981?style=flat-square)](https://github.com/isttiiak/pencekeep/releases)
 [![Built with React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript)](https://typescriptlang.org)
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?style=flat-square&logo=supabase)](https://supabase.com)
@@ -52,7 +52,10 @@ Pencekeep is an open-source personal finance app (part of the [Bustandeen](https
 ### 🏠 Household (Shared Expenses & Settlements)
 
 - Create or join shared households via **invite links** or case-insensitive **invite codes**
-- Log shared expenses with equal or custom splits across household members
+- Log shared expenses with equal, weighted or custom splits, receipts and recurring household bills
+- **Owner, admin and member roles**, with payments that count only once the receiver verifies them
+- Payment requests, in-app notifications, an activity log, analytics, and PDF or CSV reports
+- Optional link between shared bills and your personal expenses
 - Compute **minimal settlement transfers** automatically to square up balances and record settlements
 
 ### 🏦 Lent & Debt
@@ -219,7 +222,7 @@ src/
 │   ├── common/         ← CommandPalette, DeleteButton, ConfirmDialog, PaymentMethodPicker, SmartAmountInput, FloatingCalculatorPanel, ToastContainer
 │   ├── events/         ← EventForm
 │   ├── expenses/       ← ExpenseForm, ExpenseCard, QuickAddFAB, CategoryCombobox, CategoryManagerModal
-│   ├── household/      ← BalanceSummary, HouseholdSetup, MembersPanel, SharedExpenseForm, SharedExpenseList, SettleForm
+│   ├── household/      ← BalanceSummary, MembersPanel, PaymentsPanel, SharedExpenseForm, HouseholdAnalyticsTab, ActivityLogPanel, …
 │   ├── investments/    ← InvestmentForm, ReturnForm, InvestmentPaymentForm
 │   ├── layout/         ← AppShell, Sidebar, MobileNav
 │   └── ledger/         ← PersonCard, LedgerSummaryTab, LedgerPaymentLogs
