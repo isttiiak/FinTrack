@@ -1,7 +1,7 @@
 # Household v2: design and invariants
 
-Shared households with roles, verified payments and approvals. Built in migrations `012` and `024` to
-`026`; the table overview is in `AGENTS.md`. Any SQL or UI change to the module must keep everything below true.
+Shared households with roles, verified payments and approvals. Built in migrations `012`, `024` to
+`026` and `028`; the table overview is in `AGENTS.md`. Any SQL or UI change to the module must keep everything below true.
 
 ## Invariants
 
@@ -37,6 +37,9 @@ Every phase and every SQL/UI change must strictly enforce all invariants below:
    - Self-leave is blocked when the member has a non-zero balance or pending settlements.
 9. **Invite Code Security & Safe Placeholder Claiming**
    - Invite codes are validated lowercase (`^[a-z0-9][a-z0-9-]{4,22}[a-z0-9]$`, 6–24 chars), gated to `owner`/`admin` (or members only when `members_can_invite = true`), support `invite_enabled` pause/resume, and allow `owner`/`admin` to unlink misclaimed placeholders.
+   - Only active `member` rows with no account can be listed or claimed, never an `owner` or `admin` row.
+   - A `removed` member can rejoin only after an admin changes the invite code (`households.invite_code_changed_at`). A member who `left` can rejoin with the current code.
+   - Deleting an account sets `user_id` to NULL. Triggers then drop the row to `member` and pass ownership to the longest-standing admin, else the longest-standing member with an account, else close the household.
 10. **Personal Finance Isolation**
     - Existing personal tables (`transactions`, `categories`, `person_ledger`, etc.) keep their `auth.uid() = user_id` RLS untouched.
     - The Personal Expenses bridge only triggers or offers sync for **verified** settlements (never `pending` or `rejected` ones).

@@ -152,7 +152,7 @@ pnpm install
 ### 2. Set up Supabase
 
 1. Create a new Supabase project
-2. Go to **SQL Editor** and run **all** migrations in `supabase/migrations/` in numeric order (`001_initial_schema.sql` through `027_event_audit_fixes.sql`). In `005_schedule_notification_crons.sql`, first replace the project URL with your own, or skip that file if you don't want email notifications
+2. Go to **SQL Editor** and run **all** migrations in `supabase/migrations/` in numeric order (`001_initial_schema.sql` through `028_household_membership_fixes.sql`). In `005_schedule_notification_crons.sql`, first replace the project URL with your own, or skip that file if you don't want email notifications
 3. Copy your project URL and anon key from **Settings → API**
 
 ### 3. Configure environment

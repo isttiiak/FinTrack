@@ -465,7 +465,7 @@ function SettingsBody({
   async function handleRemoveMember(m: HouseholdMember) {
     const ok = await confirm({
       title: `Remove ${m.name}?`,
-      description: 'They will immediately lose access, while historical expenses and verified payments stay intact.',
+      description: 'They will immediately lose access, while historical expenses and verified payments stay intact. To let them back in later, change the invite code and share the new one.',
       itemName: m.name,
       confirmLabel: 'Remove member',
     })

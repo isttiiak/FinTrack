@@ -147,7 +147,7 @@ src/
 └── styles/globals.css   ← CSS variables (design tokens), Tailwind v4 import
 
 supabase/
-├── migrations/          ← 001–027; the next free number is 028
+├── migrations/          ← 001–028; the next free number is 029
 └── functions/notifications/index.ts   ← Deno Edge Function, driven by pg_cron
 ```
 
@@ -591,13 +591,13 @@ ships. Keep this file short; narrative belongs in the history file.
 
 ---
 
-### Household v2 (`012`, rebuilt in `024`–`026`)
+### Household v2 (`012`, rebuilt in `024`–`026`, membership rules in `028`)
 Separate module with membership-based policies: `private.is_household_member()`, `is_household_admin()`,
 `is_household_owner()`, `is_household_active()` (SECURITY DEFINER, so policies don't recurse).
 
 | Table | Notes |
 |---|---|
-| `households` | `currency` (locked after creation), `invite_code` + `invite_enabled`, `status` active/disabled, `members_can_invite`, `who_can_log_for_others`, `monthly_budget` |
+| `households` | `currency` (locked after creation), `invite_code` + `invite_enabled` + `invite_code_changed_at`, `status` active/disabled, `members_can_invite`, `who_can_log_for_others`, `monthly_budget` |
 | `household_members` | `user_id` nullable = name-only placeholder; `role` owner/admin/member; `status` active/left/removed; `default_split_weight` |
 | `shared_expenses`, `shared_expense_splits` | `paid_by` → member; shares must sum to the amount; `grace_until` |
 | `household_settlements` | `status` pending/verified/rejected/cancelled/voided |
@@ -609,7 +609,8 @@ Separate module with membership-based policies: `private.is_household_member()`,
 Rules that must hold (full list in `docs/HOUSEHOLD.md`):
 - **Expenses, settlements, requests and settings are written through RPCs only**, granted to
   `authenticated`, never `anon`. Do not add direct client writes to these tables.
-- Exactly one active owner. A disabled household is read-only for everyone.
+- Exactly one active owner. When an account is deleted, a trigger demotes its member row and passes ownership
+  on, or closes the household. Only `member` placeholders can be claimed. A disabled household is read-only for everyone.
 - Only **verified** settlements change balances; they are never edited, only voided with a reason.
 - Members can edit their own expense for 7 minutes, then need an admin-approved edit request.
 - Leaving or removal keeps the member row, so history stays correct.
