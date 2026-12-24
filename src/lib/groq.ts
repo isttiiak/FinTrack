@@ -72,12 +72,24 @@ export interface GroqMessage {
   content: string
 }
 
+export interface GroqTool {
+  name: string
+  description: string
+  parameters: Record<string, unknown>
+}
+
 export interface GroqRequestOpts {
   maxTokens?: number
   temperature?: number
   signal?: AbortSignal
   history?: GroqMessage[]
   reasoningEffort?: 'low' | 'medium' | 'high'
+  tool?: GroqTool
+  timeoutMs?: number
+  // How long the caller is willing to wait out a rate limit. onWait gets the
+  // wait when it starts and 0 when it ends, so the UI can say what is happening.
+  maxWaitMs?: number
+  onWait?: (ms: number) => void
 }
 
 interface RequestController {
@@ -86,13 +98,13 @@ interface RequestController {
   cleanup: () => void
 }
 
-function createRequestController(externalSignal?: AbortSignal): RequestController {
+function createRequestController(externalSignal?: AbortSignal, timeoutMs = REQUEST_TIMEOUT_MS): RequestController {
   const controller = new AbortController()
   let timedOut = false
   const timer = setTimeout(() => {
     timedOut = true
     controller.abort()
-  }, REQUEST_TIMEOUT_MS)
+  }, timeoutMs)
 
   const onExternalAbort = () => {
     controller.abort(externalSignal?.reason)
@@ -124,7 +136,7 @@ async function requestOnce(
   opts?: GroqRequestOpts,
   stream = false,
 ): Promise<{ res: Response; reqCtrl: RequestController }> {
-  const reqCtrl = createRequestController(opts?.signal)
+  const reqCtrl = createRequestController(opts?.signal, opts?.timeoutMs)
   try {
     const res = await fetch(GROQ_URL, {
       method: 'POST',
@@ -141,6 +153,9 @@ async function requestOnce(
         max_tokens: opts?.maxTokens ?? 700,
         // GPT-OSS spends max_tokens on hidden reasoning first; "low" leaves room for the answer
         ...(model.startsWith('openai/gpt-oss') ? { reasoning_effort: opts?.reasoningEffort ?? 'low' } : {}),
+        ...(opts?.tool
+          ? { tools: [{ type: 'function', function: opts.tool }], tool_choice: 'auto', parallel_tool_calls: false }
+          : {}),
         ...(stream ? { stream: true } : {}),
       }),
     })
@@ -157,6 +172,20 @@ async function requestOnce(
   }
 }
 
+// Groq's rate-limit headers aren't readable from the browser (CORS), but the
+// error text says how long to wait: "Please try again in 1m2.5s"
+export function parseRetryDelayMs(message: string | undefined): number | null {
+  const m = /try again in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)(ms|s))?/i.exec(message ?? '')
+  if (!m || (!m[1] && !m[2] && !m[3])) return null
+  const last = Number(m[3] ?? 0) * (m[4] === 'ms' ? 1 : 1000)
+  return Math.ceil(Number(m[1] ?? 0) * 3_600_000 + Number(m[2] ?? 0) * 60_000 + last)
+}
+
+async function rateLimitDelayMs(res: Response): Promise<number | null> {
+  const body = await res.clone().json().catch(() => undefined)
+  return parseRetryDelayMs((body as { error?: { message?: string } } | undefined)?.error?.message)
+}
+
 async function fetchWithRetry(
   key: string,
   model: string,
@@ -166,16 +195,29 @@ async function fetchWithRetry(
   stream = false,
 ): Promise<{ res: Response; reqCtrl: RequestController }> {
   let attempt = await requestOnce(key, model, system, user, opts, stream)
+  let waitBudget = opts?.maxWaitMs ?? 0
 
   // One retry on rate-limit / transient overload, honoring Retry-After when Groq sends it.
-  if (RETRYABLE_STATUSES.has(attempt.res.status)) {
+  // A caller that allows waiting gets up to three, as the first wait can fall just short.
+  const maxRetries = opts?.maxWaitMs ? 3 : 1
+  for (let retry = 0; retry < maxRetries && RETRYABLE_STATUSES.has(attempt.res.status); retry++) {
     const retryAfterHeader = attempt.res.headers.get('retry-after')
     const retryAfterMs = retryAfterHeader ? Number(retryAfterHeader) * 1000 : NaN
-    const delay = Number.isFinite(retryAfterMs)
+    let delay = Number.isFinite(retryAfterMs)
       ? Math.min(Math.max(retryAfterMs, 0), MAX_RETRY_DELAY_MS)
       : DEFAULT_RETRY_DELAY_MS
+    const asked = attempt.res.status === 429 ? await rateLimitDelayMs(attempt.res) : null
+    const waitOut = asked !== null && asked > delay
+    if (waitOut) {
+      // Retrying sooner than Groq asks can only fail again
+      if (asked > waitBudget) return attempt
+      delay = asked + 500
+      waitBudget -= delay
+      opts?.onWait?.(delay)
+    }
     attempt.reqCtrl.cleanup()
     await sleep(delay)
+    if (waitOut) opts?.onWait?.(0)
     if (opts?.signal?.aborted) {
       throw new DOMException('Aborted', 'AbortError')
     }
@@ -191,7 +233,13 @@ async function handleErrorResponse(res: Response): Promise<never> {
     throw new Error('This AI model is no longer available. Pick a different one in Settings → AI Insights.')
   }
   if (res.status === 429) {
-    throw new Error('Free-tier rate limit hit. Try again in a minute.')
+    const wait = parseRetryDelayMs((body as { error?: { message?: string } } | undefined)?.error?.message)
+    const minutes = Math.ceil((wait ?? 0) / 60_000)
+    throw new Error(
+      minutes > 1
+        ? `You have reached Groq's free limit. Try again in about ${minutes >= 90 ? `${Math.round(minutes / 60)} hours` : `${minutes} minutes`}.`
+        : 'Free-tier rate limit hit. Try again in a minute.',
+    )
   }
   if (res.status === 503) {
     throw new Error('Groq is temporarily overloaded. Try again shortly.')
@@ -256,7 +304,7 @@ export async function groqChat(
   // the "ran out of room" case — an actually-empty answer with a normal
   // finish_reason is a different, probably-not-transient problem.
   if (result.emptyReason === 'length') {
-    const retry = await requestOnce(key, model, system, user, { ...opts, maxTokens: (opts?.maxTokens ?? 700) + 400 }, false)
+    const retry = await fetchWithRetry(key, model, system, user, { ...opts, maxTokens: (opts?.maxTokens ?? 700) + 400 }, false)
     res = retry.res
     reqCtrl = retry.reqCtrl
     try {
@@ -279,6 +327,40 @@ export async function groqChat(
       ? 'The AI ran out of room "thinking" before finishing an answer, even after a retry. Try again, or switch to a smaller/simpler question.'
       : 'No response received from Groq. Try again.',
   )
+}
+
+// Offers the model one function and returns the arguments it chose, or null if
+// it answered without calling it. Only waits out a rate limit if the caller
+// passes maxWaitMs.
+export async function groqToolCall(
+  system: string,
+  user: string,
+  tool: GroqTool,
+  opts?: GroqRequestOpts,
+): Promise<unknown> {
+  const key = getGroqKey()
+  if (!key) throw new Error('No Groq API key.')
+  const send = opts?.maxWaitMs ? fetchWithRetry : requestOnce
+  const request = { temperature: 0, timeoutMs: 12_000, ...opts, tool }
+  let { res, reqCtrl } = await send(key, getGroqModel(), system, user, request)
+  if (res.status === 400) {
+    // Groq answers 400 when the model writes a malformed or cut-off call, which
+    // is usually fine on a second go with more room
+    reqCtrl.cleanup()
+    ;({ res, reqCtrl } = await send(key, getGroqModel(), system, user, {
+      ...request,
+      maxTokens: (opts?.maxTokens ?? 700) + 300,
+    }))
+  }
+  try {
+    if (!res.ok) await handleErrorResponse(res)
+    const data = await res.json()
+    const call = data.choices?.[0]?.message?.tool_calls?.[0]?.function
+    if (call?.name !== tool.name) return null
+    return JSON.parse(call.arguments)
+  } finally {
+    reqCtrl.cleanup()
+  }
 }
 
 type ChatExtractResult = { content: string } | { emptyReason: 'length' | 'other' }
@@ -386,7 +468,7 @@ export async function groqChatStream(
   if ('content' in result) return result.content
 
   if (result.emptyReason === 'length') {
-    const retry = await requestOnce(key, model, system, user, { ...opts, maxTokens: (opts?.maxTokens ?? 700) + 400 }, true)
+    const retry = await fetchWithRetry(key, model, system, user, { ...opts, maxTokens: (opts?.maxTokens ?? 700) + 400 }, true)
     res = retry.res
     reqCtrl = retry.reqCtrl
     try {

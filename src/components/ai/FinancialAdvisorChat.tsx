@@ -36,6 +36,7 @@ import {
 } from '@/lib/advisorSessions'
 import {
   buildAdvisorDossier,
+  DOSSIER_WITH_RECORDS_CHAR_CAP,
   buildAdvisorStarterPrompts,
   buildAdvisorSystemPrompt,
   getAdvisorTransactions,
@@ -51,6 +52,7 @@ import {
 } from '@/lib/aiPrivacy'
 import { getIncludeHousehold, setIncludeHousehold } from '@/lib/aiHouseholdShare'
 import { pushAIPreferences, useAISettingsVersion } from '@/lib/aiKeySync'
+import { lookUpRecords } from '@/lib/aiLookup'
 import { normalizeCurrencySymbols } from '@/lib/aiMoney'
 import { computeFinancialHealth } from '@/lib/financialHealth'
 import {
@@ -283,6 +285,8 @@ export default function FinancialAdvisorChat({
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [streaming, setStreaming] = useState(false)
+  const [lookingUp, setLookingUp] = useState(false)
+  const [waitSeconds, setWaitSeconds] = useState(0)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -408,19 +412,12 @@ export default function FinancialAdvisorChat({
 
     const history: GroqMessage[] = buildChatHistory(baseMsgs)
 
-    const evidence = retrieveQuestionEvidence(q, advisorInput)
     const systemPrompt = buildAdvisorSystemPrompt({
       currency,
       expensesOnly: isExpensesOnly,
       scope,
       focus,
     })
-    const userPayload = [
-      `User question:\n<user_input>${q}</user_input>`,
-      `ALL-TIME FINANCIAL DOSSIER (profile data excluded):\n${bundle.dossier}`,
-      ...(evidence.text ? [`RETRIEVED RECORDS FOR THIS QUESTION:\n${evidence.text}`] : []),
-    ].join('\n\n')
-
     if (appendUser) {
       appendMessage(sessionId, createAdvisorMessage({ role: 'user', text: q, scope, focus }))
     }
@@ -431,6 +428,29 @@ export default function FinancialAdvisorChat({
     abortRef.current = controller
     let started = false
     let raw = ''
+
+    setLookingUp(true)
+    setWaitSeconds(0)
+    const waiting = {
+      signal: controller.signal,
+      maxWaitMs: 60_000,
+      onWait: (ms: number) => {
+        if (!controller.signal.aborted) setWaitSeconds(Math.ceil(ms / 1000))
+      },
+    }
+    const recentQuestions = baseMsgs.filter((m) => m.role === 'user').map((m) => m.text)
+    const found = await lookUpRecords(q, recentQuestions, advisorInput, waiting)
+    const evidence = found ?? retrieveQuestionEvidence(q, advisorInput)
+    const dossier = found ? buildAdvisorDossier(advisorInput, DOSSIER_WITH_RECORDS_CHAR_CAP).dossier : bundle.dossier
+    // Stopped, or another question took over: leave the newer turn's state alone
+    if (controller.signal.aborted) return
+    setLookingUp(false)
+
+    const userPayload = [
+      `Today is ${toISODateString(new Date())}.\nUser question:\n<user_input>${q}</user_input>`,
+      `ALL-TIME FINANCIAL DOSSIER (profile data excluded):\n${dossier}`,
+      ...(evidence.text ? [`RETRIEVED RECORDS FOR THIS QUESTION:\n${evidence.text}`] : []),
+    ].join('\n\n')
     const currencySource = [userPayload, ...history.filter((m) => m.role === 'user').map((m) => m.content)].join('\n')
     const fixCurrency = (text: string) => normalizeCurrencySymbols(text, currencySource, currency)
 
@@ -465,7 +485,8 @@ export default function FinancialAdvisorChat({
             )
           }
         },
-        { maxTokens: 1400, signal: controller.signal, history, reasoningEffort: 'medium' },
+        // Not "low": in live tests it attached percentages to the wrong total
+        { ...waiting, maxTokens: 1400, history, reasoningEffort: 'medium' },
       )
       if (controller.signal.aborted) return
       if (started) {
@@ -1036,7 +1057,9 @@ export default function FinancialAdvisorChat({
               {loading && !streaming && (
                 <div className="aih-msg aih-msg-ai fac-thinking">
                   <span className="aih-spinner" />
-                  <span>Analyzing your full financial picture…</span>
+                  <span>{waitSeconds > 0
+                  ? `Groq's free limit reached. Continuing in about ${waitSeconds} seconds…`
+                  : lookingUp ? 'Looking up your records…' : 'Writing your answer…'}</span>
                 </div>
               )}
               <div ref={endRef} />

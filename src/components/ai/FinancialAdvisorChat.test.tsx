@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import FinancialAdvisorChat from './FinancialAdvisorChat'
 import { ADVISOR_SESSIONS_KEY } from '@/lib/advisorSessions'
 import { grantAIConsent, hasAIConsent } from '@/lib/aiPrivacy'
-import { groqChatStream } from '@/lib/groq'
+import { groqChatStream, groqToolCall } from '@/lib/groq'
 import { useAdvisorStore } from '@/stores/advisorStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useDemoStore } from '@/stores/demoStore'
@@ -23,6 +23,7 @@ vi.mock('@/lib/groq', async (importOriginal) => {
   return {
     ...actual,
     groqChatStream: vi.fn(),
+    groqToolCall: vi.fn(),
   }
 })
 
@@ -117,10 +118,16 @@ describe('FinancialAdvisorChat', () => {
       expect(pre.textContent).toContain('Active scope: Year 2026')
     })
 
+    vi.mocked(groqToolCall).mockResolvedValue({ queries: [{ records: 'spending', group_by: 'category' }] })
+
     // Send via multiline textarea Enter
     const textarea = screen.getByLabelText('Ask AI Financial Advisor')
     await user.type(textarea, 'How are my finances overall?{Enter}')
     expect(await screen.findByText('Your all-time picture looks solid.')).toBeInTheDocument()
+
+    // The answer is written from the looked-up records, which the user can open
+    expect(vi.mocked(groqChatStream).mock.calls[0][1]).toContain('Lookup 1: spending')
+    expect(screen.getByRole('button', { name: /^Matched \d+ records?$/ })).toBeInTheDocument()
 
     // Persisted under localStorage key with auto-derived title
     const stored = JSON.parse(localStorage.getItem(ADVISOR_SESSIONS_KEY) ?? '[]')

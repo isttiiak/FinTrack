@@ -674,6 +674,7 @@ Sheet 6: Ledger Payments
 | 2026-12-24 | Notification jobs read `project_url` from Vault (`029`) | `005` hardcoded the hosted project, so self-hosted copies called it. Released migrations are not edited, so `029` replaces the jobs |
 | 2026-12-25 | A user can keep their Groq key with their account, encrypted in Supabase Vault (031) | Signing out or changing device lost the key, so people stopped using AI. Still BYOK and still no proxy: the key goes back only to its owner's session, and requests go straight to Groq. Opt-in, because existing keys were saved under a "browser only" promise |
 | 2026-12-25 | AI counts the user's share of household expenses as spending | Only a balance was sent before. Shares already logged by the bridge are not added twice, and settlements are left out because the share they pay for is counted. The app's own pages are unchanged, so the AI is told when its total is higher |
+| 2026-12-25 | The AI Advisor looks records up before answering (`lib/aiLookup.ts`) | A summary can't answer exact questions. The model only picks the filters through one Groq tool call; the search and all sums run in the browser on data already loaded, so there is no new server access and it is read-only. If the lookup fails, the old keyword search is used. It costs a second Groq request, so the summary is shorter when records are attached, and a rate limit is waited out (up to 60 s per request) with a message |
 
 ---
 

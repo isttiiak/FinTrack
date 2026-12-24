@@ -3,8 +3,10 @@ import {
   clearGroqKey,
   groqChat,
   groqChatStream,
+  groqToolCall,
   isAIEnabled,
   isAIReady,
+  parseRetryDelayMs,
   testGroqConnection,
 } from '@/lib/groq'
 import { grantAIConsent, revokeAIConsent } from '@/lib/aiPrivacy'
@@ -36,6 +38,84 @@ function makeSseResponse(chunks: string[], status = 200, headers: Record<string,
     headers: { 'Content-Type': 'text/event-stream', ...headers },
   })
 }
+
+describe('groqToolCall', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', makeStorageMock())
+    localStorage.setItem('groq_api_key', 'test-groq-key')
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  const tool = { name: 'find', description: 'd', parameters: { type: 'object' } }
+  const reply = (message: unknown, status = 200) =>
+    vi.fn().mockResolvedValue(new Response(JSON.stringify({ choices: [{ message }] }), { status }))
+
+  it('offers the tool and returns the arguments the model chose', async () => {
+    const fetchMock = reply({ tool_calls: [{ function: { name: 'find', arguments: '{"a":1}' } }] })
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await groqToolCall('s', 'u', tool)).toEqual({ a: 1 })
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string)
+    expect(body.tools[0].function.name).toBe('find')
+    expect(body.parallel_tool_calls).toBe(false)
+  })
+
+  it('returns null when the model answers without the tool', async () => {
+    vi.stubGlobal('fetch', reply({ content: 'NONE' }))
+    expect(await groqToolCall('s', 'u', tool)).toBeNull()
+  })
+
+  it('tries a malformed call once more with extra room', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: 'Failed to call a function' } }), { status: 400 }))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ choices: [{ message: { tool_calls: [{ function: { name: 'find', arguments: '{"a":2}' } }] } }] }),
+      ))
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await groqToolCall('s', 'u', tool, { maxTokens: 600 })).toEqual({ a: 2 })
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body as string).max_tokens).toBe(900)
+  })
+
+  it('waits as long as Groq asks when the caller allows it', async () => {
+    const limited = (wait: string) =>
+      new Response(JSON.stringify({ error: { message: `Rate limit reached. Please try again in ${wait}. Need more?` } }), { status: 429 })
+    vi.useFakeTimers()
+    try {
+      const ok = new Response(
+        JSON.stringify({ choices: [{ message: { tool_calls: [{ function: { name: 'find', arguments: '{}' } }] } }] }),
+      )
+      const fetchMock = vi.fn().mockResolvedValueOnce(limited('19.095s')).mockResolvedValueOnce(ok)
+      vi.stubGlobal('fetch', fetchMock)
+      const onWait = vi.fn()
+      const done = groqToolCall('s', 'u', tool, { maxWaitMs: 60_000, onWait })
+      await vi.advanceTimersByTimeAsync(19_000)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(await done).toEqual({})
+      expect(onWait.mock.calls).toEqual([[19_595], [0]])
+    } finally {
+      vi.useRealTimers()
+    }
+
+    const daily = vi.fn().mockResolvedValue(limited('2h3m1.5s'))
+    vi.stubGlobal('fetch', daily)
+    await expect(groqToolCall('s', 'u', tool, { maxWaitMs: 60_000 })).rejects.toThrow('about 2 hours')
+    expect(daily).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads the wait out of the error text', () => {
+    expect(parseRetryDelayMs('Please try again in 13.2s.')).toBe(13_200)
+    expect(parseRetryDelayMs('Please try again in 1m2.5s.')).toBe(62_500)
+    expect(parseRetryDelayMs('Please try again in 420ms.')).toBe(420)
+    expect(parseRetryDelayMs('Something else')).toBeNull()
+  })
+
+  it('does not retry a rate limit by default', async () => {
+    const fetchMock = reply({}, 429)
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(groqToolCall('s', 'u', tool)).rejects.toThrow()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe('groqChatStream', () => {
   beforeEach(() => {

@@ -568,6 +568,8 @@ pattern in one file is worse than the pattern being imperfect everywhere.
   its context with `sanitizeTextForAI()`
 - AI prompts that can mention money go through `askFinanceAI()` (or `currencyRule()` + `normalizeCurrencySymbols()` when
   streaming), and count spending with `mergeHouseholdShares()`, so event and household spending are included once
+- Advisor record lookups live in `lib/aiLookup.ts`: read-only, sums done in code, names through `personLabels()` and
+  `sanitizeTextForAI()`. Keep optional tool fields free of `enum`: Groq rejects the whole call on a stray value
 - Every `mutateAsync(...)` call site is wrapped in `try/catch` — a rejected mutation otherwise
   leaves the modal stuck open
 - Every page running a query destructures `isError`/`refetch` and renders `ErrorBanner`

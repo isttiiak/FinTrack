@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   buildAdvisorDossier,
+  DOSSIER_WITH_RECORDS_CHAR_CAP,
   buildAdvisorStarterPrompts,
   buildAdvisorSystemPrompt,
   retrieveQuestionEvidence,
@@ -63,6 +64,14 @@ const makeTxn = (over: Partial<Transaction>): Transaction => ({
   category: catFood,
   event: null,
   ...over,
+})
+
+describe('buildAdvisorDossier with looked-up records', () => {
+  it('fits the smaller size and still covers every area', () => {
+    const { dossier } = buildAdvisorDossier(makeFullInput(), DOSSIER_WITH_RECORDS_CHAR_CAP)
+    expect(dossier.length).toBeLessThanOrEqual(DOSSIER_WITH_RECORDS_CHAR_CAP)
+    for (const part of ['OVERVIEW', 'SPENDING SOURCES', 'EVENTS']) expect(dossier).toContain(part)
+  })
 })
 
 function makeFullInput(over: Partial<AdvisorDataInput> = {}): AdvisorDataInput {
