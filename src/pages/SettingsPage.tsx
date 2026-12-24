@@ -29,6 +29,20 @@ import { exportTransactionsExcel, exportTransactionsCSV, exportFullExcel } from 
 import { suggestBudgetsFromHistory } from '@/lib/budgetSuggestions'
 import { isValidIsoDate, prepareCsvImport, txnKey } from '@/lib/csvImport'
 import {
+  CSV_HEADERS,
+  guessMapping,
+  hasSignedAmounts,
+  isTemplateFile,
+  mappingProblem,
+  normalizeCsvRows,
+  tableFromCells,
+  type CsvMapping,
+  type CsvRow,
+} from '@/lib/csvMapping'
+import { buildCategoryIndex, suggestCategory } from '@/lib/categorySuggest'
+import { defaultDateOrder } from '@/lib/flexibleDate'
+import CsvMappingPanel from '@/components/expenses/CsvMappingPanel'
+import {
   isAIKeySynced,
   pushAIPreferences,
   removeKeyFromAccount,
@@ -37,7 +51,7 @@ import {
 } from '@/lib/aiKeySync'
 import { clearLocalUserData, getCurrentMonthRange, toISODateString } from '@/lib/utils'
 import ErrorBanner from '@/components/common/ErrorBanner'
-import { formatCurrency, getActiveCurrencySymbol } from '@/lib/utils'
+import { formatCurrency, getActiveCurrency, getActiveCurrencySymbol } from '@/lib/utils'
 import { fadeUp, staggerContainer, staggerItem } from '@/lib/animations'
 import { cn } from '@/lib/utils'
 import {
@@ -516,7 +530,6 @@ function ExportSection() {
 
 // ── Import Section ────────────────────────────────────────────────────────────
 
-const CSV_HEADERS = ['Date', 'Type', 'Amount', 'Category', 'Description', 'Payment Method', 'Account']
 const TEMPLATE_CSV = [
   [...CSV_HEADERS, 'Event'].join(','),
   '2026-04-01,Expense,500,Food,Lunch at restaurant,Cash,Cash,',
@@ -537,14 +550,14 @@ function ImportSection() {
   const { data: existingTxns = [] } = useExpenses({ from: null, to: null })
 
   const fileRef = useRef<HTMLInputElement>(null)
-  const [preview, setPreview] = useState<Record<string, string>[]>([])
-  const [hasEventColumn, setHasEventColumn] = useState(false)
+  const [table, setTable] = useState<{ headers: string[]; rows: CsvRow[] } | null>(null)
+  // Only for files that aren't in the template's format
+  const [mapping, setMapping] = useState<CsvMapping | null>(null)
   const [fileName, setFileName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [imported, setImported] = useState<number | null>(null)
   const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null)
-  const [duplicateInfo, setDuplicateInfo] = useState<{ duplicates: number; total: number } | null>(null)
   const [skipDuplicates, setSkipDuplicates] = useState(true)
 
   function downloadTemplate() {
@@ -559,191 +572,188 @@ function ImportSection() {
   }
 
   function handleFile(file: File) {
-    setError(null); setImported(null); setPreview([]); setDuplicateInfo(null); setSkipDuplicates(true); setHasEventColumn(false)
+    setError(null); setImported(null); setTable(null); setMapping(null); setSkipDuplicates(true)
     setFileName(file.name)
-    Papa.parse<Record<string, string>>(file, {
-      header: true,
-      skipEmptyLines: true,
+    Papa.parse<string[]>(file, {
+      skipEmptyLines: 'greedy',
       complete: (results) => {
-        const rows = results.data
-        if (rows.length === 0) { setError('No data rows found in the file.'); return }
-        const firstRow = rows[0] ?? {}
-        const missing = CSV_HEADERS.filter((h) => !(h in firstRow))
-        if (missing.length > 0) {
-          setError(`Missing columns: ${missing.join(', ')}. Use the template.`)
-          return
+        const parsed = tableFromCells(results.data)
+        if (parsed.rows.length === 0) { setError('No data rows found in the file.'); return }
+        setTable(parsed)
+        if (!isTemplateFile(parsed.headers)) {
+          setMapping(guessMapping(parsed.headers, parsed.rows, defaultDateOrder(getActiveCurrency())))
         }
-        setHasEventColumn('Event' in firstRow)
-        setPreview(rows.slice(0, 5))
-
-        // Duplicate check against existing data — informational at this
-        // stage; the checkbox this populates decides whether handleImport
-        // actually skips them.
-        const existingKeys = new Set(existingTxns.map((t) => txnKey(t.txn_date, t.amount, t.description)))
-        let total = 0
-        let duplicates = 0
-        for (const r of rows) {
-          const txn_date = r['Date']?.trim() ?? ''
-          const amount = parseFloat(r['Amount']?.replace(/,/g, '') ?? '0') || 0
-          if (!isValidIsoDate(txn_date) || amount <= 0) continue
-          total++
-          if (existingKeys.has(txnKey(txn_date, amount, r['Description']?.trim() || null))) duplicates++
-        }
-        if (duplicates > 0) setDuplicateInfo({ duplicates, total })
       },
-      error: () => setError('Could not parse CSV. Make sure it uses commas as separators.'),
+      error: () => setError('Could not read this file. Make sure it is a CSV.'),
     })
   }
 
-  async function handleImport() {
-    if (!userId || isDemo || preview.length === 0 || !fileName) return
-    setImporting(true); setError(null)
-
-    // Re-parse full file
-    const input = fileRef.current?.files?.[0]
-    if (!input) { setImporting(false); return }
-
-    Papa.parse<Record<string, string>>(input, {
-      header: true,
-      skipEmptyLines: true,
-      complete: async (results) => {
-        try {
-          const rows = results.data
-          // Fetch all user categories (including event-scoped ones) so CSV imports
-          // exported from Pencekeep preserve event category mappings accurately.
-          const { data: dbCategories } = await supabase
-            .from('categories')
-            .select('*')
-            .eq('user_id', userId)
-          const categoriesForImport = (dbCategories && dbCategories.length > 0 ? dbCategories : allCategories) as typeof allCategories
-
-          const {
-            validRows,
-            eventsToCreate,
-            skippedDates,
-            skippedAmounts,
-            skippedDuplicates,
-          } = prepareCsvImport({
-            rows,
-            categories: categoriesForImport,
-            events,
-            existingTxns,
-            skipDuplicates,
-            userId,
-          })
-
-          if (validRows.length === 0) {
-            setError(
-              skippedDates > 0 ? 'No valid rows: all dates must be in YYYY-MM-DD format.'
-              : skippedAmounts > 0 ? 'No valid rows: amounts must be greater than zero.'
-              : skippedDuplicates > 0 ? 'No valid rows: every row already exists in your data.'
-              : 'No valid rows to import.',
-            )
-            setImporting(false)
-            return
-          }
-
-          const createdEventIdByName = new Map<string, string>()
-          const createdEventIds: string[] = []
-          for (const ev of eventsToCreate) {
-            const { data: createdEv, error: evErr } = await supabase
-              .from('events')
-              .insert({
-                user_id: userId,
-                name: ev.name,
-                start_date: ev.start_date,
-                end_date: null,
-                color_hex: ev.color_hex,
-                budget: null,
-                status: 'active',
-                description: null,
-              })
-              .select('id')
-              .single()
-            if (evErr) throw evErr
-            if (createdEv?.id) {
-              createdEventIdByName.set(ev.name.toLowerCase(), createdEv.id)
-              createdEventIds.push(createdEv.id)
-            }
-          }
-
-          const txns = validRows.map(({ pending_event_name, ...row }) => ({
-            ...row,
-            event_id: row.event_id ?? (pending_event_name ? (createdEventIdByName.get(pending_event_name.toLowerCase()) ?? null) : null),
-          }))
-
-          // Batch so a large file can't time out or get rejected as one huge
-          // insert — and so a mid-file failure still keeps whatever landed
-          // before it instead of losing the whole import. select('id') so a
-          // successful import can be undone in one click.
-          const CHUNK_SIZE = 500
-          let insertedCount = 0
-          let dbErrorMessage: string | null = null
-          const insertedIds: string[] = []
-          for (let i = 0; i < txns.length; i += CHUNK_SIZE) {
-            const chunk = txns.slice(i, i + CHUNK_SIZE)
-            setImportProgress({ done: insertedCount, total: txns.length })
-            const { data: inserted, error: dbErr } = await supabase.from('transactions').insert(chunk).select('id')
-            if (dbErr) { dbErrorMessage = dbErr.message; break }
-            insertedCount += chunk.length
-            if (inserted) insertedIds.push(...inserted.map((row: { id: string }) => row.id))
-          }
-          setImportProgress(null)
-
-          if (insertedCount > 0 || createdEventIds.length > 0) {
-            await qc.invalidateQueries({ queryKey: ['expenses'] })
-            await qc.invalidateQueries({ queryKey: ['events'] })
-            if (insertedCount > 0) setImported(insertedCount)
-            if (insertedIds.length > 0 || createdEventIds.length > 0) {
-              const eventNote = createdEventIds.length > 0
-                ? ` and created ${createdEventIds.length} event${createdEventIds.length !== 1 ? 's' : ''}`
-                : ''
-              addToast({
-                type: 'success',
-                message: `${insertedCount} transaction${insertedCount !== 1 ? 's' : ''} imported${eventNote}`,
-                duration: 8000,
-                action: {
-                  label: 'Undo',
-                  onClick: async () => {
-                    if (insertedIds.length > 0) {
-                      await supabase.from('transactions').delete().in('id', insertedIds)
-                    }
-                    if (createdEventIds.length > 0) {
-                      await supabase.from('events').delete().in('id', createdEventIds)
-                    }
-                    qc.invalidateQueries({ queryKey: ['expenses'] })
-                    qc.invalidateQueries({ queryKey: ['events'] })
-                  },
-                },
-              })
-            }
-          }
-
-          const messages: string[] = []
-          if (dbErrorMessage) {
-            messages.push(insertedCount > 0
-              ? `Import stopped after ${insertedCount} of ${txns.length} rows: ${dbErrorMessage}`
-              : `Import failed: ${dbErrorMessage}`)
-          }
-          if (skippedDates > 0) messages.push(`${skippedDates} row${skippedDates !== 1 ? 's' : ''} skipped: invalid date format (use YYYY-MM-DD).`)
-          if (skippedAmounts > 0) messages.push(`${skippedAmounts} row${skippedAmounts !== 1 ? 's' : ''} skipped: amount must be greater than zero.`)
-          if (skippedDuplicates > 0) messages.push(`${skippedDuplicates} row${skippedDuplicates !== 1 ? 's' : ''} skipped: already in your data.`)
-          setError(messages.length > 0 ? messages.join(' ') : null)
-
-          if (!dbErrorMessage) {
-            setPreview([])
-            setFileName(null)
-            setDuplicateInfo(null)
-            if (fileRef.current) fileRef.current.value = ''
-          }
-        } catch (err) {
-          setImportProgress(null)
-          setError(err instanceof Error ? `Import failed: ${err.message}` : 'Import failed. Check your data and try again.')
-        } finally {
-          setImporting(false)
-        }
-      },
+  // Rows in the template's format, whichever kind of file they came from
+  const rows = useMemo(() => {
+    if (!table) return []
+    if (!mapping) return table.rows
+    if (mappingProblem(mapping)) return []
+    const index = buildCategoryIndex(existingTxns)
+    return normalizeCsvRows(table.rows, mapping, (description, type) => {
+      const id = suggestCategory(description, type, allCategories, index)
+      return allCategories.find((c) => c.id === id)?.name ?? null
     })
+  }, [table, mapping, existingTxns, allCategories])
+  const preview = rows.slice(0, 5)
+  const hasEventColumn = Boolean(!mapping && table?.headers.includes('Event'))
+
+  // Likely duplicates of existing entries; the checkbox decides whether
+  // handleImport actually skips them.
+  const duplicateInfo = useMemo(() => {
+    const existingKeys = new Set(existingTxns.map((t) => txnKey(t.txn_date, t.amount, t.description)))
+    let total = 0
+    let duplicates = 0
+    for (const r of rows) {
+      const txn_date = r['Date']?.trim() ?? ''
+      const amount = parseFloat(r['Amount']?.replace(/,/g, '') ?? '0') || 0
+      if (!isValidIsoDate(txn_date) || amount <= 0) continue
+      total++
+      if (existingKeys.has(txnKey(txn_date, amount, r['Description']?.trim() || null))) duplicates++
+    }
+    return duplicates > 0 ? { duplicates, total } : null
+  }, [rows, existingTxns])
+
+  async function handleImport() {
+    if (!userId || isDemo || rows.length === 0) return
+    setImporting(true); setError(null)
+    try {
+      // Fetch all user categories (including event-scoped ones) so CSV imports
+      // exported from Pencekeep preserve event category mappings accurately.
+      const { data: dbCategories } = await supabase
+        .from('categories')
+        .select('*')
+        .eq('user_id', userId)
+      const categoriesForImport = (dbCategories && dbCategories.length > 0 ? dbCategories : allCategories) as typeof allCategories
+
+      const {
+        validRows,
+        eventsToCreate,
+        skippedDates,
+        skippedAmounts,
+        skippedDuplicates,
+      } = prepareCsvImport({
+        rows,
+        categories: categoriesForImport,
+        events,
+        existingTxns,
+        skipDuplicates,
+        userId,
+      })
+
+      if (validRows.length === 0) {
+        setError(
+          skippedDates > 0 ? 'No valid rows: the dates could not be read. Check the date column and its order.'
+          : skippedAmounts > 0 ? 'No valid rows: amounts must be greater than zero.'
+          : skippedDuplicates > 0 ? 'No valid rows: every row already exists in your data.'
+          : 'No valid rows to import.',
+        )
+        setImporting(false)
+        return
+      }
+
+      const createdEventIdByName = new Map<string, string>()
+      const createdEventIds: string[] = []
+      for (const ev of eventsToCreate) {
+        const { data: createdEv, error: evErr } = await supabase
+          .from('events')
+          .insert({
+            user_id: userId,
+            name: ev.name,
+            start_date: ev.start_date,
+            end_date: null,
+            color_hex: ev.color_hex,
+            budget: null,
+            status: 'active',
+            description: null,
+          })
+          .select('id')
+          .single()
+        if (evErr) throw evErr
+        if (createdEv?.id) {
+          createdEventIdByName.set(ev.name.toLowerCase(), createdEv.id)
+          createdEventIds.push(createdEv.id)
+        }
+      }
+
+      const txns = validRows.map(({ pending_event_name, ...row }) => ({
+        ...row,
+        event_id: row.event_id ?? (pending_event_name ? (createdEventIdByName.get(pending_event_name.toLowerCase()) ?? null) : null),
+      }))
+
+      // Batch so a large file can't time out or get rejected as one huge
+      // insert — and so a mid-file failure still keeps whatever landed
+      // before it instead of losing the whole import. select('id') so a
+      // successful import can be undone in one click.
+      const CHUNK_SIZE = 500
+      let insertedCount = 0
+      let dbErrorMessage: string | null = null
+      const insertedIds: string[] = []
+      for (let i = 0; i < txns.length; i += CHUNK_SIZE) {
+        const chunk = txns.slice(i, i + CHUNK_SIZE)
+        setImportProgress({ done: insertedCount, total: txns.length })
+        const { data: inserted, error: dbErr } = await supabase.from('transactions').insert(chunk).select('id')
+        if (dbErr) { dbErrorMessage = dbErr.message; break }
+        insertedCount += chunk.length
+        if (inserted) insertedIds.push(...inserted.map((row: { id: string }) => row.id))
+      }
+      setImportProgress(null)
+
+      if (insertedCount > 0 || createdEventIds.length > 0) {
+        await qc.invalidateQueries({ queryKey: ['expenses'] })
+        await qc.invalidateQueries({ queryKey: ['events'] })
+        if (insertedCount > 0) setImported(insertedCount)
+        if (insertedIds.length > 0 || createdEventIds.length > 0) {
+          const eventNote = createdEventIds.length > 0
+            ? ` and created ${createdEventIds.length} event${createdEventIds.length !== 1 ? 's' : ''}`
+            : ''
+          addToast({
+            type: 'success',
+            message: `${insertedCount} transaction${insertedCount !== 1 ? 's' : ''} imported${eventNote}`,
+            duration: 8000,
+            action: {
+              label: 'Undo',
+              onClick: async () => {
+                if (insertedIds.length > 0) {
+                  await supabase.from('transactions').delete().in('id', insertedIds)
+                }
+                if (createdEventIds.length > 0) {
+                  await supabase.from('events').delete().in('id', createdEventIds)
+                }
+                qc.invalidateQueries({ queryKey: ['expenses'] })
+                qc.invalidateQueries({ queryKey: ['events'] })
+              },
+            },
+          })
+        }
+      }
+
+      const messages: string[] = []
+      if (dbErrorMessage) {
+        messages.push(insertedCount > 0
+          ? `Import stopped after ${insertedCount} of ${txns.length} rows: ${dbErrorMessage}`
+          : `Import failed: ${dbErrorMessage}`)
+      }
+      if (skippedDates > 0) messages.push(`${skippedDates} row${skippedDates !== 1 ? 's' : ''} skipped: the date could not be read.`)
+      if (skippedAmounts > 0) messages.push(`${skippedAmounts} row${skippedAmounts !== 1 ? 's' : ''} skipped: no amount.`)
+      if (skippedDuplicates > 0) messages.push(`${skippedDuplicates} row${skippedDuplicates !== 1 ? 's' : ''} skipped: already in your data.`)
+      setError(messages.length > 0 ? messages.join(' ') : null)
+
+      if (!dbErrorMessage) {
+        setTable(null)
+        setMapping(null)
+        setFileName(null)
+      }
+    } catch (err) {
+      setImportProgress(null)
+      setError(err instanceof Error ? `Import failed: ${err.message}` : 'Import failed. Check your data and try again.')
+    } finally {
+      setImporting(false)
+    }
   }
 
   return (
@@ -752,9 +762,9 @@ function ImportSection() {
         <div>
           <h2 className="settings-section-title"><Upload size={16} /> Import Expenses</h2>
           <p className="settings-section-desc">
-            Import transactions from a CSV file.{' '}
+            Import a CSV file from your bank or another app.{' '}
             <button className="import-template-link" onClick={downloadTemplate}>Download template</button>{' '}
-            to see the required format.
+            if you are typing the rows yourself.
           </p>
         </div>
       </div>
@@ -782,7 +792,7 @@ function ImportSection() {
               type="file"
               accept=".csv"
               style={{ display: 'none' }}
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f) }}
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = '' }}
             />
           </div>
 
@@ -798,9 +808,19 @@ function ImportSection() {
             </motion.div>
           )}
 
+          {table && mapping && (
+            <CsvMappingPanel
+              headers={table.headers}
+              mapping={mapping}
+              showSign={hasSignedAmounts(table.rows, mapping)}
+              onChange={setMapping}
+            />
+          )}
+          {mapping && mappingProblem(mapping) && <p className="import-error">{mappingProblem(mapping)}</p>}
+
           {preview.length > 0 && (
             <div className="import-preview">
-              <div className="import-preview-title">Preview (first {preview.length} rows)</div>
+              <div className="import-preview-title">Preview (first {preview.length} of {rows.length} rows)</div>
               <div className="import-preview-table-wrap">
                 <table className="import-preview-table">
                   <thead>
