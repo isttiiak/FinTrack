@@ -15,7 +15,7 @@ Code comments that cite `TODO.md §x` refer to the older backlogs, now in `archi
       add a unique key on rule and date. `materialize_household_recurring_bills` needs a row lock for the same reason.
 - [ ] **1.3 Self-hosted email jobs call the hosted project.** `005_schedule_notification_crons.sql` hardcodes its URL.
       Read the URL from Vault, as the cron secret already is.
-- [ ] **1.4 Slow test.** `EventForm.test.tsx` types 501 characters one at a time and times out on slower machines.
+- [x] **1.4 Slow test.** `EventForm.test.tsx` types 501 characters one at a time and times out on slower machines.
 - [ ] **1.5 Household cosmetics.** "Mark all read" and the empty-state "Create household" button wrap their icon onto a
       second line.
 

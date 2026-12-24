@@ -77,7 +77,10 @@ describe('EventForm', () => {
     await user.type(screen.getByPlaceholderText(/Cox's Bazar Trip/i), 'Long Notes Event')
     const notesInput = screen.getByPlaceholderText(/Hotel, tickets, group dinner/i)
     notesInput.removeAttribute('maxlength')
-    await user.type(notesInput, 'a'.repeat(501))
+    // Pasted, not typed: 501 separate keystrokes time out on slower machines
+    await user.click(notesInput)
+    await user.paste('a'.repeat(501))
+    expect(notesInput).toHaveValue('a'.repeat(501))
 
     await user.click(screen.getByRole('button', { name: 'Create event' }))
     expect(await screen.findByText('Notes must be 500 characters or less')).toBeInTheDocument()
