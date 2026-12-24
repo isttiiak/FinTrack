@@ -37,28 +37,47 @@ Also open:
 
 ## 3. Build next
 
-In suggested order.
+Planned on 2026-12-25 from a review of the app and its competitors, grouped into releases and in build order.
 
-- [ ] **3.1 Bengali language** ([issue 6](https://github.com/isttiiak/pencekeep/issues/6)): the full interface and the
-      default categories.
-- [ ] **3.2 Account balances and savings goals.** Accounts with opening and running balances, a net-worth card, goals
+### 2.4: easier entry
+
+- [x] **3.1 Category suggestions without AI.** Learn from past entries on the device; ask Groq only when they don't help.
+- [x] **3.2 Repeat and bulk edit.** Repeat an expense in one tap; select several to recategorise or delete.
+- [x] **3.3 Paste a payment message.** Fill the form from a bKash, Nagad or bank SMS without AI.
+- [x] **3.4 CSV import for bank files.** Column mapping, other date formats, debit and credit columns, signed amounts.
+- [x] **3.5 Compress receipts** in the browser before upload.
+
+### 2.5: what you have and what is due
+
+- [ ] **3.6 Due dates on lent and debt**, with overdue labels and a WhatsApp reminder. Needs migration `033`.
+- [ ] **3.7 Reminders for bills and due dates** in the notification bell; add due recurring entries on any page.
+- [ ] **3.8 Account balances and savings goals.** Accounts with opening and running balances, a net-worth card, goals
       with a target and deadline, and reconciliation.
-- [ ] **3.3 Rule-based auto-categories.** "If the description contains X, use category Y". Works without an AI key.
-- [ ] **3.4 Expenses in another currency.** Keep `amount` in the user's currency; store the original currency, amount and
+
+### 2.6: reach
+
+- [ ] **3.9 Bengali language** ([issue 6](https://github.com/isttiiak/pencekeep/issues/6)): the full interface and the
+      default categories.
+
+### Later
+
+- [ ] **3.10 Expenses in another currency.** Keep `amount` in the user's currency; store the original currency, amount and
       rate beside it. Design in `archive/2026-12-roadmap.md`, Phase 6.
-- [ ] **3.5 Money sent home.** Remittance and family support across currencies. Needs 3.4.
-- [ ] **3.6 Offline entry.** Queue expense changes while offline and sync later. Design in the same Phase 6.
+- [ ] **3.11 Money sent home.** Remittance and family support across currencies. Needs 3.10.
+- [ ] **3.12 Offline entry.** Queue expense changes while offline and sync later. Design in the same Phase 6.
+- [ ] **3.13 Zakat calculator.** Needs the balances from 3.8.
+- [ ] **3.14 Bill reminders by email.** Extends 3.7 to when the app is closed. Mind the 100 emails a day limit.
 
 ## 4. Ideas, not scoped
 
+- User-written category rules ("if the description contains X, use Y"), if 3.1 turns out not to be enough
 - Receipt scanning, and a second AI provider. Both were built and reverted on 2026-09-04 because the models weren't
   free; confirm "free, no card" first
 - Web push notifications
-- Bulk edit, delete and recategorise on Expenses
 - Link a debt to the investment it funds
 - Envelope budgeting as an optional mode
 - Shareable monthly PDF statement for personal finances
 - In-app backup reminder
 - Light theme
-- Compress receipts in the browser, staggered digests (see [SCALING.md](SCALING.md))
+- Staggered digests (see [SCALING.md](SCALING.md))
 - Full-text search, only once histories get very large

@@ -36,7 +36,7 @@ Reference sheet for our future selves: what the current **$0/month stack** gives
 ### 3. Supabase Storage & Egress — **1 GB storage · 5 GB/mo egress**
 
 - **Symptom:** Receipt image uploads fill 1 GB fast if users upload raw 4–8 MB phone photos.
-- **Free fix:** Compress receipts client-side to WebP/JPEG (e.g., max 1600px, ~150–300 KB) and enforce a strict max upload size; keep `Cache-Control` headers long on immutable receipt URLs.
+- **Free fix:** Done: receipts are compressed in the browser to WebP/JPEG (max 1600px, `lib/imageCompress.ts`). Next, keep `Cache-Control` headers long on immutable receipt URLs.
 - **Paid upgrade:** **Supabase Pro** ($25/mo → 100 GB storage, 250 GB egress) or move receipts to **Cloudflare R2** (10 GB free, $0 egress).
 
 ### 4. Supabase Database Size & Backups — **500 MB · No Daily Backups**
@@ -70,6 +70,6 @@ Reference sheet for our future selves: what the current **$0/month stack** gives
 
 ## 4. Recommended Upgrade Milestones
 
-- **0–50 active users:** Stay on **$0/mo**; client-side receipt compression (Resend SMTP is already set up).
+- **0–50 active users:** Stay on **$0/mo**; receipt compression and Resend SMTP are already set up.
 - **50–300 active users:** Still **$0/mo** if digest emails are staggered across days; add scheduled `pg_dump` backup.
 - **300+ active users (or serious financial data trust):** Upgrade **Supabase Pro ($25/mo)** first (backups + no pause + 100 GB storage + 250 GB egress), then **Resend Pro ($20/mo)** or **SES** when email volume passes 100/day.

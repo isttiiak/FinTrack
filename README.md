@@ -32,12 +32,14 @@ Pencekeep is an open-source personal finance app (part of the [Bustandeen](https
 - Add, edit, and delete transactions (`Expense` / `Income`) with quick-add FAB and undo toasts
 - **Tracking Mode:** switch between **Both income & expenses** and **Expenses only** in Settings (hides income entry, summaries, and charts app-wide for students or expense-only budgets)
 - Smart category system with main groups and sub-categories
-- **AI-powered category suggestion:** type a description, and Groq auto-suggests the category
+- **Category suggestions:** learned from your own past entries, on your device and without AI; Groq fills in when they don't help
+- **Paste a payment SMS:** a bKash, Nagad or bank message fills the form, read entirely on your device
+- **Repeat and bulk edit:** add an entry again in one tap, or select several to recategorise or delete (with Undo)
 - Search, filter by category, type, payment method, event tag, and month
 - **Budget limits & Budget Rollover:** per-category monthly spending caps (amber at 80%, red at 100%) with optional rollover carrying last month's unspent amount forward one month
 - **Recurring Rules:** schedule Weekly / Monthly / Yearly bills and income, auto-materialize due occurrences on Dashboard open (with Undo), and preview upcoming bills this month
 - No-spend streak tracker with calendar heatmap
-- CSV import with column preview, duplicate detection, and Supabase bulk insert
+- CSV import for bank files: column matching, day-first or month-first dates, separate debit and credit columns, category suggestions, duplicate detection
 - Export to Excel (multi-sheet full backup including Transactions with `Event`, Events, Budgets, Recurring Rules, Ledger, Persons, and Investments) or CSV
 - **Inline expression amount field:** type `60*4` directly into the Amount field and it evaluates live as you type
 - **Floating calculator:** a global, draggable calculator reachable from every page, with copy-to-clipboard
