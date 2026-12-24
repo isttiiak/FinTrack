@@ -1,33 +1,42 @@
-# Environment — never commit real keys
+# Secrets: never commit real keys
+.env
 .env.local
 .env.*.local
 
-# Project-specific exclusions
-RAWDATA/
-CLAUDE.md
+# Maintainer's private notes, logins and open security work.
+# To move machines, copy this folder and .env.local. Everything else comes from git.
+private/
 
-# Vite / build
+# Claude Code: shared settings and skills are public; per-machine state is not
+.claude/*
+!.claude/skills/
+!.claude/settings.json
+!.claude/launch.json
+CLAUDE.local.md
+
+# Supabase CLI state: contains the project ref and connection string
+supabase/.temp/
+supabase/.branches/
+
+# Dependencies and build output
+node_modules/
 dist/
 dist-ssr/
-
-# TypeScript incremental build cache — machine-specific, regenerated every build
 *.tsbuildinfo
+.pnpmfile.cjs
 
-# Node
-node_modules/
+# Tests
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
 
 # Logs
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
 
-# OS
+# OS and editors
 .DS_Store
 Thumbs.db
-
-# IDE
 .vscode/
 .idea/
 *.suo
@@ -35,27 +44,3 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
-
-# pnpm
-.pnpmfile.cjs
-
-# Audit backlog — documents unpatched security issues on a live deployment.
-# Un-ignore once TODO.md section 2 (Security) is resolved.
-TODO.md
-ROADMAP_TODO.md
-HOUSEHOLD_V2_TODO.md
-
-# Supabase CLI scratch files — leak project ref + pooler connection string
-supabase/.temp/
-
-# Claude Code tooling and generated docs — kept local only, by explicit choice:
-# no AI-tooling footprint in the public repo. Skills/settings/history still work
-# locally on this machine; carry them over by hand if you ever work from another one.
-.claude/
-docs/
-
-# Playwright
-/test-results/
-/playwright-report/
-/blob-report/
-/playwright/.cache/

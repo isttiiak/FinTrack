@@ -1,0 +1,5 @@
+# Loaded into every AI session: padding the tables would only add tokens
+AGENTS.md
+CLAUDE.md
+.claude/
+docs/

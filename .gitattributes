@@ -1,0 +1,8 @@
+# LF everywhere, so Mac, Windows and Linux clones agree
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.jpg binary
+*.webp binary
+*.woff2 binary

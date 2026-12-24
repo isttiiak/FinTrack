@@ -2,10 +2,10 @@
 
 ## Supported Versions
 
-| Version | Supported |
-| ------- | --------- |
-| 1.8.x   | Yes       |
-| < 1.8   | No        |
+| Version                   | Supported |
+| ------------------------- | --------- |
+| Latest release and `main` | Yes       |
+| Older releases            | No        |
 
 ## Reporting a Vulnerability
 

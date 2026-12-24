@@ -35,7 +35,7 @@ Pencekeep is an open-source personal finance app (part of the [Bustandeen](https
 - **AI-powered category suggestion:** type a description, and Groq auto-suggests the category
 - Search, filter by category, type, payment method, event tag, and month
 - **Budget limits & Budget Rollover:** per-category monthly spending caps (amber at 80%, red at 100%) with optional rollover carrying last month's unspent amount forward one month
-- **Recurring Rules:** schedule Daily / Weekly / Monthly / Yearly bills and income, auto-materialize due occurrences on Dashboard open (with Undo), and preview upcoming bills this month
+- **Recurring Rules:** schedule Weekly / Monthly / Yearly bills and income, auto-materialize due occurrences on Dashboard open (with Undo), and preview upcoming bills this month
 - No-spend streak tracker with calendar heatmap
 - CSV import with column preview, duplicate detection, and Supabase bulk insert
 - Export to Excel (multi-sheet full backup including Transactions with `Event`, Events, Budgets, Recurring Rules, Ledger, Persons, and Investments) or CSV
@@ -152,7 +152,7 @@ pnpm install
 ### 2. Set up Supabase
 
 1. Create a new Supabase project
-2. Go to **SQL Editor** and run **all** migrations in `supabase/migrations/` in numeric order (`001_initial_schema.sql` through `027_event_audit_fixes.sql`)
+2. Go to **SQL Editor** and run **all** migrations in `supabase/migrations/` in numeric order (`001_initial_schema.sql` through `027_event_audit_fixes.sql`). In `005_schedule_notification_crons.sql`, first replace the project URL with your own, or skip that file if you don't want email notifications
 3. Copy your project URL and anon key from **Settings → API**
 
 ### 3. Configure environment
@@ -173,7 +173,7 @@ Optional environment variables:
 - `VITE_GOOGLE_CLIENT_ID`: public Google Identity Services Web Client ID. When set, Google Sign-In uses `signInWithIdToken` so Google's sign-in prompt shows your own domain instead of `*.supabase.co` (falls back to standard Supabase OAuth when omitted).
 - `CRON_SECRET`: Vercel server-only secret if you schedule an external cron (such as cron-job.org) to hit `GET /api/keep-alive` with `Authorization: Bearer <CRON_SECRET>` to keep a free-tier Supabase database from pausing after 7 days of inactivity.
 
-See [SCALING_AND_LIMITS.md](SCALING_AND_LIMITS.md) for current free-tier limits and recommended upgrade paths as usage grows.
+See [docs/SCALING.md](docs/SCALING.md) for current free-tier limits and recommended upgrade paths as usage grows.
 
 ### 4. Run locally
 
@@ -319,6 +319,16 @@ All tables have **Row Level Security**, so users can only access their own or sh
 3. Make your changes (TypeScript strict, `.tsx`/`.ts` only)
 4. Run `pnpm test && pnpm lint && pnpm build` to verify tests, linting, and build pass cleanly
 5. Open a PR
+
+Open work is listed in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+### Working with AI coding tools
+
+The project's AI setup is part of the repo, so your assistant starts with the same rules the maintainer's does:
+
+- [`AGENTS.md`](AGENTS.md): architecture, database schema, design system and working rules. Tools that support `AGENTS.md`, such as Antigravity, read it automatically; Claude Code loads it through `CLAUDE.md`.
+- [`.claude/skills/`](.claude/skills): step-by-step workflows (`verify`, `phase`, `migrate`, `wrap`). Claude Code runs them as commands; with any other tool, point it at the file.
+- [`docs/`](docs): roadmap, household design, scaling limits, and the history behind past decisions.
 
 ### Code conventions
 
