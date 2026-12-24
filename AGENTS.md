@@ -53,7 +53,7 @@ silently loses users' saved settings.
 
 ## Build Status
 
-Phases 1–7 shipped, then feature releases up to **v2.0.0**. Detail up to v1.8.x is in `docs/HISTORY.md`; after that, use `git log` and `docs/archive/`.
+Phases 1–7 shipped, then feature releases up to **v2.0.1**. Detail up to v1.8.x is in `docs/HISTORY.md`; after that, use `git log` and `docs/archive/`.
 
 | Phase | Shipped | What |
 |---|---|---|
