@@ -35,6 +35,12 @@ export function isRecoveryHash(hash: string): boolean {
   return hash.includes('type=recovery')
 }
 
+// Our auth emails link to this app with ?token_hash=…, so the link is on the
+// app's own domain, and the page exchanges it for a session.
+export function getEmailLinkToken(search: string): string | null {
+  return new URLSearchParams(search).get('token_hash') || null
+}
+
 export function getAuthenticatedRedirectTarget(options: {
   pathname: string
   hash: string

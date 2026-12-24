@@ -27,6 +27,7 @@ const LoginPage            = lazyRouteComponent(() => import('@/pages/auth/Login
 const SignupPage           = lazyRouteComponent(() => import('@/pages/auth/SignupPage'))
 const ForgotPasswordPage   = lazyRouteComponent(() => import('@/pages/auth/ForgotPasswordPage'))
 const ResetPasswordPage    = lazyRouteComponent(() => import('@/pages/auth/ResetPasswordPage'))
+const ConfirmEmailPage     = lazyRouteComponent(() => import('@/pages/auth/ConfirmEmailPage'))
 const DashboardPage        = lazyRouteComponent(() => import('@/pages/DashboardPage'))
 const ExpensesPage         = lazyRouteComponent(() => import('@/pages/ExpensesPage'))
 const EventsPage           = lazyRouteComponent(() => import('@/pages/EventsPage'))
@@ -451,6 +452,12 @@ const resetPasswordRoute = createRoute({
   component: ResetPasswordPage,
 })
 
+const confirmEmailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/confirm',
+  component: ConfirmEmailPage,
+})
+
 // ── Protected layout route ────────────────────────
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -495,6 +502,7 @@ const routeTree = rootRoute.addChildren([
   signupRoute,
   forgotPasswordRoute,
   resetPasswordRoute,
+  confirmEmailRoute,
   appRoute.addChildren([
     dashboardRoute,
     expensesRoute,

@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import { fadeUp, scaleIn } from '@/lib/animations'
+import { getEmailLinkToken } from '@/lib/authRouting'
 import { cn } from '@/lib/utils'
 import { Logo } from '@/components/common/Logo'
 import './ResetPasswordPage.css'
@@ -33,6 +34,10 @@ const PASSWORD_RULES = [
 export default function ResetPasswordPage() {
   const navigate = useNavigate()
   const session = useAuthStore((s) => s.session)
+  // From the emailed link; spent on submit so a mail scanner opening the link
+  // can't use it up. Older emails carry a session in the URL hash instead.
+  const [token, setToken] = useState(() => getEmailLinkToken(window.location.search))
+  const [linkFailed, setLinkFailed] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -48,6 +53,15 @@ export default function ResetPasswordPage() {
   async function onSubmit(data: ResetForm) {
     setLoading(true)
     setError(null)
+    if (token) {
+      const { error: linkErr } = await supabase.auth.verifyOtp({ token_hash: token, type: 'recovery' })
+      if (linkErr) {
+        setLinkFailed(true)
+        setLoading(false)
+        return
+      }
+      setToken(null)
+    }
     const { error: err } = await supabase.auth.updateUser({ password: data.password })
     if (err) {
       setError(err.message)
@@ -60,7 +74,7 @@ export default function ResetPasswordPage() {
   }
 
   // No recovery session found — link is invalid, already used, or expired
-  const invalidLink = !session && !done
+  const invalidLink = !done && (linkFailed || (!session && !token))
 
   return (
     <div className="auth-shell">
