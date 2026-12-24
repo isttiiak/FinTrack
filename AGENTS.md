@@ -145,7 +145,8 @@ src/
 └── styles/globals.css   ← CSS variables (design tokens), Tailwind v4 import
 
 supabase/
-├── migrations/          ← 001–029; the next free number is 030
+├── migrations/          ← 001–030; the next free number is 031
+├── templates/           ← auth emails, pasted into the Supabase dashboard; links go to /reset-password and /confirm
 └── functions/notifications/index.ts   ← Deno Edge Function, driven by pg_cron
 ```
 

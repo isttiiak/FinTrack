@@ -800,7 +800,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
       ? normalizeInviteCode(inviteCode)
       : generateRandomInviteCode()
     if (!isValidInviteCode(code)) {
-      throw new Error('Invite code must be 6-24 lowercase letters, numbers, or hyphens')
+      throw new Error('Invite code must be 8-24 lowercase letters, numbers, or hyphens')
     }
     set((s) => {
       const target = s.households[householdId]

@@ -36,7 +36,7 @@ Every phase and every SQL/UI change must strictly enforce all invariants below:
    - `private.is_household_member(hid)` requires `status = 'active'`, immediately revoking access on leave/removal while preserving historical splits and settlements.
    - Self-leave is blocked when the member has a non-zero balance or pending settlements.
 9. **Invite Code Security & Safe Placeholder Claiming**
-   - Invite codes are validated lowercase (`^[a-z0-9][a-z0-9-]{4,22}[a-z0-9]$`, 6–24 chars), gated to `owner`/`admin` (or members only when `members_can_invite = true`), support `invite_enabled` pause/resume, and allow `owner`/`admin` to unlink misclaimed placeholders.
+   - Invite codes are validated lowercase (`^[a-z0-9][a-z0-9-]{6,22}[a-z0-9]$`, 8–24 chars since `030`; older 6–7 char codes keep working), limited to 10 wrong tries per account per hour, gated to `owner`/`admin` (or members only when `members_can_invite = true`), support `invite_enabled` pause/resume, and allow `owner`/`admin` to unlink misclaimed placeholders.
    - Only active `member` rows with no account can be listed or claimed, never an `owner` or `admin` row.
    - A `removed` member can rejoin only after an admin changes the invite code (`households.invite_code_changed_at`). A member who `left` can rejoin with the current code.
    - Deleting an account sets `user_id` to NULL. Triggers then drop the row to `member` and pass ownership to the longest-standing admin, else the longest-standing member with an account, else close the household.

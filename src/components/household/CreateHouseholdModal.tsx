@@ -37,7 +37,7 @@ export default function CreateHouseholdModal({ onClose, onCreated }: CreateHouse
   let error = ''
   if (!name.trim()) error = 'Enter a household name'
   else if (codeMode === 'custom' && !normalizedCustom) error = 'Enter a custom invite code or switch to Auto-generated'
-  else if (codeMode === 'custom' && !customValid) error = 'Custom code must be 6–24 characters (a–z, 0–9, hyphens; cannot start/end with a hyphen)'
+  else if (codeMode === 'custom' && !customValid) error = 'Custom code must be 8–24 characters (a–z, 0–9, hyphens; cannot start/end with a hyphen)'
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -186,7 +186,7 @@ export default function CreateHouseholdModal({ onClose, onCreated }: CreateHouse
                 />
                 {customCodeRaw.trim() && (
                   <p className={`hh-note ${customValid ? 'hh-pos' : 'hh-neg'}`}>
-                    Code: <code>{normalizedCustom || '-'}</code> ({customValid ? 'valid' : '6–24 lowercase letters, digits, or hyphens'})
+                    Code: <code>{normalizedCustom || '-'}</code> ({customValid ? 'valid' : '8–24 lowercase letters, digits, or hyphens'})
                   </p>
                 )}
               </>

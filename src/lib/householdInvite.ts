@@ -5,7 +5,9 @@
 
 const LS_PENDING = 'fintrack_pending_invite'
 
-export const INVITE_CODE_REGEX = /^[a-z0-9][a-z0-9-]{4,22}[a-z0-9]$/
+// For codes being chosen now. Older 6 and 7 character codes still work for
+// joining, so never validate a code someone was given with this.
+export const INVITE_CODE_REGEX = /^[a-z0-9][a-z0-9-]{6,22}[a-z0-9]$/
 
 // Invite codes are lowercase alphanumeric (plus hyphens for custom codes).
 // Accepts a pasted invite link too, and forgives the capital first letter

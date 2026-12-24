@@ -389,6 +389,16 @@ export function useCreateHousehold() {
   )
 }
 
+// Since migration 030 a wrong code comes back as { error } instead of an
+// exception, because raising would undo the server's record of the attempt.
+// join_household answered with a bare id before that.
+function readInviteResult<T>(data: unknown, key: keyof T & string): T {
+  if (typeof data === 'string') return { [key]: data } as T
+  const result = data as (T & { error?: string }) | null
+  if (!result || result.error) throw new Error(result?.error ?? 'That invite code is not valid')
+  return result
+}
+
 export function useJoinHousehold() {
   return useMutationBase(
     async (v: { code: string; memberId?: string | null }) => {
@@ -397,7 +407,7 @@ export function useJoinHousehold() {
         p_member_id: v.memberId ?? null,
       })
       if (error) throw error
-      return data as string
+      return readInviteResult<{ household_id: string }>(data, 'household_id').household_id
     },
     'Joined household',
   )
@@ -415,7 +425,7 @@ export async function lookupInvite(code: string): Promise<InviteLookupResult> {
     p_invite_code: normalizeInviteCode(code),
   })
   if (error) throw error
-  return data as InviteLookupResult
+  return readInviteResult<InviteLookupResult>(data, 'name')
 }
 
 export interface HouseholdInviteDetails {

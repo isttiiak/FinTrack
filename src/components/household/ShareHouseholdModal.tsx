@@ -68,7 +68,7 @@ export default function ShareHouseholdModal({
   const qr = useMemo(() => {
     try {
       const matrix = generateQrMatrix(link)
-      return qrMatrixToSvgPath(matrix, 2)
+      return qrMatrixToSvgPath(matrix)
     } catch {
       return null
     }
@@ -253,7 +253,7 @@ export default function ShareHouseholdModal({
                         </button>
                       </div>
                       <span className={`hh-note ${draftValid ? '' : 'hh-neg'}`}>
-                        Preview: <code>{normalizedDraft || '-'}</code> (6–24 lowercase letters, numbers, or hyphens)
+                        Preview: <code>{normalizedDraft || '-'}</code> (8–24 lowercase letters, numbers, or hyphens)
                       </span>
                     </form>
                   )}

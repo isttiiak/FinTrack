@@ -26,17 +26,17 @@ describe('normalizeInviteCode', () => {
 })
 
 describe('isValidInviteCode', () => {
-  it('accepts 6-24 char lowercase alphanumeric & hyphenated codes', () => {
+  it('accepts 8-24 char lowercase alphanumeric & hyphenated codes', () => {
     expect(isValidInviteCode('flat-4b-dhaka')).toBe(true)
-    expect(isValidInviteCode('a1b2c3')).toBe(true)
+    expect(isValidInviteCode('a1b2c3d4')).toBe(true)
     expect(isValidInviteCode('a1b2c3d4e5f6a1b2c3d4e5f6')).toBe(true)
   })
 
   it('rejects too short, too long, uppercase, or edge-hyphen codes', () => {
-    expect(isValidInviteCode('short')).toBe(false)
+    expect(isValidInviteCode('flat-4b')).toBe(false)
     expect(isValidInviteCode('a'.repeat(25))).toBe(false)
     expect(isValidInviteCode('Flat-4B')).toBe(false)
-    expect(isValidInviteCode('-flat4b')).toBe(false)
-    expect(isValidInviteCode('flat4b-')).toBe(false)
+    expect(isValidInviteCode('-flat-4bx')).toBe(false)
+    expect(isValidInviteCode('flat-4bx-')).toBe(false)
   })
 })
