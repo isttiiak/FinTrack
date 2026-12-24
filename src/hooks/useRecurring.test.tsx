@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useAuthStore } from '@/stores/authStore'
-import { useMaterializeRecurring } from './useRecurring'
+import { useAutoMaterializeRecurring, useMaterializeRecurring } from './useRecurring'
 
 interface Rule { id: string; user_id: string; is_active: boolean; last_materialized_date: string | null; [key: string]: unknown }
 interface RpcItem { rule_id: string; last_date: string | null; dates: string[] }
@@ -123,5 +123,23 @@ describe('useMaterializeRecurring', () => {
     db.failDelete = true
     await expect(result!.undo()).rejects.toThrow()
     expect(db.transactions).toHaveLength(2)
+  })
+})
+
+describe('useAutoMaterializeRecurring', () => {
+  it('adds due entries once per day, however often the app comes back to the front', async () => {
+    vi.setSystemTime(new Date(2026, 9, 6))
+    const qc = new QueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    db.rules = [{ id: 'auto', user_id: 'u1', is_active: true, last_materialized_date: '2026-10-05', cadence: 'Weekly', start_date: '2026-10-05', end_date: null }]
+    db.transactions = []
+    renderHook(() => useAutoMaterializeRecurring(), { wrapper })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(db.transactions).toEqual([])
+
+    vi.setSystemTime(new Date(2026, 9, 12))
+    document.dispatchEvent(new Event('visibilitychange'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(db.transactions.map((t) => t.txn_date)).toEqual(['2026-10-12']))
   })
 })

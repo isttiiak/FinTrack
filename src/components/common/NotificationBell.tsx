@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from '@tanstack/react-router'
-import { Bell, CheckCheck, X } from 'lucide-react'
+import { Bell, CalendarClock, CheckCheck, X } from 'lucide-react'
 import { useMarkNotificationsRead, useNotifications } from '@/hooks/useNotifications'
 import {
   countActionNeededNotifications,
@@ -10,6 +10,8 @@ import {
   isActionNeededNotification,
   type NotificationTab,
 } from '@/lib/notifications'
+import { useReminders } from '@/hooks/useReminders'
+import type { Reminder } from '@/lib/reminders'
 import { cn, relativeTime } from '@/lib/utils'
 import { useUIStore } from '@/stores/uiStore'
 import type { AppNotification } from '@/types/notification.types'
@@ -28,6 +30,8 @@ export default function NotificationBell({
   const setSidebarOpen = useUIStore((s) => s.setSidebarOpen)
   const { data: notifications = [] } = useNotifications()
   const { mutate: markRead, isPending: marking } = useMarkNotificationsRead()
+
+  const { reminders, unseenCount, markSeen } = useReminders()
 
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<NotificationTab>('all')
@@ -69,7 +73,20 @@ export default function NotificationBell({
     }
   }
 
-  const badgeLabel = unreadCount > 99 ? '99+' : String(unreadCount)
+  function handleOpen() {
+    setOpen(true)
+    if (unseenCount > 0) markSeen()
+  }
+
+  function handleSelectReminder(r: Reminder) {
+    setOpen(false)
+    setSidebarOpen(false)
+    if (r.personId) navigate({ to: '/ledger/$personId', params: { personId: r.personId } })
+    else navigate({ to: '/settings/recurring' })
+  }
+
+  const badgeCount = unreadCount + unseenCount
+  const badgeLabel = badgeCount > 99 ? '99+' : String(badgeCount)
 
   return (
     <>
@@ -77,23 +94,23 @@ export default function NotificationBell({
         <button
           type="button"
           className={cn('sidebar-nav-item sidebar-nav-item-btn', open && 'calc-toggle-btn-active', className)}
-          onClick={() => setOpen(true)}
-          aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+          onClick={handleOpen}
+          aria-label={badgeCount > 0 ? `Notifications (${badgeCount} unread)` : 'Notifications'}
         >
           <Bell size={18} />
           <span>Notifications</span>
-          {unreadCount > 0 && <span className="notif-sidebar-pill">{badgeLabel}</span>}
+          {badgeCount > 0 && <span className="notif-sidebar-pill">{badgeLabel}</span>}
         </button>
       ) : (
         <button
           type="button"
           className={cn('topbar-calc-btn notif-topbar-btn', open && 'calc-toggle-btn-active', className)}
-          onClick={() => setOpen(true)}
-          aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+          onClick={handleOpen}
+          aria-label={badgeCount > 0 ? `Notifications (${badgeCount} unread)` : 'Notifications'}
           title="Notifications"
         >
           <Bell size={19} />
-          {unreadCount > 0 && <span className="notif-dot-badge">{badgeLabel}</span>}
+          {badgeCount > 0 && <span className="notif-dot-badge">{badgeLabel}</span>}
         </button>
       )}
 
@@ -158,7 +175,18 @@ export default function NotificationBell({
               </div>
 
               <div className="notif-list">
-                {visibleList.length === 0 ? (
+                {reminders.length > 0 && (
+                  <section className="notif-reminders" aria-label="Coming up">
+                    <h3 className="notif-reminders-title"><CalendarClock size={13} /> Coming up</h3>
+                    {reminders.map((r) => (
+                      <button key={r.id} type="button" className="notif-reminder" onClick={() => handleSelectReminder(r)}>
+                        <span className="notif-reminder-name">{r.title}</span>
+                        <span className={cn('notif-reminder-detail', r.overdue && 'notif-reminder-overdue')}>{r.detail}</span>
+                      </button>
+                    ))}
+                  </section>
+                )}
+                {visibleList.length === 0 ? (reminders.length > 0 ? null : (
                   <div className="notif-empty">
                     <Bell size={26} style={{ opacity: 0.45 }} />
                     <span>
@@ -167,7 +195,7 @@ export default function NotificationBell({
                         : 'No notifications yet.'}
                     </span>
                   </div>
-                ) : (
+                )) : (
                   visibleList.map((n) => {
                     const needsAction = isActionNeededNotification(n)
                     return (

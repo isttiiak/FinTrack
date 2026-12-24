@@ -1,5 +1,5 @@
 import TrendArrow from '@/components/common/TrendArrow'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { motion } from 'framer-motion'
 import {
@@ -12,7 +12,7 @@ import { useExpenses } from '@/hooks/useExpenses'
 import { useEvents } from '@/hooks/useEvents'
 import { usePersons } from '@/hooks/useLedger'
 import { useNoSpendStreak } from '@/hooks/useNoSpendStreak'
-import { useRecurringRules, useMaterializeRecurring } from '@/hooks/useRecurring'
+import { useRecurringRules } from '@/hooks/useRecurring'
 import {
   computeEventSummary,
   formatEventDateRange,
@@ -21,7 +21,6 @@ import {
 } from '@/lib/events'
 import { generateOccurrences } from '@/lib/recurring'
 import { useAuthStore } from '@/stores/authStore'
-import { useUIStore } from '@/stores/uiStore'
 import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
 import MonthPicker from '@/components/common/MonthPicker'
 import ErrorBanner from '@/components/common/ErrorBanner'
@@ -82,36 +81,6 @@ export default function DashboardPage() {
   const queries = [allTxnsQ, eventTxnsQ, thisTxnsQ, lastTxnsQ, yearTxnsQ, personsQ, recurringRulesQ, eventsQ]
   const hasError = queries.some((q) => q.isError)
   const retryAll = () => queries.forEach((q) => q.refetch())
-
-  // Materialize any due recurring transactions once per app open. Guarded
-  // with a ref (not just an empty dep array) because StrictMode's dev-only
-  // double-invoke would otherwise race two materialize() calls against the
-  // same last_materialized_date and double-insert. materialize() itself
-  // no-ops in demo mode and when nothing is due, so this is cheap even when
-  // there's nothing to do.
-  const { materialize } = useMaterializeRecurring()
-  const addToast = useUIStore((s) => s.addToast)
-  const materializedRef = useRef(false)
-  useEffect(() => {
-    if (materializedRef.current) return
-    materializedRef.current = true
-    materialize().then((result) => {
-      if (!result) return
-      addToast({
-        type: 'success',
-        message: `${result.count} recurring transaction${result.count !== 1 ? 's' : ''} added`,
-        duration: 6000,
-        action: {
-          label: 'Undo',
-          onClick: () => {
-            result.undo().catch(() => addToast({ type: 'error', message: "Couldn't undo. Delete the entries from Expenses instead." }))
-          },
-        },
-      })
-    }).catch(() => {
-      addToast({ type: 'error', message: "Couldn't add your due recurring transactions. We'll try again next time you open the Dashboard." })
-    })
-  }, [materialize, addToast])
 
   const streak = useNoSpendStreak(allTxns)
 

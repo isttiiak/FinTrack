@@ -49,8 +49,8 @@ Planned on 2026-12-25 from a review of the app and its competitors, grouped into
 
 ### 2.5: what you have and what is due
 
-- [ ] **3.6 Due dates on lent and debt**, with overdue labels and a WhatsApp reminder. Needs migration `033`.
-- [ ] **3.7 Reminders for bills and due dates** in the notification bell; add due recurring entries on any page.
+- [x] **3.6 Due dates on lent and debt**, with overdue labels and a WhatsApp reminder. Needs migration `033`.
+- [x] **3.7 Reminders for bills and due dates** in the notification bell; add due recurring entries on any page.
 - [ ] **3.8 Account balances and savings goals.** Accounts with opening and running balances, a net-worth card, goals
       with a target and deadline, and reconciliation.
 

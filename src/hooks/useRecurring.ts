@@ -1,10 +1,11 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import { useDemoStore } from '@/stores/demoStore'
 import { useUIStore } from '@/stores/uiStore'
 import { getDueOccurrences } from '@/lib/recurring'
+import { toISODateString } from '@/lib/utils'
 import type { RecurringRule, RecurringRuleFormData } from '@/types/recurring.types'
 
 export function useRecurringRules() {
@@ -156,15 +157,15 @@ interface MaterializeResult {
   undo: () => Promise<void>
 }
 
-// Not a useMutation — this runs once on app open (DashboardPage), not from a
-// form, and hands back its own "undo". Both reject on failure; nothing is
+// Not a useMutation — this runs on app open (useAutoMaterializeRecurring), not
+// from a form, and hands back its own "undo". Both reject on failure; nothing is
 // half-saved, so the next app open simply tries again.
 export function useMaterializeRecurring() {
   const qc = useQueryClient()
   const userId = useAuthStore((s) => s.user?.id)
   const isDemo = useDemoStore((s) => s.isDemo)
 
-  // Memoized so callers (DashboardPage's app-open effect) can safely list it
+  // Memoized so callers (the app-open effect below) can safely list it
   // as a dependency without the effect re-running on every render — this
   // function is otherwise recreated fresh each render like any other
   // closure, since it isn't a useMutation.
@@ -215,4 +216,43 @@ export function useMaterializeRecurring() {
   }, [qc, userId, isDemo])
 
   return { materialize }
+}
+
+// Mounted once in AppShell: adds due entries when the app opens on any page,
+// and again on a new day if an installed app was only left in the background.
+export function useAutoMaterializeRecurring() {
+  const { materialize } = useMaterializeRecurring()
+  const userId = useAuthStore((s) => s.user?.id)
+  const addToast = useUIStore((s) => s.addToast)
+  const lastRun = useRef('')
+
+  useEffect(() => {
+    if (!userId) return
+
+    function run() {
+      const key = `${userId}|${toISODateString(new Date())}`
+      if (document.visibilityState === 'hidden' || lastRun.current === key) return
+      lastRun.current = key
+      materialize().then((result) => {
+        if (!result) return
+        addToast({
+          type: 'success',
+          message: `${result.count} recurring transaction${result.count !== 1 ? 's' : ''} added`,
+          duration: 6000,
+          action: {
+            label: 'Undo',
+            onClick: () => {
+              result.undo().catch(() => addToast({ type: 'error', message: "Couldn't undo. Delete the entries from Expenses instead." }))
+            },
+          },
+        })
+      }).catch(() => {
+        addToast({ type: 'error', message: "Couldn't add your due recurring transactions. We'll try again next time you open the app." })
+      })
+    }
+
+    run()
+    document.addEventListener('visibilitychange', run)
+    return () => document.removeEventListener('visibilitychange', run)
+  }, [userId, materialize, addToast])
 }

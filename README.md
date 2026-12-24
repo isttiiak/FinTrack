@@ -37,7 +37,7 @@ Pencekeep is an open-source personal finance app (part of the [Bustandeen](https
 - **Repeat and bulk edit:** add an entry again in one tap, or select several to recategorise or delete (with Undo)
 - Search, filter by category, type, payment method, event tag, and month
 - **Budget limits & Budget Rollover:** per-category monthly spending caps (amber at 80%, red at 100%) with optional rollover carrying last month's unspent amount forward one month
-- **Recurring Rules:** schedule Weekly / Monthly / Yearly bills and income, auto-materialize due occurrences on Dashboard open (with Undo), and preview upcoming bills this month
+- **Recurring Rules:** schedule Weekly / Monthly / Yearly bills and income, due entries are added when you open the app (with Undo), and bills due in the next 3 days show under the bell
 - No-spend streak tracker with calendar heatmap
 - CSV import for bank files: column matching, day-first or month-first dates, separate debit and credit columns, category suggestions, duplicate detection
 - Export to Excel (multi-sheet full backup including Transactions with `Event`, Events, Budgets, Recurring Rules, Ledger, Persons, and Investments) or CSV
@@ -64,6 +64,7 @@ Pencekeep is an open-source personal finance app (part of the [Bustandeen](https
 
 - Track money you've lent and owe across people
 - Full payment history per entry with running remaining balance
+- Optional "pay back by" dates with overdue labels, reminders under the bell and a ready-to-send WhatsApp message
 - Tabs: All · Lent · Debt · Summary · Payment Logs
 - Summary view: Total / Paid back / Remaining per person per type
 - Two-step delete confirmation on all entries

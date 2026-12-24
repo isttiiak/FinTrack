@@ -14,6 +14,7 @@ import { Logo } from '@/components/common/Logo'
 import { isAIEnabled } from '@/lib/groq'
 import { useAISettingsVersion } from '@/lib/aiKeySync'
 import { useNotificationsRealtime } from '@/hooks/useNotifications'
+import { useAutoMaterializeRecurring } from '@/hooks/useRecurring'
 import { useDemoStore } from '@/stores/demoStore'
 import { useUIStore } from '@/stores/uiStore'
 import './AppShell.css'
@@ -25,6 +26,7 @@ export default function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   useAISettingsVersion() // re-render when AI settings arrive from the account
   useNotificationsRealtime()
+  useAutoMaterializeRecurring()
 
   useEffect(() => {
     window.scrollTo(0, 0)
