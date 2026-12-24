@@ -147,7 +147,7 @@ src/
 └── styles/globals.css   ← CSS variables (design tokens), Tailwind v4 import
 
 supabase/
-├── migrations/          ← 001–028; the next free number is 029
+├── migrations/          ← 001–029; the next free number is 030
 └── functions/notifications/index.ts   ← Deno Edge Function, driven by pg_cron
 ```
 
@@ -360,7 +360,8 @@ id, user_id, category_id, type, amount, description, payment_method, account
 cadence                 text             -- 'Weekly' | 'Monthly' | 'Yearly' (no Daily)
 start_date, end_date    date
 is_active               boolean DEFAULT true
-last_materialized_date  date             -- due occurrences are created when the Dashboard is opened
+last_materialized_date  date             -- due occurrences are created when the Dashboard is opened, only via the
+                                         -- materialize_recurring_rules() RPC (029), which advances this date in the same step
 ```
 
 #### `notifications` (024)
@@ -539,6 +540,7 @@ RESEND_API_KEY             — Resend account API key
 RESEND_FROM_EMAIL          — verified sender, e.g. "Pencekeep <notifications@yourdomain.com>"
 CRON_SECRET                — random string; the function checks this as a bearer token before running
 ```
+The `pg_cron` jobs read `project_url` and `cron_secret` from Supabase Vault (`029`) and do nothing if either is missing.
 
 ---
 

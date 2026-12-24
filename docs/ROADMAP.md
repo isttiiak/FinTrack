@@ -8,21 +8,28 @@ Code comments that cite `TODO.md §x` refer to the older backlogs, now in `archi
 
 ## 1. Fix now
 
-- [ ] **1.1 Undo on recurring entries doesn't last.** `useMaterializeRecurring` undo rolls `last_materialized_date`
-      back, so the same entries are created again the next time the Dashboard opens.
-- [ ] **1.2 Recurring entries can be duplicated.** The insert and the `last_materialized_date` update are separate, and
-      the update's error is ignored. Two devices, or a failed update, add the same bill twice. Do both in one RPC, or
-      add a unique key on rule and date. `materialize_household_recurring_bills` needs a row lock for the same reason.
-- [ ] **1.3 Self-hosted email jobs call the hosted project.** `005_schedule_notification_crons.sql` hardcodes its URL.
-      Read the URL from Vault, as the cron secret already is.
-- [x] **1.4 Slow test.** `EventForm.test.tsx` types 501 characters one at a time and times out on slower machines.
-- [ ] **1.5 Household cosmetics.** "Mark all read" and the empty-state "Create household" button wrap their icon onto a
+The seven issues found in the 2026-12-24 review:
+
+- [x] **1.1 Household ownership after an account is deleted.** Fixed in `028`.
+- [x] **1.2 Undo on recurring entries doesn't last.** Undo rolls `last_materialized_date` back, so the same entries are
+      created again the next time the Dashboard opens.
+- [x] **1.3 Recurring entries can be duplicated.** The insert and the `last_materialized_date` update are separate, and
+      the update's error is ignored. Two devices, or a failed update, add the same bill twice. Household recurring bills
+      need a row lock for the same reason.
+- [x] **1.4 Self-hosted email jobs call the hosted project.** `005_schedule_notification_crons.sql` hardcodes its URL.
+- [x] **1.5 Removed household members and old invite codes.** Fixed in `028`.
+- [x] **1.6 Slow test.** `EventForm.test.tsx` typed 501 characters one at a time and timed out on slower machines.
+- [x] **1.7 Outdated docs.** The README promised "Daily" recurring rules, and `SECURITY.md` listed 1.8.x as supported.
+
+Also open:
+
+- [ ] **1.8 Household cosmetics.** "Mark all read" and the empty-state "Create household" button wrap their icon onto a
       second line.
 
 ## 2. Release
 
 - [ ] Version bump, tag and GitHub release for everything since v1.10.0. That tag never got a release either.
-      Self-hosters must run migrations 022–027, so this is a major version.
+      Self-hosters must run migrations 020–029, so this is a major version.
 - [ ] Update the household section and project structure in `README.md` for household v2.
 
 ## 3. Build next

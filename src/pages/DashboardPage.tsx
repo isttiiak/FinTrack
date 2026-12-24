@@ -101,8 +101,15 @@ export default function DashboardPage() {
         type: 'success',
         message: `${result.count} recurring transaction${result.count !== 1 ? 's' : ''} added`,
         duration: 6000,
-        action: { label: 'Undo', onClick: () => { result.undo() } },
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            result.undo().catch(() => addToast({ type: 'error', message: "Couldn't undo. Delete the entries from Expenses instead." }))
+          },
+        },
       })
+    }).catch(() => {
+      addToast({ type: 'error', message: "Couldn't add your due recurring transactions. We'll try again next time you open the Dashboard." })
     })
   }, [materialize, addToast])
 

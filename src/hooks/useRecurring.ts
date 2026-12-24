@@ -6,7 +6,6 @@ import { useDemoStore } from '@/stores/demoStore'
 import { useUIStore } from '@/stores/uiStore'
 import { getDueOccurrences } from '@/lib/recurring'
 import type { RecurringRule, RecurringRuleFormData } from '@/types/recurring.types'
-import type { Transaction } from '@/types/expense.types'
 
 export function useRecurringRules() {
   const userId = useAuthStore((s) => s.user?.id)
@@ -158,10 +157,8 @@ interface MaterializeResult {
 }
 
 // Not a useMutation — this runs once on app open (DashboardPage), not from a
-// form, and its "undo" needs to revert two different tables together
-// (delete the generated transactions, roll back each rule's
-// last_materialized_date), which doesn't fit react-query's single-mutation
-// shape.
+// form, and hands back its own "undo". Both reject on failure; nothing is
+// half-saved, so the next app open simply tries again.
 export function useMaterializeRecurring() {
   const qc = useQueryClient()
   const userId = useAuthStore((s) => s.user?.id)
@@ -186,57 +183,33 @@ export function useMaterializeRecurring() {
     if (rulesErr || !rules?.length) return null
 
     const today = new Date()
-    const inserts: Omit<Transaction, 'id' | 'created_at' | 'category'>[] = []
-    const ruleUpdates: { id: string; previous: string | null; next: string }[] = []
+    const items = (rules as RecurringRule[])
+      .map((rule) => ({
+        rule_id: rule.id,
+        last_date: rule.last_materialized_date,
+        dates: getDueOccurrences(rule, today),
+      }))
+      .filter((item) => item.dates.length > 0)
+    if (items.length === 0) return null
 
-    for (const rule of rules as RecurringRule[]) {
-      const due = getDueOccurrences(rule, today)
-      if (due.length === 0) continue
-      for (const txn_date of due) {
-        inserts.push({
-          user_id: userId,
-          category_id: rule.category_id,
-          txn_date,
-          type: rule.type,
-          amount: rule.amount,
-          description: rule.description,
-          payment_method: rule.payment_method,
-          account: rule.account,
-        })
-      }
-      ruleUpdates.push({ id: rule.id, previous: rule.last_materialized_date, next: due[due.length - 1] })
-    }
-
-    if (inserts.length === 0) return null
-
-    const { data: created, error: insertErr } = await supabase
-      .from('transactions')
-      .insert(inserts)
-      .select('id')
-    if (insertErr || !created) return null
-
-    await Promise.all(
-      ruleUpdates.map(({ id, next }) =>
-        supabase.from('recurring_rules').update({ last_materialized_date: next }).eq('id', id),
-      ),
-    )
+    // One RPC (migration 029) creates the transactions and advances the rules
+    // together, and skips any rule another device has already advanced.
+    const { data, error } = await supabase.rpc('materialize_recurring_rules', { p_items: items })
+    if (error) throw error
+    const createdIds = (data ?? []) as string[]
+    if (createdIds.length === 0) return null
 
     qc.invalidateQueries({ queryKey: ['expenses'] })
     qc.invalidateQueries({ queryKey: ['recurring_rules'] })
 
-    const createdIds = created.map((t) => t.id as string)
-
     return {
       count: createdIds.length,
+      // Leaves last_materialized_date where it is: rolling it back would make
+      // the same entries due again the next time the app opens.
       undo: async () => {
-        await supabase.from('transactions').delete().in('id', createdIds)
-        await Promise.all(
-          ruleUpdates.map(({ id, previous }) =>
-            supabase.from('recurring_rules').update({ last_materialized_date: previous }).eq('id', id),
-          ),
-        )
+        const { error: undoErr } = await supabase.from('transactions').delete().in('id', createdIds)
+        if (undoErr) throw undoErr
         qc.invalidateQueries({ queryKey: ['expenses'] })
-        qc.invalidateQueries({ queryKey: ['recurring_rules'] })
       },
     }
   }, [qc, userId, isDemo])
