@@ -37,6 +37,6 @@
   }
   /* The bottom bar is behind the keyboard, so its space goes to the chat */
   html[data-keyboard-open] .app-main:has(.advisor-page) {
-    padding-bottom: 0;
+    padding-bottom: 4px;
   }
 }

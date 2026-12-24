@@ -10,11 +10,12 @@
 .gad-panel {
   width: min(520px, 100vw);
   height: 100vh;
-  height: calc(100dvh - var(--keyboard-inset, 0px));
+  height: 100dvh;
   /* Follow the visible area when iOS pushes the page up for the keyboard */
   margin-top: var(--keyboard-viewport-top, 0px);
   padding-top: var(--safe-top);
   padding-bottom: var(--safe-bottom);
+  box-sizing: border-box;
   padding-right: var(--safe-right);
   background: var(--bg-elevated);
   border-left: 1px solid var(--border);
@@ -22,4 +23,10 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* The panel keeps its full height and pads its content clear of the keyboard:
+   the iOS key bar is see-through, so a shorter panel showed the page behind it */
+html[data-keyboard-open] .gad-panel {
+  padding-bottom: calc(var(--keyboard-inset, 0px) + 6px);
 }

@@ -826,10 +826,10 @@ export default function FinancialAdvisorChat({
             {variant === 'drawer' && onExpand && (
               <button
                 type="button"
-                className="aih-action-icon-btn"
+                className="aih-action-icon-btn fac-expand-btn"
                 onClick={onExpand}
-                aria-label="Expand to full view"
-                title="Open full view"
+                aria-label="Open the full AI Advisor page"
+                title="Open the full page, with your saved chats"
               >
                 <Maximize2 size={13} />
               </button>
@@ -1116,8 +1116,9 @@ export default function FinancialAdvisorChat({
               ref={textareaRef}
               rows={1}
               className="fac-textarea"
-              placeholder="Ask your advisor anything…"
+              placeholder="Ask your advisor…"
               aria-label="Ask AI Financial Advisor"
+              enterKeyHint="send"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
