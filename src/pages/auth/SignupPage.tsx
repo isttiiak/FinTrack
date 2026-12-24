@@ -58,7 +58,7 @@ export default function SignupPage() {
   async function onSubmit(data: SignupForm) {
     setLoading(true)
     setError(null)
-    const { error: err } = await supabase.auth.signUp({
+    const { data: result, error: err } = await supabase.auth.signUp({
       email: data.email,
       password: data.password,
       options: { data: { full_name: data.full_name } },
@@ -66,7 +66,13 @@ export default function SignupPage() {
     if (err) {
       setError(err.message)
       setLoading(false)
-    } else {
+    } else if (result.user && !result.user.identities?.length) {
+      // With email confirmation on, Supabase reports success for an address that
+      // already has an account, but sends nothing. No identities is the only sign.
+      setError('This email already has an account. Sign in, or reset your password if you forgot it.')
+      setLoading(false)
+    } else if (!result.session) {
+      // A session means confirmation is off, and App.tsx is already opening the app.
       setDone(true)
     }
   }
