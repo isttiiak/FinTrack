@@ -60,5 +60,5 @@ In suggested order.
 - Shareable monthly PDF statement for personal finances
 - In-app backup reminder
 - Light theme
-- Compress receipts in the browser, custom SMTP for sign-up emails, staggered digests (see [SCALING.md](SCALING.md))
+- Compress receipts in the browser, staggered digests (see [SCALING.md](SCALING.md))
 - Full-text search, only once histories get very large

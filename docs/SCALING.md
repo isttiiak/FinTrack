@@ -10,7 +10,7 @@ Reference sheet for our future selves: what the current **$0/month stack** gives
 
 | Service                                     | Plan            | Key Free Limits                                                                                                                                                                                                                                                                                          | Current Usage Notes                                                                                               |
 | ------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **Supabase** (`pqaehnscdhmgnwiqapiy`)       | Free            | • **500 MB** Postgres database<br>• **1 GB** File Storage (receipts)<br>• **5 GB/mo** Egress (+ 5 GB cached)<br>• **50,000 MAU** (Auth)<br>• **500,000** Edge Function invocations/mo<br>• **2 emails/hr** default Auth SMTP<br>• **No** automatic daily backups<br>• Pauses after **7 days** inactivity | Inactivity pause mitigated by `cron-job.org` pinging `/api/keep-alive` every 2 days (`0 2 */2 * *` `Asia/Dhaka`). |
+| **Supabase** (`pqaehnscdhmgnwiqapiy`)       | Free            | • **500 MB** Postgres database<br>• **1 GB** File Storage (receipts)<br>• **5 GB/mo** Egress (+ 5 GB cached)<br>• **50,000 MAU** (Auth)<br>• **500,000** Edge Function invocations/mo<br>• **30 auth emails/hr** through Resend SMTP (adjustable; the built-in sender allows 2)<br>• **No** automatic daily backups<br>• Pauses after **7 days** inactivity | Inactivity pause mitigated by `cron-job.org` pinging `/api/keep-alive` every 2 days (`0 2 */2 * *` `Asia/Dhaka`). |
 | **Vercel** (`pencekeep`)                    | Hobby           | • **100 GB/mo** Fast Data Transfer<br>• **1,000,000** Edge Requests/mo<br>• Serverless Functions (for `/api/keep-alive`)<br>• **Non-commercial** personal use policy                                                                                                                                     | Vite static SPA + 1 lightweight keep-alive route.                                                                 |
 | **Resend** (`mail.bustandeen.com`)          | Free            | • **100 emails/day**<br>• **3,000 emails/month**<br>• **1** verified sending domain<br>• Dedicated sender addresses allowed (e.g. `pencekeep@mail.bustandeen.com`)                                                                                                                                       | Shares the 100/day & 3,000/mo quota across all apps using `mail.bustandeen.com`.                                  |
 | **Google Cloud OAuth** (`pencekeep-518621`) | Free            | • **Unlimited** standard sign-ins (`email` / `profile` / `openid`)                                                                                                                                                                                                                                       | App is **In production** and **Brand Verified** with logo — no 100-user cap.                                      |
@@ -22,10 +22,10 @@ Reference sheet for our future selves: what the current **$0/month stack** gives
 
 ## 2. What Breaks First as the Userbase Grows (Priority Order)
 
-### 1. Supabase Default Auth SMTP — **2 emails/hour** _(Fix first, FREE)_
+### 1. Supabase Default Auth SMTP — **2 emails/hour** _(Fixed on the hosted app, 2026-12-24: Resend SMTP, 30/hour)_
 
 - **Symptom:** More than 2 people try to sign up or reset passwords in the same hour and later requests fail/rate-limit.
-- **Free fix:** Connect **Resend as Custom SMTP** inside **Supabase Dashboard → Authentication → SMTP Settings** (using `smtp.resend.com`, port `465`, user `resend`, password = Resend API key, sender = `pencekeep@mail.bustandeen.com`). That lifts the cap to Resend's **100 emails/day** immediately for **$0**.
+- **Free fix:** Connect **Resend as Custom SMTP** inside **Supabase Dashboard → Authentication → SMTP Settings** (using `smtp.resend.com`, port `465`, user `resend`, password = Resend API key, sender = `no-reply@mail.bustandeen.com`). That lifts the cap to Resend's **100 emails/day** immediately for **$0**.
 
 ### 2. Resend Email Quota — **100 emails/day · 3,000/month**
 
@@ -70,6 +70,6 @@ Reference sheet for our future selves: what the current **$0/month stack** gives
 
 ## 4. Recommended Upgrade Milestones
 
-- **0–50 active users:** Stay on **$0/mo**; configure Resend Custom SMTP in Supabase Auth + client-side receipt compression.
+- **0–50 active users:** Stay on **$0/mo**; client-side receipt compression (Resend SMTP is already set up).
 - **50–300 active users:** Still **$0/mo** if digest emails are staggered across days; add scheduled `pg_dump` backup.
 - **300+ active users (or serious financial data trust):** Upgrade **Supabase Pro ($25/mo)** first (backups + no pause + 100 GB storage + 250 GB egress), then **Resend Pro ($20/mo)** or **SES** when email volume passes 100/day.
