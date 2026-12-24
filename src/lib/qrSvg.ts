@@ -182,7 +182,10 @@ function buildFunctionGrid(spec: VersionSpec): { size: number; isFunc: boolean[]
     for (let j = 0; j < pos.length; j++) {
       const r = pos[i]
       const c = pos[j]
-      if (isFunc[r][c]) continue
+      // Only the three finder corners go without one. Those on a timing line
+      // (row or column 6, version 7 and up) are drawn over it.
+      const last = pos.length - 1
+      if ((i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0)) continue
       for (let dr = -2; dr <= 2; dr++) {
         for (let dc = -2; dc <= 2; dc++) {
           const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1
@@ -229,13 +232,16 @@ function drawFormatBits(grid: boolean[][], size: number, mask: number): void {
 
   for (let i = 0; i < 15; i++) {
     const bit = ((bits >> i) & 1) === 1
-    if (i < 6) grid[8][i] = bit
-    else if (i < 8) grid[8][i + 1] = bit
-    else grid[8][size - 15 + i] = bit
+    // Copy 1, around the top-left finder: down column 8, then left along row 8.
+    // (Rows 6 and columns 6 are timing patterns, so both runs skip them.)
+    if (i < 6) grid[i][8] = bit
+    else if (i < 8) grid[i + 1][8] = bit
+    else if (i === 8) grid[8][7] = bit
+    else grid[8][14 - i] = bit
 
-    if (i < 8) grid[size - 1 - i][8] = bit
-    else if (i < 9) grid[15 - i][8] = bit
-    else grid[14 - i][8] = bit
+    // Copy 2: row 8 under the top-right finder, column 8 beside the bottom-left.
+    if (i < 8) grid[8][size - 1 - i] = bit
+    else grid[size - 15 + i][8] = bit
   }
 }
 
@@ -348,7 +354,7 @@ export function generateQrMatrix(text: string): boolean[][] {
 /**
  * Builds a single SVG `<path>` `d` attribute for all dark QR modules with quiet zone.
  */
-export function qrMatrixToSvgPath(matrix: boolean[][], quietZone = 2): { path: string; viewBoxSize: number } {
+export function qrMatrixToSvgPath(matrix: boolean[][], quietZone = 4): { path: string; viewBoxSize: number } {
   const size = matrix.length
   const parts: string[] = []
   for (let r = 0; r < size; r++) {
