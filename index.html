@@ -33,6 +33,34 @@
     <meta name="apple-mobile-web-app-title" content="Pencekeep" />
 
     <title>Pencekeep | Personal Finance Management</title>
+
+    <!-- Tells search engines the site's name (otherwise Google shows "bustandeen.com") and what it is. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://pencekeep.bustandeen.com/#website",
+            "name": "Pencekeep",
+            "alternateName": ["Pencekeep by Bustandeen", "pencekeep.bustandeen.com"],
+            "url": "https://pencekeep.bustandeen.com/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "Pencekeep",
+            "url": "https://pencekeep.bustandeen.com/",
+            "description": "Open-source personal finance manager for expenses, lent & debt, household splits, and investments.",
+            "applicationCategory": "FinanceApplication",
+            "operatingSystem": "Any",
+            "image": "https://pencekeep.bustandeen.com/og-image.png",
+            "sameAs": "https://github.com/isttiiak/pencekeep",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "publisher": { "@type": "Organization", "name": "Bustandeen", "url": "https://bustandeen.com" }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <!-- Hidden except in iOS 26+ Home Screen apps: see .ios-status-edge in globals.css -->
