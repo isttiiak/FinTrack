@@ -11,6 +11,8 @@
   width: min(520px, 100vw);
   height: 100vh;
   height: 100dvh;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
   background: var(--bg-elevated);
   border-left: 1px solid var(--border);
   box-shadow: -16px 0 48px rgba(0, 0, 0, 0.45);

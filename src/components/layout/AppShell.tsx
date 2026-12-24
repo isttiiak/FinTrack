@@ -1,4 +1,5 @@
-import { Outlet, Link } from '@tanstack/react-router'
+import { useEffect } from 'react'
+import { Outlet, Link, useRouterState } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Menu, Search, Sparkles } from 'lucide-react'
 import Sidebar from './Sidebar'
@@ -20,33 +21,19 @@ export default function AppShell() {
   const isDemo = useDemoStore((s) => s.isDemo)
   const exitDemo = useDemoStore((s) => s.exitDemo)
   const { toggleSidebar, calculatorOpen, advisorOpen, toggleAdvisor, setPaletteOpen } = useUIStore()
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
   useNotificationsRealtime()
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
 
   return (
     <div className="app-shell">
       <Sidebar />
 
       <div className="app-main">
-        {/* Demo banner */}
-        <AnimatePresence>
-          {isDemo && (
-            <motion.div
-              className="demo-banner"
-              role="region"
-              aria-label="Demo mode"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-            >
-              <div className="demo-banner-inner">
-                <span>Demo mode: data is not saved.</span>
-                <Link to="/signup" className="demo-banner-cta" onClick={() => exitDemo()}>Sign up to keep your data →</Link>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Mobile topbar */}
+        {/* Mobile topbar (fixed frosted-glass header below safe-area-inset-top) */}
         <header className="app-topbar">
           <button className="topbar-menu-btn" onClick={toggleSidebar} aria-label="Open sidebar">
             <Menu size={20} />
@@ -73,6 +60,25 @@ export default function AppShell() {
             <CalculatorToggleButton className="topbar-calc-btn" />
           </div>
         </header>
+
+        {/* Demo banner */}
+        <AnimatePresence>
+          {isDemo && (
+            <motion.div
+              className="demo-banner"
+              role="region"
+              aria-label="Demo mode"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+            >
+              <div className="demo-banner-inner">
+                <span>Demo mode: data is not saved.</span>
+                <Link to="/signup" className="demo-banner-cta" onClick={() => exitDemo()}>Sign up to keep your data →</Link>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Page content — each page handles its own entrance animation */}
         <main className="app-content">

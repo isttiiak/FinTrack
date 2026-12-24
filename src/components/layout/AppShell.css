@@ -16,7 +16,9 @@
 @media (max-width: 768px) {
   .app-main {
     margin-left: 0;
-    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    min-height: 100dvh;
+    padding-top: calc(var(--topbar-height) + var(--safe-top));
+    padding-bottom: calc(var(--mobilenav-height) + var(--safe-bottom));
   }
 }
 
@@ -52,15 +54,21 @@
 
 .app-topbar {
   display: none;
-  position: sticky;
+  position: fixed;
   top: 0;
-  z-index: 25;
+  left: 0;
+  right: 0;
+  z-index: 30;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  padding-top: max(12px, env(safe-area-inset-top));
-  background: var(--bg-card);
-  border-bottom: 1px solid var(--border);
+  gap: 8px;
+  height: calc(var(--topbar-height) + var(--safe-top));
+  padding: var(--safe-top) calc(12px + var(--safe-right)) 0
+    calc(12px + var(--safe-left));
+  background: rgba(12, 15, 13, 0.78);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  border-bottom: 1px solid rgba(33, 42, 36, 0.85);
 }
 @media (max-width: 768px) {
   .app-topbar {
@@ -123,6 +131,26 @@
   font-size: 15px;
   font-weight: 700;
   color: var(--text-primary);
+  min-width: 0;
+}
+.topbar-brand span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .topbar-menu-btn,
+  .topbar-calc-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .topbar-actions {
+    gap: 5px;
+  }
+  .topbar-brand {
+    gap: 6px;
+    font-size: 14px;
+  }
 }
 
 .app-content {
@@ -143,13 +171,12 @@
 }
 @media (max-width: 768px) {
   .app-content {
-    padding: 14px;
-    padding-bottom: 110px;
+    padding: 14px 12px 110px;
+    overflow-y: visible;
   }
 }
 @media (max-width: 400px) {
   .app-content {
-    padding: 10px;
-    padding-bottom: 110px;
+    padding: 12px 10px 110px;
   }
 }

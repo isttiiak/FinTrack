@@ -19,7 +19,10 @@
 
 @media (max-width: 768px) {
   .advisor-page {
-    height: calc(100dvh - 180px);
-    min-height: 460px;
+    height: calc(
+      100dvh - var(--topbar-height) - var(--mobilenav-height) -
+        var(--safe-top) - var(--safe-bottom) - 24px
+    );
+    min-height: 360px;
   }
 }
