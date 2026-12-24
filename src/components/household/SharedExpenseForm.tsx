@@ -455,12 +455,14 @@ export default function SharedExpenseForm({
         <form className="hh-form" onSubmit={onSubmit}>
           {showQuickFill && (
             <div className="hh-quickfill">
+              <span className="hh-quickfill-title"><Sparkles size={13} /> Quick fill: describe it in your own words</span>
               <div className="hh-quickfill-row">
                 <input
                   type="text"
                   className="hh-input"
-                  style={{ flex: 1 }}
-                  placeholder="✨ Quick fill: e.g. I paid 1200 for groceries split with Rahim"
+                  style={{ flex: 1, minWidth: 0 }}
+                  placeholder="1200 for groceries"
+                  enterKeyHint="go"
                   aria-label="Quick fill shared expense from natural language"
                   value={quickText}
                   onChange={(e) => {
@@ -483,7 +485,7 @@ export default function SharedExpenseForm({
                   onClick={handleQuickFill}
                   disabled={quickLoading || !quickText.trim()}
                 >
-                  {quickLoading ? '…' : <><Sparkles size={13} /> Fill</>}
+                  {quickLoading ? '…' : 'Fill'}
                 </button>
               </div>
               {quickError && <p className="hh-error" style={{ margin: 0, fontSize: 11 }}>{quickError}</p>}

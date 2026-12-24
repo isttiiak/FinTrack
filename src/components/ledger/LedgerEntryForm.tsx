@@ -175,7 +175,7 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
             <input
               {...register('reason')}
               className="lef-input"
-              placeholder="e.g. Medical emergency, Business capital"
+              placeholder="e.g. Medical emergency"
             />
           </div>
 

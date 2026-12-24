@@ -325,7 +325,7 @@ export default function PaymentsPanel({
                           <input
                             id={`rej-${s.id}`}
                             className="hh-input"
-                            placeholder="e.g. Haven't received transfer yet / wrong amount"
+                            placeholder="e.g. Not received yet"
                             value={rejectReason}
                             onChange={(e) => setRejectReason(e.target.value)}
                             maxLength={200}
@@ -557,7 +557,7 @@ export default function PaymentsPanel({
                           <input
                             id={`void-${s.id}`}
                             className="hh-input"
-                            placeholder="e.g. Duplicate entry / wrong recipient"
+                            placeholder="e.g. Duplicate entry"
                             value={voidReason}
                             onChange={(e) => setVoidReason(e.target.value)}
                             maxLength={200}

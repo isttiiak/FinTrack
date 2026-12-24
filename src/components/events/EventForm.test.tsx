@@ -38,7 +38,7 @@ describe('EventForm', () => {
     const user = userEvent.setup()
     const { onClose, onCreated } = renderForm()
 
-    await user.type(screen.getByPlaceholderText(/Cox's Bazar Trip/i), 'Sylhet Weekend')
+    await user.type(screen.getByPlaceholderText(/Beach trip, wedding/i), 'Sylhet Weekend')
     const startInput = screen.getByLabelText('Start date')
     const endInput = screen.getByLabelText('End date')
 
@@ -74,8 +74,8 @@ describe('EventForm', () => {
     const user = userEvent.setup()
     const { onClose } = renderForm()
 
-    await user.type(screen.getByPlaceholderText(/Cox's Bazar Trip/i), 'Long Notes Event')
-    const notesInput = screen.getByPlaceholderText(/Hotel, tickets, group dinner/i)
+    await user.type(screen.getByPlaceholderText(/Beach trip, wedding/i), 'Long Notes Event')
+    const notesInput = screen.getByPlaceholderText(/Hotel, tickets, dinner/i)
     notesInput.removeAttribute('maxlength')
     // Pasted, not typed: 501 separate keystrokes time out on slower machines
     await user.click(notesInput)

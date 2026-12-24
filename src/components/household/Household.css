@@ -1441,6 +1441,17 @@
   background: rgba(79, 169, 129, 0.06);
   border: 1px dashed rgba(79, 169, 129, 0.28);
 }
+.hh-quickfill-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-primary);
+}
+.hh-quickfill-title svg {
+  flex-shrink: 0;
+}
 .hh-quickfill-row {
   display: flex;
   gap: 8px;

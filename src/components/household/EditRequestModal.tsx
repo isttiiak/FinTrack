@@ -82,7 +82,7 @@ export default function EditRequestModal({
               id="er-reason"
               className="hh-input"
               rows={3}
-              placeholder="e.g. Entered £30 instead of £34.50 from the receipt"
+              placeholder="e.g. Wrong amount entered"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               maxLength={300}

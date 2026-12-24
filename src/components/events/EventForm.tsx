@@ -121,7 +121,7 @@ export default function EventForm({ editing, onClose, onCreated }: EventFormProp
               {...register('name')}
               type="text"
               maxLength={100}
-              placeholder="e.g. Cox's Bazar Trip, Cousin's Wedding, Sports Day"
+              placeholder="e.g. Beach trip, wedding"
               className={cn('evf-input', errors.name && 'evf-input-error')}
               autoFocus
             />
@@ -238,7 +238,7 @@ export default function EventForm({ editing, onClose, onCreated }: EventFormProp
               {...register('description')}
               type="text"
               maxLength={500}
-              placeholder="e.g. Hotel, tickets, group dinner"
+              placeholder="e.g. Hotel, tickets, dinner"
               className={cn('evf-input', errors.description && 'evf-input-error')}
             />
             {errors.description && <p className="evf-error">{errors.description.message}</p>}

@@ -1062,7 +1062,7 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
                   className="aih-input"
                   type="number"
                   min="1"
-                  placeholder="e.g. 50000"
+                  placeholder="50000"
                   value={goalAmount}
                   onChange={(e) => setGoalAmount(e.target.value)}
                 />

@@ -597,7 +597,7 @@ function SettingsBody({
               <input
                 id="hs-my-payout"
                 className="hh-input"
-                placeholder="e.g. bKash Personal: 017XX-XXXXXX"
+                placeholder="bKash: 017XX-XXXXXX"
                 value={myPayout}
                 onChange={(e) => setMyPayout(e.target.value)}
                 maxLength={140}
@@ -699,7 +699,7 @@ function SettingsBody({
                 value={hhDesc}
                 onChange={(e) => setHhDesc(e.target.value)}
                 maxLength={160}
-                placeholder="Optional note about this household"
+                placeholder="Optional note"
                 disabled={isDisabled}
               />
             </div>
@@ -806,7 +806,7 @@ function SettingsBody({
               <form className="hh-inline" onSubmit={handleAddCat}>
                 <input
                   className="hh-input"
-                  placeholder="Add custom category"
+                  placeholder="New category"
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
                   maxLength={50}
@@ -843,7 +843,7 @@ function SettingsBody({
               <form className="hh-inline" onSubmit={handleAddMethod}>
                 <input
                   className="hh-input"
-                  placeholder="Add custom payment method (e.g. Nagad, Wise)"
+                  placeholder="e.g. Nagad, Wise"
                   value={newMethod}
                   onChange={(e) => setNewMethod(e.target.value)}
                   maxLength={50}
@@ -935,7 +935,7 @@ function SettingsBody({
               <form className="hh-inline" onSubmit={handleAddPlaceholder}>
                 <input
                   className="hh-input"
-                  placeholder="Add offline member name (no account)"
+                  placeholder="Member name"
                   value={newPlaceholder}
                   onChange={(e) => setNewPlaceholder(e.target.value)}
                   maxLength={60}

@@ -180,7 +180,7 @@ export default function InvestmentPaymentForm({ investment, editing, onClose }: 
 
           <div className="ipf-field">
             <label className="ipf-label">Notes <span className="ipf-optional">(optional)</span></label>
-            <input {...register('notes')} className="ipf-input" placeholder="e.g. 1st instalment, final payment" />
+            <input {...register('notes')} className="ipf-input" placeholder="e.g. 1st instalment" />
           </div>
 
           <div className="ipf-actions">

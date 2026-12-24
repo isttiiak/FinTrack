@@ -212,7 +212,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
           <input
             autoFocus
             className="cp-input"
-            placeholder="Search transactions, events, people, investments, or run a command…"
+            placeholder="Search or run a command…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             role="combobox"

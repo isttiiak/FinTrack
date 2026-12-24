@@ -72,3 +72,15 @@ test('top bar buttons sit below the blur iOS 26 draws over Home Screen apps', as
   expect(box).toMatchObject({ x: 0, y: 0, width: 375 })
   expect(box.height).toBeGreaterThanOrEqual(12)
 })
+
+test('date fields opt out of the sizing iOS forces on them', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  await openAdvisor(page)
+  await page.getByRole('navigation', { name: 'Mobile' }).getByRole('link', { name: 'Expenses' }).click()
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click()
+
+  // With any other appearance, iOS sets content-box and the field sticks out of the form
+  const date = page.getByRole('dialog').getByLabel('Date')
+  await expect(date).toHaveCSS('appearance', 'none')
+  await expect(date).toHaveCSS('box-sizing', 'border-box')
+})

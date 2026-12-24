@@ -141,7 +141,7 @@ export default function ResetPasswordPage() {
                     <input
                       {...register('password')}
                       type={showPassword ? 'text' : 'password'}
-                      placeholder="Create a strong password"
+                      placeholder="New password"
                       className={cn('auth-input auth-input-padded-right', errors.password && 'auth-input-error')}
                       autoComplete="new-password"
                       autoFocus
@@ -169,7 +169,7 @@ export default function ResetPasswordPage() {
                     <input
                       {...register('confirm_password')}
                       type={showConfirm ? 'text' : 'password'}
-                      placeholder="Repeat your password"
+                      placeholder="Repeat it"
                       className={cn('auth-input auth-input-padded-right', errors.confirm_password && 'auth-input-error')}
                       autoComplete="new-password"
                     />

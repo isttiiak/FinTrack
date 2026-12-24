@@ -170,7 +170,7 @@ export default function ProfilePage() {
             <input
               {...register('avatar_url')}
               className={cn('pf-input', errors.avatar_url && 'pf-input-error')}
-              placeholder="https://example.com/your-photo.jpg"
+              placeholder="https://…/photo.jpg"
               disabled={isDemo}
             />
             {errors.avatar_url && <p className="pf-error">{errors.avatar_url.message}</p>}

@@ -207,7 +207,7 @@ export default function SignupPage() {
               <input
                 {...register('password')}
                 type={showPassword ? 'text' : 'password'}
-                placeholder="Create a strong password"
+                placeholder="Password"
                 className={cn('auth-input auth-input-padded-right', errors.password && 'auth-input-error')}
                 autoComplete="new-password"
               />
@@ -236,7 +236,7 @@ export default function SignupPage() {
               <input
                 {...register('confirm_password')}
                 type={showConfirm ? 'text' : 'password'}
-                placeholder="Repeat your password"
+                placeholder="Repeat it"
                 className={cn('auth-input auth-input-padded-right', errors.confirm_password && 'auth-input-error')}
                 autoComplete="new-password"
               />

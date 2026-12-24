@@ -144,7 +144,7 @@ export default function LinkTransactionsModal({ event, onClose }: LinkTransactio
             <input
               type="text"
               className="ltm-search"
-              placeholder="Search description, category, amount…"
+              placeholder="Search transactions…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />

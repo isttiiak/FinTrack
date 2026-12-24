@@ -124,7 +124,7 @@ export default function InvestmentForm({ editing, onClose }: InvestmentFormProps
             <input
               {...register('name')}
               className={cn('invf-input', errors.name && 'invf-input-error')}
-              placeholder="e.g. Bay Sand Hotel, Beximco Shares"
+              placeholder="e.g. Company shares"
               autoFocus
             />
             {errors.name && <p className="invf-error">{errors.name.message}</p>}
@@ -190,7 +190,7 @@ export default function InvestmentForm({ editing, onClose }: InvestmentFormProps
                 <SmartAmountInput
                   value={field.value}
                   onChange={field.onChange}
-                  placeholder="Current value of your investment"
+                  placeholder="Current value"
                   className={cn('invf-input', errors.market_value && 'invf-input-error')}
                 />
               )}
@@ -204,7 +204,7 @@ export default function InvestmentForm({ editing, onClose }: InvestmentFormProps
             <input
               {...register('doc_link')}
               className={cn('invf-input', errors.doc_link && 'invf-input-error')}
-              placeholder="Google Drive, agreement URL…"
+              placeholder="Link to a document…"
               type="url"
             />
             {errors.doc_link && <p className="invf-error">{errors.doc_link.message}</p>}

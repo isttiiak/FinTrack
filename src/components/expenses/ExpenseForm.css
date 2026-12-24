@@ -415,12 +415,25 @@
   background: rgba(79, 169, 129, 0.06);
   border: 1px dashed rgba(79, 169, 129, 0.28);
 }
+.ef-quickfill-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-primary);
+}
+.ef-quickfill-title svg {
+  flex-shrink: 0;
+}
 .ef-quickfill-row {
   display: flex;
   gap: 8px;
   align-items: center;
 }
 .ef-quickfill-input {
+  flex: 1;
+  min-width: 0;
   font-size: 13px;
   padding: 8px 11px;
 }

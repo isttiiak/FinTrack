@@ -335,11 +335,13 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
         <form onSubmit={handleSubmit(onSubmit)} className="ef-form">
           {showQuickFill && (
             <div className="ef-quickfill">
+              <span className="ef-quickfill-title"><Sparkles size={13} /> Quick fill: describe it in your own words</span>
               <div className="ef-quickfill-row">
                 <input
                   type="text"
                   className="ef-input ef-quickfill-input"
-                  placeholder="✨ Quick fill: e.g. Spent 450 on Uber via bKash"
+                  placeholder="Spent 450 on Uber"
+                  enterKeyHint="go"
                   aria-label="Quick fill transaction from natural language"
                   value={quickText}
                   onChange={(e) => {
@@ -361,7 +363,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
                   onClick={handleQuickFill}
                   disabled={quickLoading || !quickText.trim()}
                 >
-                  {quickLoading ? <span className="ef-quickfill-spinner" /> : <><Sparkles size={13} /> Fill</>}
+                  {quickLoading ? <span className="ef-quickfill-spinner" /> : 'Fill'}
                 </button>
               </div>
               {quickError && <p className="ef-quickfill-error">{quickError}</p>}

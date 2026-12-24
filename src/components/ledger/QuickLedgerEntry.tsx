@@ -219,7 +219,7 @@ export default function QuickLedgerEntry({ onClose }: QuickLedgerEntryProps) {
                 ref={inputRef}
                 type="text"
                 className={cn('qle-input qle-person-input', errors.new_person_name && 'qle-input-error')}
-                placeholder="Search or type a new name…"
+                placeholder="Search or add…"
                 value={personQuery}
                 autoFocus
                 autoComplete="off"
@@ -425,7 +425,7 @@ export default function QuickLedgerEntry({ onClose }: QuickLedgerEntryProps) {
             <input
               {...register('reason')}
               className="qle-input"
-              placeholder="e.g. Medical emergency, Lunch split"
+              placeholder="e.g. Lunch split"
             />
           </div>
 

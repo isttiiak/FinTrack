@@ -186,6 +186,28 @@ td,
   background-clip: text;
 }
 
+/* ── Date / month fields ────────────────────────── */
+/* iOS draws these as a button and then forces its own min-width and
+   `box-sizing: content-box`, so a full-width field stuck out by its padding and
+   the whole form slid sideways. `appearance: none` turns that off; the native
+   picker still opens. */
+input[type="date"],
+input[type="month"] {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+/* iOS centres the value, and lets an empty field collapse */
+input[type="date"]::-webkit-date-and-time-value,
+input[type="month"]::-webkit-date-and-time-value {
+  margin: 0;
+  min-height: 1.5em;
+  text-align: left;
+}
+
 /* ── Date / month input calendar icon ───────────── */
 input[type="date"]::-webkit-calendar-picker-indicator,
 input[type="month"]::-webkit-calendar-picker-indicator {

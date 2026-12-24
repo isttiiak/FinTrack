@@ -67,8 +67,8 @@ test('the emailed link lets the user set a new password, then signs them out', a
   await page.goto(`/reset-password${recoveryHash()}`)
   await expect(page.getByRole('heading', { name: 'Set a new password' })).toBeVisible()
 
-  const password = page.getByPlaceholder('Create a strong password')
-  const confirm = page.getByPlaceholder('Repeat your password')
+  const password = page.getByPlaceholder('New password')
+  const confirm = page.getByPlaceholder('Repeat it')
   const submit = page.getByRole('button', { name: 'Update password' })
 
   await password.fill('weak')
@@ -106,8 +106,8 @@ test('our own reset link is spent only when the new password is submitted', asyn
   await expect(page.getByRole('heading', { name: 'Set a new password' })).toBeVisible()
   expect(calls.some((c) => c.path.endsWith('/verify'))).toBe(false)
 
-  await page.getByPlaceholder('Create a strong password').fill('NewPassw0rd')
-  await page.getByPlaceholder('Repeat your password').fill('NewPassw0rd')
+  await page.getByPlaceholder('New password').fill('NewPassw0rd')
+  await page.getByPlaceholder('Repeat it').fill('NewPassw0rd')
   await page.getByRole('button', { name: 'Update password' }).click()
   await expect(page.getByRole('heading', { name: 'Password updated' })).toBeVisible()
   expect(calls.find((c) => c.path.endsWith('/verify'))?.body).toMatchObject({ token_hash: 'good-token', type: 'recovery' })
@@ -117,8 +117,8 @@ test('our own reset link is spent only when the new password is submitted', asyn
 test('a used or expired reset link offers a new one', async ({ page }) => {
   const calls = await mockSupabase(page)
   await page.goto('/reset-password?token_hash=old-token')
-  await page.getByPlaceholder('Create a strong password').fill('NewPassw0rd')
-  await page.getByPlaceholder('Repeat your password').fill('NewPassw0rd')
+  await page.getByPlaceholder('New password').fill('NewPassw0rd')
+  await page.getByPlaceholder('Repeat it').fill('NewPassw0rd')
   await page.getByRole('button', { name: 'Update password' }).click()
   await expect(page.getByRole('heading', { name: 'Link expired or invalid' })).toBeVisible()
   expect(calls.some((c) => c.method === 'PUT')).toBe(false)

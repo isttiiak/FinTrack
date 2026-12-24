@@ -93,7 +93,7 @@ export default function CreateHouseholdModal({ onClose, onCreated }: CreateHouse
             <input
               id="ch-name"
               className="hh-input"
-              placeholder="e.g. Flat 4B, Family Support, Sylhet Trip"
+              placeholder="e.g. Flat 4B, Family"
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={80}
@@ -106,7 +106,7 @@ export default function CreateHouseholdModal({ onClose, onCreated }: CreateHouse
             <input
               id="ch-desc"
               className="hh-input"
-              placeholder="e.g. Rent, groceries & monthly utility bills"
+              placeholder="e.g. Rent and groceries"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={160}
