@@ -3,12 +3,6 @@
   max-width: 820px;
   padding-bottom: 48px;
 }
-.page-title {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0 0 4px;
-}
 .settingspage-page-subtitle {
   font-size: 14px;
   color: var(--text-secondary);

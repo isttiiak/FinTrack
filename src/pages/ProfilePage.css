@@ -5,17 +5,6 @@
 .profile-page-header {
   margin-bottom: 24px;
 }
-.page-title {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0 0 4px;
-}
-.page-subtitle {
-  font-size: 14px;
-  color: var(--text-secondary);
-  margin: 0;
-}
 
 .demo-notice {
   margin-bottom: 16px;

@@ -23,8 +23,12 @@ The seven issues found in the 2026-12-24 review:
 
 Also open:
 
-- [ ] **1.8 Household cosmetics.** "Mark all read" and the empty-state "Create household" button wrap their icon onto a
-      second line.
+- [x] **1.8 Icons on their own line.** "Create household" and the closed-households heading. Fixed in the shared styles,
+      so every main button is covered.
+- [x] **1.9 Unstyled page titles.** Events and Household lost their title styles when opened first, for example from an
+      invite link.
+- [ ] **1.10 Settings styles depend on visit order.** `.demo-notice` and `.pf-input` are defined in more than one page's
+      CSS, so their margin and background shift slightly after visiting other pages.
 
 ## 2. Release
 

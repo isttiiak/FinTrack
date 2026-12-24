@@ -304,6 +304,34 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover {
 }
 
 /* ── Button base ─────────────────────────────────── */
+/* Shared page header. Here, not in a page's own CSS: pages load lazily, so a
+   page relying on another page's styles looks broken when opened first. */
+.page-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 4px;
+}
+.page-subtitle {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+/* Tailwind's reset makes every svg display:block, which pushes an icon onto
+   its own line. Icons given a vertical-align are meant to sit in text. */
+svg[style*="vertical-align"] {
+  display: inline-block;
+}
+
+.btn-primary,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 .btn-primary {
   background: linear-gradient(135deg, #3e9b72, #4fa981 60%, #c2a24e);
   color: #fff;
