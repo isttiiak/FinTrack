@@ -1,15 +1,16 @@
 import TrendArrow from '@/components/common/TrendArrow'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useParams, useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ArrowLeft, Plus, Edit2, ExternalLink,
-  CreditCard, HandCoins,
+  CreditCard, HandCoins, MessageCircle,
 } from 'lucide-react'
 import DeleteButton from '@/components/common/DeleteButton'
 import { ReceiptBadge } from '@/components/common/ReceiptUploader'
 import { fadeUp, staggerContainer, staggerItem } from '@/lib/animations'
-import { formatCurrency, formatDate, isSafeHttpUrl } from '@/lib/utils'
+import { formatCurrency, formatDate, isSafeHttpUrl, toISODateString } from '@/lib/utils'
+import { buildLedgerNudgeText, dueLabel, dueState, unpaidByEntry, whatsAppNumber } from '@/lib/reminders'
 import { usePerson, useDeleteLedgerEntry, useDeletePerson } from '@/hooks/useLedger'
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
 import LedgerEntryForm from '@/components/ledger/LedgerEntryForm'
@@ -40,6 +41,12 @@ export default function PersonDetailPage() {
   const [editingEntry, setEditingEntry] = useState<PersonLedger | null>(null)
   const [editingPerson, setEditingPerson] = useState(false)
   const [loggingPaymentFor, setLoggingPaymentFor] = useState<{ ledgerType: LedgerType; remaining: number } | null>(null)
+
+  const todayISO = toISODateString(new Date())
+  const unpaid = useMemo(() => {
+    const rows = person ? [...unpaidByEntry(person, 'Lent'), ...unpaidByEntry(person, 'Debt')] : []
+    return new Map(rows.map((r) => [r.entry.id, r.unpaid]))
+  }, [person])
 
   function handleAddEntry() {
     setShowAddEntry(true)
@@ -84,6 +91,14 @@ export default function PersonDetailPage() {
 
   const totalOutstanding = person.total_outstanding_lent + person.total_outstanding_debt
   const netPosition = person.total_outstanding_lent - person.total_outstanding_debt
+
+  const nextLentDue = person.ledgers
+    .filter((l) => l.ledger_type === 'Lent' && l.due_date && (unpaid.get(l.id) ?? 0) > 0)
+    .map((l) => l.due_date!)
+    .sort()[0] ?? null
+  const nudgeUrl = `https://wa.me/${whatsAppNumber(person.phone)}?text=${encodeURIComponent(
+    buildLedgerNudgeText(person.name, person.total_outstanding_lent, nextLentDue, todayISO),
+  )}`
 
   async function handleDeletePerson() {
     try {
@@ -136,6 +151,17 @@ export default function PersonDetailPage() {
               >
                 <HandCoins size={13} /> Collect
               </button>
+            )}
+            {person.total_outstanding_lent > 0 && (
+              <a
+                className="pd-action-btn pd-remind-btn"
+                href={nudgeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Write a reminder in WhatsApp. You choose whether to send it."
+              >
+                <MessageCircle size={13} /> Remind
+              </a>
             )}
             {person.total_outstanding_debt > 0 && (
               <button
@@ -265,6 +291,13 @@ export default function PersonDetailPage() {
 
                     <div className="pd-entry-meta">
                       <span>{formatDate(entry.start_date)}</span>
+                      {entry.due_date && ((unpaid.get(entry.id) ?? 0) > 0 ? (
+                        <span className={`pd-due pd-due-${dueState(entry.due_date, todayISO)}`}>
+                          {dueLabel(entry.due_date, todayISO)}
+                        </span>
+                      ) : (
+                        <span>· Paid back</span>
+                      ))}
                       {entry.reason && <span>· {entry.reason}</span>}
                       {entry.payment_method && <span>· {formatPaymentMethod(entry.payment_method)}</span>}
                       {entry.account && entry.account !== formatPaymentMethod(entry.payment_method ?? '') && (

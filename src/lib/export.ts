@@ -219,6 +219,7 @@ export async function exportFullExcel(
     Type:             l.ledger_type,
     Amount:           l.total_amount,
     'Start Date':     l.start_date,
+    'Due Date':       l.due_date ?? '',
     Reason:           l.reason ?? '',
     'Payment Method': l.payment_method ?? '',
     Account:          l.account ?? '',

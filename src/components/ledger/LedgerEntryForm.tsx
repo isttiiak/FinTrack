@@ -23,6 +23,7 @@ const schema = z.object({
   ledger_type:    z.enum(LEDGER_TYPES),
   total_amount:   z.number({ error: 'Enter a valid amount' }).positive().max(9999999999.99, 'Amount exceeds maximum limit'),
   start_date:     z.string().min(1, 'Select a date'),
+  due_date:       z.string().optional(),
   reason:         z.string().optional(),
   payment_method: z.string().optional(),
   account:        z.string().optional(),
@@ -52,6 +53,7 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
           ledger_type:    editing.ledger_type,
           total_amount:   editing.total_amount,
           start_date:     editing.start_date,
+          due_date:       editing.due_date ?? '',
           reason:         editing.reason ?? '',
           payment_method: editing.payment_method ?? '',
           account:        editing.account ?? '',
@@ -87,6 +89,8 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
       notes:          values.notes || null,
       settled_date:   editing?.settled_date ?? null,
       ...(includeReceipt && { receipt_path: nextReceipt }),
+      // Sent only when used, so saving still works before migration 033 is run
+      ...((values.due_date || editing?.due_date) && { due_date: values.due_date || null }),
     }
     try {
       if (editing) {
@@ -167,6 +171,12 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
               className={cn('lef-input', errors.start_date && 'lef-input-error')}
             />
             {errors.start_date && <p className="lef-error">{errors.start_date.message}</p>}
+          </div>
+
+          {/* Due date */}
+          <div className="lef-field">
+            <label className="lef-label">Pay back by <span className="lef-optional">(optional)</span></label>
+            <input aria-label="Pay back by" {...register('due_date')} type="date" className="lef-input" />
           </div>
 
           {/* Reason */}

@@ -20,6 +20,7 @@ export interface PersonLedger {
   reason: string | null
   payment_method: PaymentMethod | null
   account: Account | null
+  due_date?: string | null      // 033; absent on databases that haven't run it
   settled_date: string | null   // optional, user-set only — not used in any computed status
   doc_link: string | null
   receipt_path?: string | null

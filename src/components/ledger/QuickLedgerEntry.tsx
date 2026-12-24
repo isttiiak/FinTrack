@@ -25,6 +25,7 @@ const schema = z.object({
   new_person_phone:    z.string().optional(),   // for new person
   total_amount:        z.number({ error: 'Enter a valid amount' }).positive().max(9999999999.99, 'Amount exceeds maximum limit'),
   start_date:          z.string().min(1, 'Select a date'),
+  due_date:            z.string().optional(),
   reason:              z.string().optional(),
   payment_method:      z.string().optional(),
   account:             z.string().optional(),
@@ -150,6 +151,8 @@ export default function QuickLedgerEntry({ onClose }: QuickLedgerEntryProps) {
         doc_link:       values.doc_link || null,
         notes:          null,
         settled_date:   null,
+        // Sent only when used, so saving still works before migration 033 is run
+        ...(values.due_date && { due_date: values.due_date }),
       })
 
       onClose()
@@ -417,6 +420,12 @@ export default function QuickLedgerEntry({ onClose }: QuickLedgerEntryProps) {
               type="date"
               className={cn('qle-input', errors.start_date && 'qle-input-error')}
             />
+          </div>
+
+          {/* Due date */}
+          <div className="qle-field">
+            <label className="qle-label">Pay back by <span className="qle-optional">(optional)</span></label>
+            <input aria-label="Pay back by" {...register('due_date')} type="date" className="qle-input" />
           </div>
 
           {/* Reason */}

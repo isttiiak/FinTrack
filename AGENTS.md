@@ -145,7 +145,7 @@ src/
 └── styles/globals.css   ← CSS variables (design tokens), Tailwind v4 import
 
 supabase/
-├── migrations/          ← 001–032; the next free number is 033
+├── migrations/          ← 001–033; the next free number is 034
 ├── templates/           ← auth emails, pasted into the Supabase dashboard; links go to /reset-password and /confirm
 └── functions/notifications/index.ts   ← Deno Edge Function, driven by pg_cron
 ```
@@ -254,6 +254,7 @@ person_id      uuid REFERENCES persons(id) ON DELETE CASCADE
 ledger_type    text NOT NULL              -- 'Lent' | 'Debt'
 total_amount   decimal(12,2) NOT NULL
 start_date     date NOT NULL
+due_date       date                        -- 033, optional "pay back by"
 reason         text
 payment_method text
 account        text
@@ -359,7 +360,7 @@ id, user_id, category_id, type, amount, description, payment_method, account
 cadence                 text             -- 'Weekly' | 'Monthly' | 'Yearly' (no Daily)
 start_date, end_date    date
 is_active               boolean DEFAULT true
-last_materialized_date  date             -- due occurrences are created when the Dashboard is opened, only via the
+last_materialized_date  date             -- due occurrences are created when the app is opened, only via the
                                          -- materialize_recurring_rules() RPC (029), which advances this date in the same step
 ```
 

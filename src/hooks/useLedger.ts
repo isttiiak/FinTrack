@@ -7,6 +7,12 @@ import { aggregateForType } from '@/lib/ledgerAggregate'
 import type { Person, PersonLedger, LedgerPayment, PersonWithLedgers } from '@/types/ledger.types'
 import { toastWithUndo } from '@/lib/undo'
 
+function ledgerError(err: Error): string {
+  return /due_date/.test(err.message) && /schema cache|does not exist/.test(err.message)
+    ? 'Due dates need migration 033_ledger_due_date.sql. Clear the date to save without it.'
+    : err.message
+}
+
 function enrichPerson(
   person: Person,
   pLedgers: PersonLedger[],
@@ -265,7 +271,7 @@ export function useCreateLedgerEntry() {
       addToast({ type: 'success', message: 'Entry added' })
     },
     onError: (err: Error) => {
-      addToast({ type: 'error', message: err.message })
+      addToast({ type: 'error', message: ledgerError(err) })
     },
   })
 }
@@ -298,7 +304,7 @@ export function useUpdateLedgerEntry() {
       addToast({ type: 'success', message: 'Entry updated' })
     },
     onError: (err: Error) => {
-      addToast({ type: 'error', message: err.message })
+      addToast({ type: 'error', message: ledgerError(err) })
     },
   })
 }
