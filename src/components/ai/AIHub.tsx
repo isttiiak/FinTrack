@@ -602,14 +602,18 @@ export default function AIHub({
       .slice(-6)
       .map((m) => `  ${m}: ${formatCurrency(monthly[m].expense)}`)
       .join('\n')
+    // Shares are worked out here, and each list names its own period, because the
+    // model otherwise divides these totals by the shorter trend above them
+    const totalAll = Object.values(catMap).reduce((s, v) => s + v, 0)
     const topAll = Object.entries(catMap)
       .sort(([, a], [, b]) => b - a)
       .slice(0, 8)
-      .map(([k, v]) => `  ${k}: ${formatCurrency(v)} total`)
+      .map(([k, v]) => `  ${k}: ${formatCurrency(v)} (${Math.round((v / totalAll) * 100)}%, avg ${formatCurrency(Math.round(v / months.length))}/month)`)
       .join('\n')
+    const period = `${months[0]} to ${months[months.length - 1]}, ${months.length} month${months.length === 1 ? '' : 's'} with records`
     return askFinanceAI(
       'Identify recurring spending patterns and habits. Look for expensive habits, daily/weekly patterns, and optimization opportunities. Suggest 3-5 concrete ways to save money. Use bullet points, never a markdown table.',
-      `6-month spending trend:\n${trendLines}\n\nCumulative top categories:\n${topAll}\n\nCurrent month:\n${fullCtx}`,
+      `Recent monthly totals:\n${trendLines}\n\nCategory totals for ${period} (total ${formatCurrency(totalAll)}):\n${topAll}\n\nCurrent month:\n${fullCtx}`,
       { maxTokens: 1000, signal },
     )
   }
@@ -952,7 +956,7 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
             icon="🔄"
             title="Spending Patterns"
             accent="#3E9B72"
-            desc="Identifies expensive habits and trends across your 6-month history."
+            desc="Identifies expensive habits and trends across the last 12 months."
             resetKey={resetKey}
             disabled={isDataLoading}
             onRun={runSpendingPatterns}
