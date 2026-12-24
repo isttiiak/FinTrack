@@ -15,6 +15,7 @@ import {
   type HouseholdReceiptEntity,
   type ReceiptEntity,
 } from '@/lib/receipts'
+import { compressReceiptImage } from '@/lib/imageCompress'
 import { cn } from '@/lib/utils'
 import './ReceiptUploader.css'
 
@@ -82,21 +83,22 @@ export default function ReceiptUploader({
     })
   }
 
-  async function processFile(file: File) {
+  async function processFile(original: File) {
     if (disabled || uploading) return
     if (isDemo || !userId) {
       handleDemoAttempt()
       return
     }
-    const validationErr = validateReceiptFile(file)
-    if (validationErr) {
-      setError(validationErr)
-      return
-    }
-
     setError(null)
     setUploading(true)
     try {
+      // Before the size check, so a large camera photo is shrunk, not refused
+      const file = await compressReceiptImage(original)
+      const validationErr = validateReceiptFile(file)
+      if (validationErr) {
+        setError(validationErr)
+        return
+      }
       const previous = value ?? null
       const uploadedPath = householdId
         ? await uploadHouseholdReceipt(file, householdId, entity as HouseholdReceiptEntity)
