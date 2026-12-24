@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ShieldCheck, Lock, CheckCircle2 } from 'lucide-react'
 import { getMaskContacts, grantAIConsent } from '@/lib/aiPrivacy'
+import { pushAIPreferences } from '@/lib/aiKeySync'
 import './AIConsentCard.css'
 
 interface AIConsentCardProps {
@@ -15,6 +16,7 @@ export default function AIConsentCard({ compact = false, onConsentGranted }: AIC
   function handleAccept() {
     if (!agreed) return
     grantAIConsent({ maskContacts })
+    void pushAIPreferences()
     onConsentGranted()
   }
 
@@ -41,6 +43,7 @@ export default function AIConsentCard({ compact = false, onConsentGranted }: AIC
             <li>All-time spending, income &amp; yearly/monthly totals</li>
             <li>Categories, budgets, rollovers &amp; month-end forecast</li>
             <li>Recurring rules, investments (no doc links/notes) &amp; events</li>
+            <li>Your own share of household expenses, with their descriptions</li>
             <li>Ledger &amp; household balances + matched transactions for your question</li>
           </ul>
         </div>

@@ -97,7 +97,7 @@ Phases 1–7 shipped, then feature releases up to **v2.1.0**. Detail up to v1.8.
 | Lucide React | latest | Icons |
 | xlsx (SheetJS) | latest | Excel export |
 | Papa Parse | latest | CSV export/import |
-| Groq SDK (fetch) | — | AI features (BYOK — key stored in browser localStorage, calls go straight from the client to Groq's API; deliberately no server-side proxy, see Decisions Log). Models are listed in `GROQ_MODELS` (`lib/constants.ts`); default `openai/gpt-oss-20b` |
+| Groq SDK (fetch) | — | AI features (BYOK — key in browser localStorage, optionally kept with the account in Supabase Vault (`lib/aiKeySync.ts`, 031); calls go straight from the client to Groq's API; deliberately no server-side proxy, see Decisions Log). Models are listed in `GROQ_MODELS` (`lib/constants.ts`); default `openai/gpt-oss-20b` |
 
 ### Backend / Infrastructure
 | Tool | Purpose |
@@ -145,7 +145,7 @@ src/
 └── styles/globals.css   ← CSS variables (design tokens), Tailwind v4 import
 
 supabase/
-├── migrations/          ← 001–030; the next free number is 031
+├── migrations/          ← 001–031; the next free number is 032
 ├── templates/           ← auth emails, pasted into the Supabase dashboard; links go to /reset-password and /confirm
 └── functions/notifications/index.ts   ← Deno Edge Function, driven by pg_cron
 ```
@@ -367,6 +367,11 @@ last_materialized_date  date             -- due occurrences are created when the
 In-app notifications (bell menu). Users can read their own and mark them read; rows are inserted
 only by `SECURITY DEFINER` functions, never directly by the client.
 
+#### `private.ai_settings` (031)
+Optional account copy of the AI setup: `key_secret_id` (the Groq key, encrypted in Vault), model, on/off, consent, masking.
+Not reachable through the API; only `get_my_ai_settings`, `save_my_ai_settings` and `delete_my_ai_settings` touch it, for
+`auth.uid()` only. Never add a function that takes a user id. Deleting the row deletes the secret.
+
 #### Receipts storage (023, 026)
 Private bucket `receipts`, 5 MB, JPEG/PNG/WebP/PDF. Personal files live under `<user_id>/…`, household
 files under `households/<household_id>/…`, each with its own storage policies. Use `lib/receipts.ts`.
@@ -561,6 +566,8 @@ pattern in one file is worse than the pattern being imperfect everywhere.
 - Exported string cells go through `sanitizeSpreadsheetCell()` (formula injection)
 - Gate every AI feature on `isAIReady()` (enabled + key set + user consent). The AI Advisor also redacts
   its context with `sanitizeTextForAI()`
+- AI prompts that can mention money go through `askFinanceAI()` (or `currencyRule()` + `normalizeCurrencySymbols()` when
+  streaming), and count spending with `mergeHouseholdShares()`, so event and household spending are included once
 - Every `mutateAsync(...)` call site is wrapped in `try/catch` — a rejected mutation otherwise
   leaves the modal stuck open
 - Every page running a query destructures `isError`/`refetch` and renders `ErrorBanner`

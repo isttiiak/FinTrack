@@ -12,6 +12,7 @@ import NotificationBell from '@/components/common/NotificationBell'
 import GlobalAdvisorDrawer from '@/components/ai/GlobalAdvisorDrawer'
 import { Logo } from '@/components/common/Logo'
 import { isAIEnabled } from '@/lib/groq'
+import { useAISettingsVersion } from '@/lib/aiKeySync'
 import { useNotificationsRealtime } from '@/hooks/useNotifications'
 import { useDemoStore } from '@/stores/demoStore'
 import { useUIStore } from '@/stores/uiStore'
@@ -22,6 +23,7 @@ export default function AppShell() {
   const exitDemo = useDemoStore((s) => s.exitDemo)
   const { toggleSidebar, calculatorOpen, advisorOpen, toggleAdvisor, setPaletteOpen } = useUIStore()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
+  useAISettingsVersion() // re-render when AI settings arrive from the account
   useNotificationsRealtime()
 
   useEffect(() => {

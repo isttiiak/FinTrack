@@ -205,7 +205,7 @@ Then import the GitHub repo in Vercel and add the environment variables.
 2. In Pencekeep: **Settings → AI Insights → paste your key → Save**
 3. Navigate to **Analytics → ✨ AI Insights**
 
-Your key is stored only in your browser's `localStorage` and never sent to any server other than Groq directly.
+Your key is kept in your browser's `localStorage` and AI requests go straight from your browser to Groq. With **Keep this key in my account** on, an encrypted copy is also stored in Supabase Vault so AI works on your other devices (needs migration 031).
 
 ---
 

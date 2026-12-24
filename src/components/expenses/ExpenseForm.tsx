@@ -11,6 +11,7 @@ import { useCreateExpense, useUpdateExpense } from '@/hooks/useExpenses'
 import { useCreateRecurringRule } from '@/hooks/useRecurring'
 import { useAICategorySuggest } from '@/hooks/useAICategorySuggest'
 import { isAIReady } from '@/lib/groq'
+import { useAISettingsVersion } from '@/lib/aiKeySync'
 import { parseNaturalLanguageTxn } from '@/lib/aiParseTransaction'
 import { defaultEventTxnDate, safeEventColor } from '@/lib/events'
 import { TXN_TYPES, RECURRING_CADENCES } from '@/lib/constants'
@@ -81,6 +82,7 @@ export default function ExpenseForm({ editing, defaultType = 'Expense', defaultE
   const [makeRecurring, setMakeRecurring] = useState(false)
   const [recurringCadence, setRecurringCadence] = useState<RecurringCadence>('Monthly')
 
+  useAISettingsVersion() // re-render when AI settings arrive from the account
   const showQuickFill = !editing && isAIReady()
   const [quickText, setQuickText] = useState('')
   const [quickLoading, setQuickLoading] = useState(false)

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Session, User } from '@supabase/supabase-js'
+import { setActiveCurrency } from '@/lib/utils'
 import type { UserProfile } from '@/types/database.types'
 
 interface AuthState {
@@ -15,6 +16,11 @@ interface AuthState {
   clear: () => void
 }
 
+// formatCurrency() reads the active currency from a module variable. Setting it
+// before the store updates means every screen that re-renders for the new
+// profile already formats with the right currency.
+const applyCurrency = (profile: UserProfile | null) => setActiveCurrency(profile?.currency ?? 'BDT')
+
 export const useAuthStore = create<AuthState>((set) => ({
   session: null,
   user: null,
@@ -22,8 +28,14 @@ export const useAuthStore = create<AuthState>((set) => ({
   loading: true,
   signingIn: false,
   setSession: (session) => set({ session, user: session?.user ?? null }),
-  setProfile: (profile) => set({ profile }),
+  setProfile: (profile) => {
+    applyCurrency(profile)
+    set({ profile })
+  },
   setLoading: (loading) => set({ loading }),
   setSigningIn: (signingIn) => set({ signingIn }),
-  clear: () => set({ session: null, user: null, profile: null, signingIn: false }),
+  clear: () => {
+    applyCurrency(null)
+    set({ session: null, user: null, profile: null, signingIn: false })
+  },
 }))

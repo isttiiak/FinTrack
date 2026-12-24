@@ -28,6 +28,13 @@ import { supabase } from '@/lib/supabase'
 import { exportTransactionsExcel, exportTransactionsCSV, exportFullExcel } from '@/lib/export'
 import { suggestBudgetsFromHistory } from '@/lib/budgetSuggestions'
 import { isValidIsoDate, prepareCsvImport, txnKey } from '@/lib/csvImport'
+import {
+  isAIKeySynced,
+  pushAIPreferences,
+  removeKeyFromAccount,
+  saveKeyToAccount,
+  useAISettingsVersion,
+} from '@/lib/aiKeySync'
 import { clearLocalUserData, getCurrentMonthRange, toISODateString } from '@/lib/utils'
 import ErrorBanner from '@/components/common/ErrorBanner'
 import { formatCurrency, getActiveCurrencySymbol } from '@/lib/utils'
@@ -840,9 +847,27 @@ function ImportSection() {
   )
 }
 
+function accountKeyError(e: unknown, saving: boolean): string {
+  const message = (e as { message?: string } | null)?.message ?? ''
+  if (/Groq API key/.test(message)) return 'That does not look like a Groq API key, so it was kept on this device only.'
+  return saving
+    ? 'Your account could not be reached, so the key was saved on this device only.'
+    : 'Your account could not be reached, so the key was not removed. Try again.'
+}
+
 // ── AI Analytics Section (Groq only) ─────────────────────────────────────────
 
+// Remounts when settings arrive from the account, so the form shows them.
 function AISection() {
+  return <AISectionForm key={useAISettingsVersion()} />
+}
+
+function AISectionForm() {
+  const isDemo = useDemoStore((s) => s.isDemo)
+  const addToast = useUIStore((s) => s.addToast)
+  const [synced, setSynced]       = useState(() => isAIKeySynced())
+  const [keepInAccount, setKeepInAccount] = useState(() => isAIKeySynced() || !getGroqKey())
+  const [busy, setBusy]           = useState(false)
   const [savedKey, setSavedKey]   = useState(() => getGroqKey() ?? '')
   const [apiKey, setApiKey]       = useState(() => getGroqKey() ?? '')
   const [showKey, setShowKey]     = useState(false)
@@ -855,8 +880,24 @@ function AISection() {
   const [maskContacts, setMaskContacts] = useState(() => getMaskContacts())
   const [model, setModel]         = useState(() => getGroqModel())
 
-  function handleSaveKey() {
+  async function handleSaveKey() {
     const trimmed = apiKey.trim()
+    if (!trimmed || busy) return
+    if (!isDemo && (keepInAccount || synced)) {
+      setBusy(true)
+      try {
+        if (keepInAccount) await saveKeyToAccount(trimmed)
+        else await removeKeyFromAccount()
+        setSynced(keepInAccount)
+      } catch (e: unknown) {
+        addToast({ type: 'error', message: accountKeyError(e, keepInAccount) })
+        // Turning sync off must not look done while the account still has the key
+        if (!keepInAccount) return
+        setKeepInAccount(synced)
+      } finally {
+        setBusy(false)
+      }
+    }
     localStorage.setItem('groq_api_key', trimmed)
     setSavedKey(trimmed)
     setApiKey(trimmed)
@@ -865,7 +906,20 @@ function AISection() {
     setTimeout(() => setSaved(false), 2500)
   }
 
-  function handleClearKey() {
+  async function handleClearKey() {
+    if (busy) return
+    if (synced && !isDemo) {
+      setBusy(true)
+      try {
+        await removeKeyFromAccount()
+        setSynced(false)
+      } catch (e: unknown) {
+        addToast({ type: 'error', message: accountKeyError(e, false) })
+        return
+      } finally {
+        setBusy(false)
+      }
+    }
     clearGroqKey()
     setApiKey('')
     setSavedKey('')
@@ -892,6 +946,7 @@ function AISection() {
   function handleModelChange(id: string) {
     setModel(id)
     setGroqModel(id)
+    void pushAIPreferences()
     setTestStatus(null)
   }
 
@@ -899,10 +954,11 @@ function AISection() {
     const next = !aiEnabled
     setAiEnabled(next)
     localStorage.setItem('fintrack_ai_enabled', String(next))
+    void pushAIPreferences()
   }
 
   const configured = !!savedKey
-  const hasUnsavedKeyChanges = apiKey.trim() !== savedKey
+  const hasUnsavedKeyChanges = apiKey.trim() !== savedKey || (configured && !isDemo && keepInAccount !== synced)
 
   return (
     <section className={`settingspage-settings-section ai-section ${aiEnabled ? 'ai-section-on' : 'ai-section-off'}`}>
@@ -964,7 +1020,7 @@ function AISection() {
               </div>
               <button className="btn-primary"
                 style={{ padding: '9px 16px', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}
-                onClick={handleSaveKey} disabled={!apiKey.trim()}>
+                onClick={() => void handleSaveKey()} disabled={busy || !apiKey.trim()}>
                 {saved ? <><Check size={14} /> Saved!</> : 'Save key'}
               </button>
               <button
@@ -979,7 +1035,8 @@ function AISection() {
                 <button
                   type="button"
                   className="btn-ghost ai-key-action-btn ai-key-clear-btn"
-                  onClick={handleClearKey}
+                  onClick={() => void handleClearKey()}
+                  disabled={busy}
                 >
                   Clear key
                 </button>
@@ -991,8 +1048,24 @@ function AISection() {
               </p>
             )}
             <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: 0 }}>
-              Free key at <strong>console.groq.com</strong> → API Keys → Create API key. 14,400 requests/day. Stored in your browser only.
+              Free key at <strong>console.groq.com</strong> → API Keys → Create API key. Never share it with anyone.
             </p>
+            {!isDemo && (
+              <label className="ai-privacy-mask ai-key-sync">
+                <input
+                  type="checkbox"
+                  checked={keepInAccount}
+                  disabled={busy}
+                  onChange={(e) => setKeepInAccount(e.target.checked)}
+                />
+                <span>
+                  <strong>Keep this key in my account</strong> so AI works on every device you sign in to.
+                  It is stored encrypted, and only your sign-in can read it back through the app. Your model,
+                  consent and name masking choices come along. Turn it off to keep the key in this browser only.
+                  {keepInAccount !== synced && configured ? ' Press "Save key" to apply.' : ''}
+                </span>
+              </label>
+            )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 4 }}>
               <label className="pf-label">AI model</label>
@@ -1032,6 +1105,7 @@ function AISection() {
                       onChange={(e) => {
                         setMaskContacts(e.target.checked)
                         persistMaskContacts(e.target.checked)
+                        void pushAIPreferences()
                       }}
                     />
                     Mask contact &amp; household names
@@ -1042,6 +1116,7 @@ function AISection() {
                   className="btn-ghost ai-key-action-btn ai-key-clear-btn"
                   onClick={() => {
                     revokeAIConsent()
+                    void pushAIPreferences()
                     setConsented(false)
                     setConsentDate(null)
                   }}
@@ -1307,6 +1382,8 @@ function DangerSection() {
         .update({ deleted_at: new Date().toISOString() })
         .eq('id', profile!.id)
       if (error) throw error
+      // Don't keep the AI key through the 30-day window. The purge removes it if this fails.
+      if (isAIKeySynced()) await removeKeyFromAccount().catch(() => {})
       clearLocalUserData()
       qc.clear()
       await supabase.auth.signOut()

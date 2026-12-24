@@ -35,8 +35,8 @@ export function clearLocalUserData(): void {
 
 // The signed-in user's profile.currency, mirrored here so the ~90 call sites
 // across the app that call formatCurrency(amount) with no currency argument
-// pick up the real setting instead of silently defaulting to BDT. Set once
-// from App.tsx's Root() whenever the loaded profile's currency changes —
+// pick up the real setting instead of silently defaulting to BDT. Set by
+// authStore's setProfile() whenever the loaded profile changes —
 // a plain module variable rather than threading a currency prop through
 // every page/component that formats money.
 let activeCurrency = 'BDT'

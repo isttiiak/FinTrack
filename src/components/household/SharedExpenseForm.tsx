@@ -5,6 +5,7 @@ import { Lock, Plus, Sparkles, X } from 'lucide-react'
 import ReceiptUploader from '@/components/common/ReceiptUploader'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { isAIReady } from '@/lib/groq'
+import { useAISettingsVersion } from '@/lib/aiKeySync'
 import { parseNaturalLanguageSharedExpense } from '@/lib/aiParseSharedExpense'
 import { scaleIn } from '@/lib/animations'
 import { round2, toISODateString, getActiveCurrency } from '@/lib/utils'
@@ -195,6 +196,7 @@ export default function SharedExpenseForm({
   const [logOverride, setLogOverride] = useState<boolean | null>(null)
   const [categoryOverride, setCategoryOverride] = useState<string | null | undefined>(undefined)
 
+  useAISettingsVersion() // re-render when AI settings arrive from the account
   const showQuickFill = !editing && isAIReady()
   const [quickText, setQuickText] = useState('')
   const [quickLoading, setQuickLoading] = useState(false)

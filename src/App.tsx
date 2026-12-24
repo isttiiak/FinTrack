@@ -13,7 +13,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import { useDemoStore } from '@/stores/demoStore'
-import { clearLocalUserData, formatDate, setActiveCurrency } from '@/lib/utils'
+import { loadAISettings, resetAIKeySync } from '@/lib/aiKeySync'
+import { clearLocalUserData, formatDate } from '@/lib/utils'
 import { Logo } from '@/components/common/Logo'
 import ToastContainer from '@/components/common/ToastContainer'
 import type { UserProfile } from '@/types/database.types'
@@ -81,16 +82,9 @@ function Root() {
     void router.preloadRoute({ to: target }).catch(() => {})
   }, [signingIn])
 
-  // Keeps every formatCurrency(amount) call across the app (the vast
-  // majority never pass a currency explicitly) in sync with the signed-in
-  // user's actual Profile → Currency setting instead of a hardcoded BDT
-  // default. See lib/utils.ts's setActiveCurrency.
-  useEffect(() => {
-    setActiveCurrency(profile?.currency ?? 'BDT')
-  }, [profile?.currency])
-
   useEffect(() => {
     async function loadProfile(userId: string) {
+      void loadAISettings(userId).catch(() => {}) // this device's settings stay as they are
       const { data } = await supabase
         .from('profiles')
         .select('*')
@@ -217,6 +211,7 @@ function Root() {
         useAuthStore.getState().clear()
         queryClient.clear()
         clearLocalUserData()
+        resetAIKeySync()
         if (initialSessionResolved) setLoading(false)
         if (router.state.location.pathname !== '/reset-password') {
           void router.navigate({ to: '/login', replace: true })

@@ -18,7 +18,7 @@ export default function PrivacyPage() {
       <main className="legal-main">
         <article className="legal-card">
           <h1 className="legal-title">Privacy Policy</h1>
-          <p className="legal-updated">Last updated: December 24, 2026</p>
+          <p className="legal-updated">Last updated: December 25, 2026</p>
 
           <p>
             Pencekeep (<a href="https://pencekeep.bustandeen.com">pencekeep.bustandeen.com</a>) is an
@@ -56,8 +56,15 @@ export default function PrivacyPage() {
           <h2>3. Optional AI Features (Bring Your Own Key)</h2>
           <p>
             AI features are optional and require explicit consent plus your own Groq API key. Your
-            Groq key is stored only in your browser&apos;s <code>localStorage</code> and cleared on
-            sign-out. When enabled, AI requests are sent directly from your browser to{' '}
+            Groq key is kept in your browser&apos;s <code>localStorage</code> and cleared from that
+            browser on sign-out. If you choose &quot;Keep this key in my account&quot;, a copy is also
+            stored encrypted in our database, together with your AI model, consent and name masking
+            choices, so AI works on your other devices. The app only returns it to your own signed-in
+            session. As with any hosted service, the operator of the database has the technical
+            ability to decrypt it. You can remove it at any time in Settings, and it is deleted with your
+            account. Requests about your own finances include only your share of household
+            expenses. The AI insight on a household&apos;s Analytics tab also includes each
+            member&apos;s totals. When enabled, AI requests are sent directly from your browser to{' '}
             <code>api.groq.com</code>, never proxied through a Pencekeep server.
           </p>
 

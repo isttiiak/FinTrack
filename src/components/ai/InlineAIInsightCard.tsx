@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { AlertCircle, Check, ChevronUp, Copy, RefreshCw, Sparkles } from 'lucide-react'
 import { getGroqModel, isAIReady } from '@/lib/groq'
+import { useAISettingsVersion } from '@/lib/aiKeySync'
 import { formatAIResult } from './aiFormatting'
 import { ModelFooter } from './ModelFooter'
 import './AIHub.css'
@@ -26,6 +27,7 @@ export default function InlineAIInsightCard({
   className,
   onRun,
 }: InlineAIInsightCardProps) {
+  useAISettingsVersion() // re-render when AI settings arrive from the account
   const ready = isAIReady()
   const [result, setResult] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)

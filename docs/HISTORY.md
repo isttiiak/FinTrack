@@ -672,6 +672,8 @@ Sheet 6: Ledger Payments
 | 2026-12-24 | Household ownership passes on by trigger when an account is deleted; removed members need a new invite code to return (`028`) | A trigger covers every way an account can be deleted, not only the monthly purge. Rejoining is tied to the code changing, so an admin stays in control without a separate block list |
 | 2026-12-24 | Due recurring transactions are created through one RPC that advances the rule in the same step (`029`); Undo leaves the date advanced | Separate insert and update calls could half-fail or overlap on two devices and add a bill twice. Rolling the date back on Undo made the same entries due again |
 | 2026-12-24 | Notification jobs read `project_url` from Vault (`029`) | `005` hardcoded the hosted project, so self-hosted copies called it. Released migrations are not edited, so `029` replaces the jobs |
+| 2026-12-25 | A user can keep their Groq key with their account, encrypted in Supabase Vault (031) | Signing out or changing device lost the key, so people stopped using AI. Still BYOK and still no proxy: the key goes back only to its owner's session, and requests go straight to Groq. Opt-in, because existing keys were saved under a "browser only" promise |
+| 2026-12-25 | AI counts the user's share of household expenses as spending | Only a balance was sent before. Shares already logged by the bridge are not added twice, and settlements are left out because the share they pay for is counted. The app's own pages are unchanged, so the AI is told when its total is higher |
 
 ---
 
