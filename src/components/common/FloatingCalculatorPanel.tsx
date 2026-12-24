@@ -71,15 +71,20 @@ export default function FloatingCalculatorPanel() {
       // mobile the trigger is the topbar's calculator icon (top-right), so
       // open near the top-right instead of the old bottom-left default.
       const isDesktop = window.innerWidth >= 769
+      const topbar = document.querySelector('.app-topbar')
+      const topbarBottom = !isDesktop && topbar && getComputedStyle(topbar).display !== 'none'
+        ? Math.ceil(topbar.getBoundingClientRect().bottom)
+        : 0
+      const minY = Math.max(8, topbarBottom + 8)
       const defaultX = isDesktop ? 264 : maxX
-      const defaultY = isDesktop ? Math.max(8, maxY - 100) : 64
+      const defaultY = isDesktop ? Math.max(8, maxY - 100) : minY
       const curX = x.get()
       const curY = y.get()
       const isUnset = useDefaultIfUnset && calculatorPosition.x === 0 && calculatorPosition.y === 0
       const targetX = isUnset ? defaultX : useDefaultIfUnset ? calculatorPosition.x : curX
       const targetY = isUnset ? defaultY : useDefaultIfUnset ? calculatorPosition.y : curY
       x.set(Math.min(Math.max(targetX, 8), maxX))
-      y.set(Math.min(Math.max(targetY, 8), maxY))
+      y.set(Math.min(Math.max(targetY, minY), Math.max(minY, maxY)))
     }
 
     clampPosition(true)
