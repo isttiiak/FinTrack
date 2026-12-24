@@ -15,6 +15,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useDemoStore } from '@/stores/demoStore'
 import { loadAISettings, resetAIKeySync } from '@/lib/aiKeySync'
 import { clearLocalUserData, formatDate } from '@/lib/utils'
+import DeleteNowPanel from '@/components/auth/DeleteNowPanel'
 import { Logo } from '@/components/common/Logo'
 import ToastContainer from '@/components/common/ToastContainer'
 import type { UserProfile } from '@/types/database.types'
@@ -314,7 +315,7 @@ function Root() {
           </h1>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6 }}>
             Your account was marked for deletion on <strong style={{ color: 'var(--text-primary)' }}>{formatDate(profile.deleted_at)}</strong>.
-            Restore your account to cancel deletion and continue using Pencekeep, or sign out.
+            Everything is removed 30 days after that. Restore your account to keep using Pencekeep, or sign out.
           </p>
           {restoreError && (
             <p style={{ fontSize: 12, color: '#FCA5A5', margin: 0 }}>{restoreError}</p>
@@ -339,6 +340,7 @@ function Root() {
               Sign Out
             </button>
           </div>
+          <DeleteNowPanel userId={profile.id} disabled={restoring} />
         </div>
         <ToastContainer />
       </div>

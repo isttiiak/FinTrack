@@ -1386,6 +1386,7 @@ function DangerSection() {
       if (isAIKeySynced()) await removeKeyFromAccount().catch(() => {})
       clearLocalUserData()
       qc.clear()
+      addToast({ type: 'info', message: 'Account scheduled for deletion. Sign in within 30 days to restore it, or to delete it right away.', duration: 12000 })
       await supabase.auth.signOut()
     } catch {
       addToast({ type: 'error', message: 'Account deletion failed. Please try again.' })
@@ -1447,7 +1448,7 @@ function DangerSection() {
         {step === 'idle' && (
           <motion.div key="idle" variants={fadeUp} initial="initial" animate="animate">
             <p className="settings-section-desc" style={{ marginBottom: 12 }}>
-              Permanently delete your account and all data. A 30-day recovery window applies.
+              Your account is kept for 30 days in case you change your mind, then everything is removed. To delete it right away, sign in again afterwards and choose Delete permanently now.
             </p>
             <button
               className="danger-btn"

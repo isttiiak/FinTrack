@@ -85,7 +85,8 @@ export default function PrivacyPage() {
             <li>
               <strong>Delete anytime:</strong> You may delete your account from Settings. Account
               deletion starts a 30-day recovery window, after which your data is permanently
-              removed.
+              removed. To skip the wait, sign in again during that window and choose to delete
+              permanently now.
             </li>
           </ul>
 
