@@ -9,22 +9,6 @@
   justify-content: center;
   padding: 16px;
 }
-@media (max-width: 640px) {
-  .payf-overlay {
-    align-items: flex-end;
-    padding: 0;
-  }
-  .payf-panel {
-    border-radius: 20px 20px 0 0 !important;
-    max-height: 92dvh;
-    padding-bottom: max(20px, env(safe-area-inset-bottom));
-  }
-}
-@media (max-width: 480px) {
-  .payf-panel {
-    padding: 18px 16px max(20px, env(safe-area-inset-bottom));
-  }
-}
 .payf-panel {
   width: 100%;
   max-width: 420px;
@@ -35,6 +19,22 @@
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
   max-height: 92vh;
   overflow-y: auto;
+}
+@media (max-width: 640px) {
+  .payf-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .payf-panel {
+    border-radius: 20px 20px 0 0 !important;
+    max-height: min(92dvh, calc(100dvh - var(--safe-top) - 12px));
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 480px) {
+  .payf-panel {
+    padding: 18px 16px max(20px, env(safe-area-inset-bottom));
+  }
 }
 .payf-header {
   display: flex;

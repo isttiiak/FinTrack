@@ -46,11 +46,17 @@
   --mobilenav-height: 60px;
 }
 
-/* Non-notched iPhones (e.g. iPhone SE 2020/2022) draw a 20px translucent status bar
-   over the page in standalone PWA mode even when env(safe-area-inset-top) reports 0px. */
-@media (display-mode: standalone) and (max-width: 768px) {
-  :root {
-    --safe-top: max(20px, env(safe-area-inset-top, 0px));
+/* iOS standalone PWAs running edge-to-edge under the status bar (including
+   already-installed Home Screen apps on iOS 26 where Liquid Glass applies a
+   ~55px top scroll-edge blur on non-notched iPhones like iPhone SE 2020).
+   Scoped to html[data-ios-pwa-cover="true"] set synchronously by iosPwa.ts
+   so non-edge-to-edge installs, Android PWAs, landscape mode, and browsers
+   are unaffected. */
+@media (max-width: 768px) and (orientation: portrait) {
+  html[data-ios-pwa-cover="true"] {
+    --safe-top: max(54px, env(safe-area-inset-top, 0px));
+    --topbar-height: 52px;
+    overscroll-behavior-y: none;
   }
 }
 
@@ -75,7 +81,7 @@ html {
 html,
 body,
 #root {
-  height: 100%;
+  min-height: 100%;
   margin: 0;
   padding: 0;
 }
@@ -717,18 +723,6 @@ h3 {
     pointer-events: auto;
   }
 }
-@media (max-width: 540px) {
-  .expense-card-actions {
-    flex-basis: 100%;
-    justify-content: flex-end;
-    padding-top: 8px;
-    border-top: 1px solid rgba(33, 42, 36, 0.55);
-  }
-  .expense-action-btn {
-    height: 30px;
-    padding: 0 10px;
-  }
-}
 .expense-action-btn {
   height: 26px;
   padding: 0 8px;
@@ -744,6 +738,18 @@ h3 {
   transition:
     background 0.15s,
     color 0.15s;
+}
+@media (max-width: 540px) {
+  .expense-card-actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+    padding-top: 8px;
+    border-top: 1px solid rgba(33, 42, 36, 0.55);
+  }
+  .expense-action-btn {
+    height: 30px;
+    padding: 0 10px;
+  }
 }
 .expense-action-edit {
   background: var(--bg-elevated);

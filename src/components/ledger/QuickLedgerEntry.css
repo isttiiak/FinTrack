@@ -17,7 +17,7 @@
   .qle-panel {
     border-radius: 20px 20px 0 0 !important;
     max-height: 92vh !important;
-    max-height: 92dvh !important;
+    max-height: min(92dvh, calc(100dvh - var(--safe-top) - 12px)) !important;
   }
 }
 @media (max-width: 480px) {
