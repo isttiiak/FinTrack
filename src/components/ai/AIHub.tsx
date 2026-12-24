@@ -11,11 +11,14 @@ import {
   ChevronUp,
 } from 'lucide-react'
 import {
-  groqChat,
   isGroqConfigured,
   getGroqModel,
 } from '@/lib/groq'
-import { hasAIConsent } from '@/lib/aiPrivacy'
+import { getMaskContacts, hasAIConsent } from '@/lib/aiPrivacy'
+import { getIncludeHousehold, mergeHouseholdShares, setIncludeHousehold } from '@/lib/aiHouseholdShare'
+import { useAISettingsVersion } from '@/lib/aiKeySync'
+import { askFinanceAI } from '@/lib/aiMoney'
+import { useHouseholdShares } from '@/hooks/useHouseholdShares'
 import {
   buildMonthlyContext,
   buildDebtContext,
@@ -46,9 +49,11 @@ import {
 } from '@/lib/utils'
 import { detectTimezone } from '@/lib/region'
 import { fadeUp } from '@/lib/animations'
+import type { Transaction } from '@/types/expense.types'
 import ErrorBanner from '@/components/common/ErrorBanner'
 import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
 import AIConsentCard from './AIConsentCard'
+import HouseholdShareToggle from './HouseholdShareToggle'
 import { formatAIResult, groqModelLabel } from './aiFormatting'
 import { ModelFooter } from './ModelFooter'
 import './AIHub.css'
@@ -283,13 +288,15 @@ export default function AIHub({
   excludeEvents?: boolean
   onOpenAdvisorTab?: () => void
 }) {
+  const settingsVersion = useAISettingsVersion()
   const configured = isGroqConfigured()
+  const [includeHousehold, setIncludeHouseholdState] = useState(() => getIncludeHousehold())
   const [consented, setConsented] = useState(() => hasAIConsent())
   const isExpensesOnly = useIsExpensesOnly()
 
   useEffect(() => {
     setConsented(hasAIConsent())
-  }, [])
+  }, [settingsVersion])
 
   const { selectedMonthEnd, twelveAgo, sevenDaysAgo, todayIso } = useMemo(() => {
     const [selYear, selMon] = parseMonthSafe(selectedMonth)
@@ -310,18 +317,25 @@ export default function AIHub({
   const { data: rawThisTxns = [] } = thisTxnsQ
   const { data: rawLast7DaysTxns = [] } = last7DaysQ
 
-  const allTxns = useMemo(
-    () => (excludeEvents ? rawAllTxns.filter((t) => !t.event_id) : rawAllTxns),
-    [rawAllTxns, excludeEvents],
-  )
-  const thisTxns = useMemo(
-    () => (excludeEvents ? rawThisTxns.filter((t) => !t.event_id) : rawThisTxns),
-    [rawThisTxns, excludeEvents],
-  )
-  const last7DaysTxns = useMemo(
-    () => (excludeEvents ? rawLast7DaysTxns.filter((t) => !t.event_id) : rawLast7DaysTxns),
-    [rawLast7DaysTxns, excludeEvents],
-  )
+  const sharesQ = useHouseholdShares({ enabled: configured && consented && includeHousehold })
+  const shares = includeHousehold ? sharesQ.data : undefined
+  const currency = getActiveCurrency()
+  const maskContacts = getMaskContacts()
+
+  const { allTxns, thisTxns, last7DaysTxns } = useMemo(() => {
+    const prepare = (txns: Transaction[], from: string, to: string) => {
+      const merged = mergeHouseholdShares(txns, shares, { currency, from, to, maskContacts })
+      return excludeEvents ? merged.filter((t) => !t.event_id) : merged
+    }
+    return {
+      allTxns: prepare(rawAllTxns, twelveAgo, selectedMonthEnd),
+      thisTxns: prepare(rawThisTxns, `${selectedMonth}-01`, selectedMonthEnd),
+      last7DaysTxns: prepare(rawLast7DaysTxns, sevenDaysAgo, todayIso),
+    }
+  }, [
+    rawAllTxns, rawThisTxns, rawLast7DaysTxns, shares, excludeEvents, currency, maskContacts,
+    selectedMonth, selectedMonthEnd, twelveAgo, sevenDaysAgo, todayIso,
+  ])
 
   const budgetsQ = useBudgets(selectedMonth)
   const { data: budgetRows = [] } = budgetsQ
@@ -342,21 +356,22 @@ export default function AIHub({
     { enabled: configured && consented && !excludeEvents },
   )
 
-  const isDataLoading = allTxnsQ.isLoading || thisTxnsQ.isLoading
+  const isDataLoading = allTxnsQ.isLoading || thisTxnsQ.isLoading || last7DaysQ.isLoading || sharesQ.isLoading
   const isHealthLoading =
     isDataLoading ||
     budgetsQ.isLoading ||
     personsQ.isLoading ||
     investmentsQ.isLoading ||
     recurringRulesQ.isLoading
-  const hasError = allTxnsQ.isError || thisTxnsQ.isError || last7DaysQ.isError
+  const hasError = allTxnsQ.isError || thisTxnsQ.isError || last7DaysQ.isError || (includeHousehold && sharesQ.isError)
   const retryAll = () => {
     allTxnsQ.refetch()
     thisTxnsQ.refetch()
     last7DaysQ.refetch()
+    if (includeHousehold) sharesQ.refetch()
   }
 
-  const resetKey = `${selectedMonth}:${excludeEvents}`
+  const resetKey = `${selectedMonth}:${excludeEvents}:${includeHousehold}`
 
   const ctx = useMemo(
     () =>
@@ -477,7 +492,7 @@ export default function AIHub({
     setBriefCopied(false)
     const model = getGroqModel()
     try {
-      const text = await groqChat(
+      const text = await askFinanceAI(
         'You are an executive personal finance advisor. Write a crisp monthly financial health briefing: 1) headline assessment referencing the score, 2) top 2 wins, 3) top 2 risks or action items for this month. Keep under 160 words. Use bullet points, never a markdown table.',
         `${health.summaryForAI}\n\n${fullCtx}`,
         { maxTokens: 1100, signal: controller.signal },
@@ -518,7 +533,7 @@ export default function AIHub({
     if (!summary.hasBaseline) {
       return `Need at least 1 prior month of spending history before ${selectedMonth} to compare against a baseline.`
     }
-    return groqChat(
+    return askFinanceAI(
       'You are a financial anomaly detector. Identify unusual spending: spikes over 40% above a category\'s average, AND brand-new categories (marked NEW) with a meaningfully large amount. Be concise and specific. Use bullet points, never a markdown table. Flag top 3 anomalies only. If nothing looks unusual, say so plainly instead of forcing three.',
       `Category spending vs ${summary.baselineMonths.length}-month average (${summary.baselineMonths.join(', ')}):\n${summary.lines}\n\nFull context:\n${ctx}`,
       { maxTokens: 900, signal },
@@ -544,7 +559,7 @@ export default function AIHub({
     const incomeLine = isExpensesOnly
       ? ''
       : `\nIncome received this week: ${formatCurrency(weekIncome)}`
-    return groqChat(
+    return askFinanceAI(
       'Generate a brief, friendly weekly spending digest. Include 2-3 highlights, 1 concern, and 1 motivational tip. Use emojis. Keep under 180 words. Use bullet points, never a markdown table.',
       `Week summary (${sevenDaysAgo} to ${todayIso}):\nTotal spent: ${formatCurrency(weekTotal)}\nExpense transaction count: ${weekExpenseTxns.length}${incomeLine}\nTop categories:\n${top || '  None'}\n\nMonth context:\n${fullCtx}`,
       { maxTokens: 900, signal },
@@ -569,7 +584,7 @@ export default function AIHub({
         return `  ${b.category!.name}: budget ${formatCurrency(b.monthly_limit)}${rolled}, spent ${formatCurrency(spent)} (${pct}%) ${status}`
       })
       .join('\n')
-    return groqChat(
+    return askFinanceAI(
       'Analyze budget vs actual spending. Explain WHY over-budget categories are high, suggest specific actions to bring them in line. Be concise and use bullet points, never a markdown table.',
       `Budget performance for ${selectedMonth}:\n${lines}\n\nContext:\n${ctx}`,
       { maxTokens: 900, signal },
@@ -592,7 +607,7 @@ export default function AIHub({
       .slice(0, 8)
       .map(([k, v]) => `  ${k}: ${formatCurrency(v)} total`)
       .join('\n')
-    return groqChat(
+    return askFinanceAI(
       'Identify recurring spending patterns and habits. Look for expensive habits, daily/weekly patterns, and optimization opportunities. Suggest 3-5 concrete ways to save money. Use bullet points, never a markdown table.',
       `6-month spending trend:\n${trendLines}\n\nCumulative top categories:\n${topAll}\n\nCurrent month:\n${fullCtx}`,
       { maxTokens: 1000, signal },
@@ -604,7 +619,7 @@ export default function AIHub({
     if (!rec.hasData) {
       return 'No expense history found yet. Log some expenses first to generate budget recommendations.'
     }
-    return groqChat(
+    return askFinanceAI(
       'Based on the user\'s actual spending patterns, suggest realistic monthly budget targets for each category. Aim for 10-20% reductions where possible. Show the recommended budget amount and expected savings. Use bullet points, never a markdown table.',
       `Monthly average spending (${rec.monthsUsed.length}-month avg: ${rec.monthsUsed.join(', ')}):\n${rec.lines}\n\nContext:\n${ctx}`,
       { maxTokens: 1000, signal },
@@ -618,7 +633,7 @@ export default function AIHub({
     if (!auditCtx) {
       return 'No active recurring rules or repeated expense patterns found yet.'
     }
-    return groqChat(
+    return askFinanceAI(
       'Audit the user\'s fixed recurring costs and unscheduled repeated expenses. Highlight the biggest fixed burn drivers, flag any repeated patterns worth scheduling or reviewing for cancellation/downgrade, and estimate potential annual savings. Use concise bullet points, never a markdown table.',
       `${auditCtx}\n\nCurrent month context:\n${ctx}`,
       { maxTokens: 1000, signal },
@@ -630,7 +645,7 @@ export default function AIHub({
     if (!invCtx) {
       return 'No investments recorded yet. Add holdings on the Investments page to unlock portfolio reviews.'
     }
-    return groqChat(
+    return askFinanceAI(
       'You are an objective portfolio analyst (not giving licensed financial advice). Review concentration risk by category, holdings valued at cost vs market value, realized returns & XIRR/ROI where available, and upcoming maturities. Give 3-4 concrete, plain-language observations. Use bullet points, never a markdown table.',
       `${invCtx}\n\nAdd a short closing note that this is informational, not licensed financial advice.`,
       { maxTokens: 1100, signal },
@@ -645,7 +660,7 @@ export default function AIHub({
     if (!evCtx) {
       return 'No active or recent events found. Create an event on the Events page to analyze its budget and burn rate.'
     }
-    return groqChat(
+    return askFinanceAI(
       'Review the user\'s active and recent events. Compare gross spend vs budget, note any contributions/reimbursements reducing net cost, flag high daily burn rates or over-budget risks, and suggest 2-3 practical adjustments. Use bullet points, never a markdown table.',
       `${evCtx}\n\nCurrent month context:\n${ctx}`,
       { maxTokens: 1000, signal },
@@ -678,7 +693,7 @@ export default function AIHub({
       .join('\n')
     const alreadyCovered = baseline.avgIncome - baseline.avgExpense >= neededPerMonth
 
-    return groqChat(
+    return askFinanceAI(
       `Create a specific, achievable monthly savings plan to meet the user's financial goal.
 The category breakdown below is a different, partial-month figure than the monthly averages above it. That's expected, so they won't sum to match. Use the averages for the savings math and the categories only for realistic examples of what to trim.
 ${
@@ -703,7 +718,7 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
       .slice(0, 8)
       .map(([k, v]) => `  ${k}: ${formatCurrency(v)}`)
       .join('\n')
-    return groqChat(
+    return askFinanceAI(
       `Give the user a rough, general impression of how their spending compares to a typical household where they live (their currency is ${getActiveCurrency()} and timezone ${detectTimezone()}; infer the country from these, and if unclear, say so and compare generally), using your general knowledge. You do NOT have a real benchmark dataset, so do not invent precise percentages or cite specific statistics as if they were verified. Say plainly this is a general estimate, not verified data. Be encouraging for areas that look reasonable and specific about areas that look high. Use a simple bullet format, never a markdown table. Write in plain language and avoid em-dashes.`,
       `User monthly spending:\n${spendingList}\n\nTotal: ${formatCurrency(total)}\n\nContext:\n${ctx}`,
       { maxTokens: 1100, signal },
@@ -711,11 +726,11 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
   }
 
   async function runDebtStrategy(signal: AbortSignal) {
-    const debtCtx = buildDebtContext(persons)
+    const debtCtx = buildDebtContext(persons, getMaskContacts())
     if (debtCtx.includes('No outstanding')) {
       return 'No outstanding debts or lent amounts found in your Lent & Debt records.'
     }
-    return groqChat(
+    return askFinanceAI(
       'Analyze the debts/loans and recommend optimal payoff strategies. Compare Snowball vs Avalanche approaches. Estimate time to payoff. Be specific with monthly payment recommendations. Use bullet points, never a markdown table, since this app cannot render tables. Write in plain language and avoid em-dashes.',
       `Outstanding debts and lent amounts:\n${debtCtx}\n\nFinancial context:\n${ctx}`,
       { maxTokens: 1100, signal },
@@ -759,6 +774,13 @@ Be realistic and encouraging. Use bullet points and show before/after amounts, n
           <span className="aih-provider-badge">Groq · {groqModelLabel(getGroqModel())}</span>
           {excludeEvents && <span className="aih-provider-badge">Events excluded</span>}
         </div>
+        <HouseholdShareToggle
+          included={includeHousehold}
+          onChange={(next) => {
+            setIncludeHousehold(next)
+            setIncludeHouseholdState(next)
+          }}
+        />
         <span className="aih-header-sub">
           {isDataLoading ? 'Loading your financial data…' : 'Powered by Groq free tier · Full-history advisor + quick analyses'}
         </span>

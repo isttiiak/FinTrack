@@ -83,7 +83,7 @@ describe('buildMonthlyContext', () => {
     expect(ctx).toContain('Total spent: ৳1,200')
     expect(ctx).toContain('Total income: ৳40,000')
     expect(ctx).toContain('Food: budget ৳3,000, spent ৳1,200 (40%)')
-    expect(ctx).not.toContain('Event spending:')
+    expect(ctx).not.toContain('Event spending (included in total):')
   })
 
   it('appends Event spending sorted by total when event-tagged expenses exist', () => {
@@ -100,8 +100,8 @@ describe('buildMonthlyContext', () => {
 
     const ctx = buildMonthlyContext(thisTxns, thisTxns, [], '2026-11')
 
-    expect(ctx).toContain('Event spending:')
-    const section = ctx.split('Event spending:\n')[1]
+    expect(ctx).toContain('Event spending (included in total):')
+    const section = ctx.split('Event spending (included in total):\n')[1]
     expect(section).toBe(
       "  Cox's Bazar Trip: ৳6,650\n  Cousin's Wedding: ৳3,500\n  Event: ৳800",
     )

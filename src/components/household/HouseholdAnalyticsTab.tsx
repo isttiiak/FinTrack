@@ -26,7 +26,8 @@ import {
   getHouseholdShareUrl,
 } from '@/lib/householdShareText'
 import { buildHouseholdAnalyticsContext } from '@/lib/aiContext'
-import { groqChat } from '@/lib/groq'
+import { askFinanceAI } from '@/lib/aiMoney'
+import { getMaskContacts } from '@/lib/aiPrivacy'
 import InlineAIInsightCard from '@/components/ai/InlineAIInsightCard'
 import { useUIStore } from '@/stores/uiStore'
 import { cn, getActiveCurrencySymbol, toISODateString } from '@/lib/utils'
@@ -238,10 +239,10 @@ export default function HouseholdAnalyticsTab({
           accent={accent}
           resetKey={`${detail.household.id}:${period.label}:${report.kpis.totalSpend}`}
           onRun={(signal) =>
-            groqChat(
+            askFinanceAI(
               'Analyze this shared household report concisely in 3-4 bullet points: top spending drivers, budget status if set, member contribution fairness, and one practical tip. Never use a markdown table.',
-              buildHouseholdAnalyticsContext(report, currency),
-              { maxTokens: 900, signal },
+              buildHouseholdAnalyticsContext(report, currency, getMaskContacts()),
+              { maxTokens: 900, signal, currency },
             )
           }
         />

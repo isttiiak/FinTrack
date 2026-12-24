@@ -55,7 +55,7 @@ import {
 } from '@/lib/events'
 import { AXIS_TICK, GRID_STROKE, TOOLTIP_STYLE } from '@/lib/chartTheme'
 import { buildEventDeepContext } from '@/lib/aiContext'
-import { groqChat } from '@/lib/groq'
+import { askFinanceAI } from '@/lib/aiMoney'
 import InlineAIInsightCard from '@/components/ai/InlineAIInsightCard'
 import { exportEventCsv, exportEventExcel } from '@/lib/export'
 import { formatCurrency, formatDate, getActiveCurrencySymbol, toISODateString } from '@/lib/utils'
@@ -741,7 +741,7 @@ export default function EventDetailPage() {
           accent={eventColor}
           resetKey={`${event.id}:${eventTxns.length}:${summary.totalSpent}`}
           onRun={(signal) =>
-            groqChat(
+            askFinanceAI(
               'Give a concise event spending brief in 3-4 bullet points: budget status, daily burn rate, top category driver, and one practical takeaway. Never use a markdown table.',
               buildEventDeepContext([event], eventTxns, todayIso, event.id),
               { maxTokens: 900, signal },

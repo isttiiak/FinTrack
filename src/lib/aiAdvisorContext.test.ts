@@ -348,3 +348,63 @@ describe('buildAdvisorSystemPrompt & starter prompts', () => {
     expect(starters.some((s) => s.label.includes('Lent & debt'))).toBe(true)
   })
 })
+
+describe('events and household share', () => {
+  beforeEach(() => setActiveCurrency('BDT'))
+
+  const withHousehold = (over: Partial<AdvisorDataInput> = {}) => {
+    const base = makeFullInput()
+    const hh = base.households[0].household
+    return makeFullInput({
+      householdShares: {
+        households: [{ id: hh.id, name: hh.name, currency: 'BDT' }],
+        shares: [{ expenseId: 'x1', householdId: hh.id, date: '2026-12-11', description: 'Electricity bill', category: 'Utilities', share: 1750 }],
+        linkedExpenseIds: [],
+        settlementIds: [],
+      },
+      ...over,
+    })
+  }
+
+  it('counts the household share in totals and says where it came from', () => {
+    const { dossier } = buildAdvisorDossier(withHousehold())
+    expect(dossier).toContain('SPENDING SOURCES')
+    expect(dossier).toMatch(/your household share \(Flat 4B ৳1,750\)/)
+    expect(dossier).toContain('Your share of its expenses: ৳1,750 all time')
+    expect(dossier).toContain('Utilities (Household)')
+    expect(buildAdvisorDossier(makeFullInput()).dossier).not.toContain('Utilities (Household)')
+  })
+
+  it('finds household and event records by those words', () => {
+    const household = retrieveQuestionEvidence('How much went to household bills?', withHousehold())
+    expect(household.text).toContain('Electricity bill')
+    expect(household.text).toContain('your share, Flat 4B')
+
+    const input = withHousehold()
+    const trip = input.events[0]
+    input.allTransactions = [...input.allTransactions, makeTxn({ id: 'ev1', amount: 4200, description: 'Hotel', event_id: trip.id, event: trip })]
+    const events = retrieveQuestionEvidence('Show my event spending', input)
+    expect(events.matchedTxnsCount).toBe(1)
+    expect(events.text).toContain("event: Cox's Bazar Trip")
+  })
+
+  it('keeps events, debts and households when a long history has to be shortened', () => {
+    const input = withHousehold()
+    const many: Transaction[] = []
+    for (let y = 2015; y <= 2026; y++) {
+      for (let m = 1; m <= 12; m++) {
+        const date = `${y}-${String(m).padStart(2, '0')}-05`
+        const cat = { ...catFood, id: `c${m}`, name: `A fairly long category name number ${m}` }
+        many.push(makeTxn({ id: `${y}-${m}`, txn_date: date, amount: 123456.78, category: cat, category_id: cat.id }))
+      }
+    }
+    input.allTransactions = many
+    input.budgets = many.slice(0, 12).map((t) => ({ category_id: t.category_id!, monthly_limit: 99999, category: t.category }))
+    input.investments = Array.from({ length: 12 }, (_, i) => ({ ...input.investments[0], id: `i${i}`, name: `A long investment holding name ${i}` }))
+    const { dossier } = buildAdvisorDossier(input)
+    expect(dossier.length).toBeLessThanOrEqual(7200)
+    for (const part of ['EVENTS (ACTIVE & PAST)', 'LENT & DEBT LEDGER', 'SHARED HOUSEHOLDS', 'SPENDING SOURCES', 'more not shown', '  2026-12: spent']) {
+      expect(dossier).toContain(part)
+    }
+  })
+})

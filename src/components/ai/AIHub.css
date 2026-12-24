@@ -691,3 +691,30 @@
     transform: rotate(360deg);
   }
 }
+
+/* Which spending the AI counts (household share, events) */
+.aih-source-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    color 0.12s,
+    border-color 0.12s;
+}
+.aih-source-toggle:hover {
+  color: var(--text-primary);
+}
+.aih-source-toggle-active {
+  background: rgba(79, 169, 129, 0.14);
+  border-color: rgba(79, 169, 129, 0.35);
+  color: var(--accent-teal);
+}

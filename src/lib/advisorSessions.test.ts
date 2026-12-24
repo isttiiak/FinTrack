@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  buildChatHistory,
   ADVISOR_SESSIONS_KEY,
   LEGACY_ADVISOR_SESSION_KEY,
   buildFollowUpSuggestions,
@@ -98,5 +99,17 @@ describe('advisorSessions', () => {
     })
     expect(followUps).toHaveLength(3)
     expect(followUps.some((f) => f.toLowerCase().includes('risk concentration'))).toBe(true)
+  })
+})
+
+describe('buildChatHistory', () => {
+  it('keeps the newest turns within the size limit and drops errors', () => {
+    const msgs = Array.from({ length: 10 }, (_, i) =>
+      createAdvisorMessage({ role: i % 2 ? 'ai' : 'user', text: `${i} ${'x'.repeat(2000)}` }),
+    )
+    const history = buildChatHistory([...msgs, createAdvisorMessage({ role: 'ai', text: 'Error', isError: true })])
+    expect(history).toHaveLength(3)
+    expect(history[2].content.startsWith('9 ')).toBe(true)
+    expect(history.reduce((n, m) => n + m.content.length, 0)).toBeLessThan(4_100)
   })
 })

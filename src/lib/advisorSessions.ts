@@ -1,4 +1,5 @@
 import type { AdvisorScope } from './aiAdvisorContext'
+import type { GroqMessage } from './groq'
 
 export const ADVISOR_SESSIONS_KEY = 'fintrack_ai_advisor_sessions_v1'
 export const LEGACY_ADVISOR_SESSION_KEY = 'fintrack_ai_advisor_chat'
@@ -67,6 +68,30 @@ export function createAdvisorSession(opts?: {
     focus: opts?.focus ?? 'general',
     messages: [],
   }
+}
+
+const HISTORY_MESSAGES = 8
+const HISTORY_CHARS = 4_000
+const HISTORY_CHARS_PER_REPLY = 1_200
+
+// Recent turns sent along with a question. Long replies are shortened and the
+// oldest turns go first: Groq's free tier counts the whole request, so an
+// unlimited history made longer chats fail as "too large".
+export function buildChatHistory(messages: AdvisorMessage[]): GroqMessage[] {
+  const recent = messages.filter((m) => !m.isError && m.text.trim().length > 0).slice(-HISTORY_MESSAGES)
+  const out: GroqMessage[] = []
+  let used = 0
+  for (const m of recent.reverse()) {
+    const text = m.text.length > HISTORY_CHARS_PER_REPLY ? `${m.text.slice(0, HISTORY_CHARS_PER_REPLY)}…` : m.text
+    if (used + text.length > HISTORY_CHARS) break
+    used += text.length
+    out.unshift(
+      m.role === 'ai'
+        ? { role: 'assistant', content: text }
+        : { role: 'user', content: `<user_input>${text}</user_input>` },
+    )
+  }
+  return out
 }
 
 export function deriveSessionTitle(firstUserMessage: string): string {

@@ -8,6 +8,8 @@ import {
 import { computeEventBurnMetrics, computeEventSummary, formatEventDateRange } from './events'
 import { detectRecurringCandidates } from './recurring'
 import { formatMoney } from './household'
+import { maskEntityName } from './aiPrivacy'
+import { isUnloggedShare, spendingSources, type AITransaction } from './aiHouseholdShare'
 import type { Transaction } from '@/types/expense.types'
 import type { PersonWithLedgers } from '@/types/ledger.types'
 import type { Investment } from '@/types/investment.types'
@@ -46,8 +48,8 @@ export function monthlyAgg(txns: Transaction[]): Record<string, { expense: numbe
 
 // ── Primary context block used by most features ───────────────────────────────
 export function buildMonthlyContext(
-  thisTxns: Transaction[],
-  allTxns: Transaction[],
+  thisTxns: AITransaction[],
+  allTxns: AITransaction[],
   budgets: Budget[],
   selectedMonth: string,
   opts?: { expensesOnly?: boolean },
@@ -86,18 +88,13 @@ export function buildMonthlyContext(
     })
     .join('\n')
 
-  // Event spending breakdown (only when event-tagged expenses exist in thisTxns)
-  const eventMap: Record<string, number> = {}
-  for (const t of thisTxns) {
-    if (t.type === 'Expense' && t.event_id) {
-      const name = t.event?.name ?? 'Event'
-      eventMap[name] = (eventMap[name] ?? 0) + t.amount
-    }
-  }
-  const eventLines = Object.entries(eventMap)
-    .sort(([, a], [, b]) => b - a)
-    .map(([name, total]) => `  ${name}: ${formatCurrency(total)}`)
-    .join('\n')
+  // Event and household spending are part of the totals above; these lines say
+  // which part, so the model neither misses them nor adds them twice
+  const sources = spendingSources(thisTxns)
+  const sourceLines = (items: Array<{ name: string; amount: number }>) =>
+    items.map(({ name, amount }) => `  ${name}: ${formatCurrency(amount)}`).join('\n')
+  const eventLines = sourceLines(sources.events)
+  const householdLines = sourceLines(sources.households)
 
   const headerLines = [
     `Month: ${selectedMonth}`,
@@ -120,7 +117,7 @@ Monthly trend (last 4 months):
 ${trend || '  No data'}
 
 Budget performance:
-${budgetLines || '  No budgets set'}${eventLines ? `\n\nEvent spending:\n${eventLines}` : ''}`
+${budgetLines || '  No budgets set'}${eventLines ? `\n\nEvent spending (included in total):\n${eventLines}` : ''}${householdLines ? `\n\nHousehold spending, the user's own share only (included in total):\n${householdLines}` : ''}`
 }
 
 // ── Anomaly summary (strictly prior 3-month baseline) ────────────────────────
@@ -252,17 +249,19 @@ export function buildGoalBaseline(
 }
 
 // ── Debt context for Feature 15 ──────────────────────────────────────────────
-export function buildDebtContext(persons: PersonWithLedgers[]): string {
+export function buildDebtContext(persons: PersonWithLedgers[], maskContacts = false): string {
   const lines: string[] = []
-  for (const p of persons) {
+  const open = persons.filter((p) => p.total_outstanding_lent > 0 || p.total_outstanding_debt > 0)
+  for (const [i, p] of open.entries()) {
+    const name = maskEntityName(p.name, i, 'Person', maskContacts)
     if (p.total_outstanding_lent > 0) {
       lines.push(
-        `  ${p.name} (Lent): total ${formatCurrency(p.total_lent)}, remaining ${formatCurrency(p.total_outstanding_lent)}`,
+        `  ${name} (Lent): total ${formatCurrency(p.total_lent)}, remaining ${formatCurrency(p.total_outstanding_lent)}`,
       )
     }
     if (p.total_outstanding_debt > 0) {
       lines.push(
-        `  ${p.name} (Debt): total ${formatCurrency(p.total_debt)}, remaining ${formatCurrency(p.total_outstanding_debt)}`,
+        `  ${name} (Debt): total ${formatCurrency(p.total_debt)}, remaining ${formatCurrency(p.total_outstanding_debt)}`,
       )
     }
   }
@@ -513,7 +512,12 @@ export function buildRecurringAuditContext(
 ): string {
   const expensesOnly = opts?.expensesOnly === true
   const active = rules.filter((r) => r.is_active && (!expensesOnly || r.type === 'Expense'))
-  const candidates = detectRecurringCandidates(allTxns, rules, parseDate(today)).filter(
+  const candidates = detectRecurringCandidates(
+    // Household bills have their own schedule; suggesting a personal one would log them twice
+    allTxns.filter((t) => !isUnloggedShare(t)),
+    rules,
+    parseDate(today),
+  ).filter(
     (c) => !expensesOnly || c.type === 'Expense',
   )
 
@@ -580,10 +584,11 @@ export function buildRecurringAuditContext(
 export function buildHouseholdAnalyticsContext(
   report: HouseholdAnalyticsReport,
   currency: string,
+  maskNames = false,
 ): string {
   const fmt = (n: number) => formatMoney(n, currency)
   const lines: string[] = [
-    `Household: ${report.household.name} (${report.period.label}, currency: ${currency})`,
+    `Household: ${maskEntityName(report.household.name, 0, 'Household', maskNames)} (${report.period.label}, currency: ${currency})`,
     `Total spend: ${fmt(report.kpis.totalSpend)} across ${report.kpis.expenseCount} shared expense${report.kpis.expenseCount === 1 ? '' : 's'}`,
     `Average monthly spend: ${fmt(report.kpis.avgMonthlySpend)} (${report.kpis.activeMonths} active month${report.kpis.activeMonths === 1 ? '' : 's'})`,
     `Verified settled: ${fmt(report.kpis.verifiedSettledVolume)} (${report.kpis.verifiedSettlementCount} payment${report.kpis.verifiedSettlementCount === 1 ? '' : 's'})`,
@@ -603,9 +608,9 @@ export function buildHouseholdAnalyticsContext(
 
   if (report.members.length > 0) {
     lines.push('', 'Member fairness (paid vs fair share in period):')
-    for (const m of report.members) {
+    for (const [i, m] of report.members.entries()) {
       const net = m.netInPeriod > 0 ? `+${fmt(m.netInPeriod)}` : m.netInPeriod < 0 ? `-${fmt(-m.netInPeriod)}` : 'even'
-      lines.push(`  - ${m.name}: paid ${fmt(m.paid)}, fair share ${fmt(m.fairShare)}, net ${net}`)
+      lines.push(`  - ${maskEntityName(m.name, i, 'Member', maskNames)}: paid ${fmt(m.paid)}, fair share ${fmt(m.fairShare)}, net ${net}`)
     }
   }
 

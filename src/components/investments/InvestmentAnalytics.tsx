@@ -11,7 +11,7 @@ import {
   type MaturityItem,
 } from '@/lib/investmentAnalytics'
 import { buildInvestmentDeepContext } from '@/lib/aiContext'
-import { groqChat } from '@/lib/groq'
+import { askFinanceAI } from '@/lib/aiMoney'
 import InlineAIInsightCard from '@/components/ai/InlineAIInsightCard'
 import type { Investment } from '@/types/investment.types'
 import './InvestmentAnalytics.css'
@@ -56,7 +56,7 @@ export default function InvestmentAnalytics({ investments }: { investments: Inve
             accent="#C2A24E"
             resetKey={invResetKey}
             onRun={(signal) =>
-              groqChat(
+              askFinanceAI(
                 'You are an objective portfolio analyst (not giving licensed financial advice). Review concentration risk by category, holdings valued at cost vs market value, realized returns & XIRR/ROI, and upcoming maturities. Give 3-4 concise bullet points, never a markdown table.',
                 `${buildInvestmentDeepContext(investments, today)}\n\nAdd a brief closing note that this is informational, not licensed financial advice.`,
                 { maxTokens: 900, signal },

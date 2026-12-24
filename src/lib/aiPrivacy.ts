@@ -84,6 +84,17 @@ export function sanitizeTextForAI(text: string, redact?: ProfileRedactionTokens)
   return out.replace(/\s+/g, ' ').trim()
 }
 
+// Same, line by line, so indentation and line breaks survive.
+export function sanitizeBlockForAI(text: string, redact?: ProfileRedactionTokens): string {
+  return text
+    .split('\n')
+    .map((line) => {
+      const leading = line.match(/^\s*/)?.[0] ?? ''
+      return `${leading}${sanitizeTextForAI(line.trim(), redact)}`
+    })
+    .join('\n')
+}
+
 export function maskEntityName(
   name: string,
   index: number,

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  CalendarDays,
   Check,
   Copy,
   Download,
@@ -25,6 +26,7 @@ import {
   X,
 } from 'lucide-react'
 import {
+  buildChatHistory,
   buildFollowUpSuggestions,
   createAdvisorMessage,
   filterAdvisorSessions,
@@ -36,6 +38,7 @@ import {
   buildAdvisorDossier,
   buildAdvisorStarterPrompts,
   buildAdvisorSystemPrompt,
+  getAdvisorTransactions,
   retrieveQuestionEvidence,
   type AdvisorDataInput,
   type AdvisorScope,
@@ -46,6 +49,9 @@ import {
   setMaskContacts as persistMaskContacts,
   type ProfileRedactionTokens,
 } from '@/lib/aiPrivacy'
+import { getIncludeHousehold, setIncludeHousehold } from '@/lib/aiHouseholdShare'
+import { pushAIPreferences, useAISettingsVersion } from '@/lib/aiKeySync'
+import { normalizeCurrencySymbols } from '@/lib/aiMoney'
 import { computeFinancialHealth } from '@/lib/financialHealth'
 import {
   getGroqModel,
@@ -58,6 +64,7 @@ import { useBudgets } from '@/hooks/useBudgets'
 import { useEvents } from '@/hooks/useEvents'
 import { useExpenses } from '@/hooks/useExpenses'
 import { useHouseholdHubSummaries } from '@/hooks/useHousehold'
+import { useHouseholdShares } from '@/hooks/useHouseholdShares'
 import { useInvestments } from '@/hooks/useInvestments'
 import { usePersons } from '@/hooks/useLedger'
 import { useRecurringRules } from '@/hooks/useRecurring'
@@ -65,7 +72,9 @@ import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
 import { useAdvisorStore } from '@/stores/advisorStore'
 import { useAuthStore } from '@/stores/authStore'
 import { getActiveCurrency, relativeTime, toISODateString } from '@/lib/utils'
+import ErrorBanner from '@/components/common/ErrorBanner'
 import AIConsentCard from './AIConsentCard'
+import HouseholdShareToggle from './HouseholdShareToggle'
 import { formatAIResult, groqModelLabel } from './aiFormatting'
 import { ModelFooter } from './ModelFooter'
 import './AIHub.css'
@@ -104,11 +113,15 @@ function formatMessageTime(iso: string): string {
 export default function FinancialAdvisorChat({
   variant,
   selectedMonth,
-  excludeEvents = false,
+  excludeEvents: excludeEventsProp,
   onClose,
   onExpand,
   onConsentGranted,
 }: FinancialAdvisorChatProps) {
+  const settingsVersion = useAISettingsVersion()
+  const [eventsHidden, setEventsHidden] = useState(false)
+  const excludeEvents = excludeEventsProp ?? eventsHidden
+  const [includeHousehold, setIncludeHouseholdState] = useState(() => getIncludeHousehold())
   const aiEnabled = isAIEnabled()
   const configured = isGroqConfigured()
   const [consented, setConsented] = useState(() => hasAIConsent())
@@ -179,6 +192,17 @@ export default function FinancialAdvisorChat({
   const eventsQ = useEvents()
   const recurringQ = useRecurringRules()
   const householdsQ = useHouseholdHubSummaries()
+  const sharesQ = useHouseholdShares({ enabled: dataReady && includeHousehold })
+  const currency = getActiveCurrency()
+
+  // Asking before everything has loaded would get answers about missing data
+  const dataLoading =
+    allTxnsQ.isLoading || budgetsQ.isLoading || personsQ.isLoading || investmentsQ.isLoading ||
+    eventsQ.isLoading || recurringQ.isLoading || householdsQ.isLoading || sharesQ.isLoading
+  const failedQueries = [
+    allTxnsQ, budgetsQ, personsQ, investmentsQ, eventsQ, recurringQ, householdsQ,
+    ...(includeHousehold ? [sharesQ] : []),
+  ].filter((q) => q.isError)
 
   const budgets = useMemo(
     () => (budgetsQ.data ?? []).map((b) => ({ ...b, monthly_limit: b.effective_limit })),
@@ -194,6 +218,7 @@ export default function FinancialAdvisorChat({
       events: eventsQ.data ?? [],
       recurringRules: recurringQ.data ?? [],
       households: householdsQ.data ?? [],
+      householdShares: includeHousehold ? sharesQ.data : undefined,
       scope,
       selectedMonth: activeMonth,
       excludeEvents,
@@ -209,6 +234,8 @@ export default function FinancialAdvisorChat({
       eventsQ.data,
       recurringQ.data,
       householdsQ.data,
+      sharesQ.data,
+      includeHousehold,
       scope,
       activeMonth,
       excludeEvents,
@@ -218,41 +245,26 @@ export default function FinancialAdvisorChat({
     ],
   )
 
+  // Amounts are formatted in the active currency, so a currency change rebuilds both
   const bundle = useMemo(
-    () => (dataReady ? buildAdvisorDossier(advisorInput) : null),
-    [dataReady, advisorInput],
+    () => (dataReady && currency ? buildAdvisorDossier(advisorInput) : null),
+    [dataReady, advisorInput, currency],
   )
 
-  const health = useMemo(
-    () =>
-      dataReady
-        ? computeFinancialHealth({
-            thisTxns: (allTxnsQ.data ?? []).filter(
-              (t) => t.txn_date.startsWith(activeMonth) && (!excludeEvents || !t.event_id),
-            ),
-            allTxns: excludeEvents
-              ? (allTxnsQ.data ?? []).filter((t) => !t.event_id)
-              : (allTxnsQ.data ?? []),
-            budgets,
-            persons: personsQ.data ?? [],
-            investments: investmentsQ.data ?? [],
-            recurringRules: recurringQ.data ?? [],
-            selectedMonth: activeMonth,
-            expensesOnly: isExpensesOnly,
-          })
-        : null,
-    [
-      dataReady,
-      allTxnsQ.data,
-      activeMonth,
-      excludeEvents,
-      budgets,
-      personsQ.data,
-      investmentsQ.data,
-      recurringQ.data,
-      isExpensesOnly,
-    ],
-  )
+  const health = useMemo(() => {
+    if (!dataReady || !currency) return null
+    const txns = getAdvisorTransactions(advisorInput)
+    return computeFinancialHealth({
+      thisTxns: txns.filter((t) => t.txn_date.startsWith(activeMonth)),
+      allTxns: txns,
+      budgets: advisorInput.budgets,
+      persons: advisorInput.persons,
+      investments: advisorInput.investments,
+      recurringRules: advisorInput.recurringRules,
+      selectedMonth: activeMonth,
+      expensesOnly: isExpensesOnly,
+    })
+  }, [dataReady, advisorInput, activeMonth, isExpensesOnly, currency])
 
   const starterPrompts = useMemo(
     () => (dataReady ? buildAdvisorStarterPrompts(advisorInput) : []),
@@ -279,7 +291,8 @@ export default function FinancialAdvisorChat({
 
   useEffect(() => {
     setConsented(hasAIConsent())
-  }, [])
+    setMaskContactsState(getMaskContacts())
+  }, [settingsVersion])
 
   useEffect(() => {
     return () => {
@@ -314,6 +327,7 @@ export default function FinancialAdvisorChat({
   function handleToggleMask(next: boolean) {
     setMaskContactsState(next)
     persistMaskContacts(next)
+    void pushAIPreferences()
   }
 
   function handleStop() {
@@ -389,20 +403,14 @@ export default function FinancialAdvisorChat({
 
   async function runTurn(questionText: string, baseMsgs: AdvisorMessage[], appendUser: boolean) {
     const q = questionText.trim()
-    if (!q || loading || !bundle || !activeSession) return
+    if (!q || loading || dataLoading || !bundle || !activeSession) return
     const sessionId = activeSession.id
 
-    const history: GroqMessage[] = baseMsgs
-      .filter((m) => !m.isError && m.text.trim().length > 0)
-      .slice(-8)
-      .map((m) => ({
-        role: m.role === 'ai' ? 'assistant' : 'user',
-        content: m.role === 'user' ? `<user_input>${m.text}</user_input>` : m.text,
-      }))
+    const history: GroqMessage[] = buildChatHistory(baseMsgs)
 
     const evidence = retrieveQuestionEvidence(q, advisorInput)
     const systemPrompt = buildAdvisorSystemPrompt({
-      currency: getActiveCurrency(),
+      currency,
       expensesOnly: isExpensesOnly,
       scope,
       focus,
@@ -422,6 +430,9 @@ export default function FinancialAdvisorChat({
     const controller = new AbortController()
     abortRef.current = controller
     let started = false
+    let raw = ''
+    const currencySource = [userPayload, ...history.filter((m) => m.role === 'user').map((m) => m.content)].join('\n')
+    const fixCurrency = (text: string) => normalizeCurrencySymbols(text, currencySource, currency)
 
     try {
       const finalAnswer = await groqChatStream(
@@ -429,6 +440,8 @@ export default function FinancialAdvisorChat({
         userPayload,
         (chunk) => {
           if (controller.signal.aborted) return
+          raw += chunk
+          const text = fixCurrency(raw)
           if (!started) {
             started = true
             setStreaming(true)
@@ -436,7 +449,7 @@ export default function FinancialAdvisorChat({
               sessionId,
               createAdvisorMessage({
                 role: 'ai',
-                text: chunk,
+                text,
                 model,
                 matchedCount: evidence.matchedTxnsCount,
                 evidencePreview: evidence.text || undefined,
@@ -447,22 +460,22 @@ export default function FinancialAdvisorChat({
           } else {
             updateLastAiMessage(
               sessionId,
-              (prev) => ({ ...prev, text: prev.text + chunk }),
+              (prev) => ({ ...prev, text }),
               { persist: false },
             )
           }
         },
-        { maxTokens: 1400, signal: controller.signal, history },
+        { maxTokens: 1400, signal: controller.signal, history, reasoningEffort: 'medium' },
       )
       if (controller.signal.aborted) return
       if (started) {
-        updateLastAiMessage(sessionId, (prev) => ({ ...prev, text: finalAnswer }), { persist: true })
+        updateLastAiMessage(sessionId, (prev) => ({ ...prev, text: fixCurrency(finalAnswer) }), { persist: true })
       } else {
         appendMessage(
           sessionId,
           createAdvisorMessage({
             role: 'ai',
-            text: finalAnswer,
+            text: fixCurrency(finalAnswer),
             model,
             matchedCount: evidence.matchedTxnsCount,
             evidencePreview: evidence.text || undefined,
@@ -494,7 +507,7 @@ export default function FinancialAdvisorChat({
 
   function handleSend(overrideText?: string) {
     const q = (overrideText ?? input).trim()
-    if (!q || loading) return
+    if (!q || loading || dataLoading) return
     if (!overrideText) setInput('')
     runTurn(q, msgs, true)
   }
@@ -565,7 +578,7 @@ export default function FinancialAdvisorChat({
 
   const stats = bundle?.stats
   const showSidebarRail = variant !== 'drawer' && historyOpen
-  const coverageText = allTxnsQ.isLoading
+  const coverageText = dataLoading
     ? 'Loading full financial history…'
     : stats && stats.totalTxns > 0
       ? `${stats.yearsCovered} yr${stats.yearsCovered === 1 ? '' : 's'} · ${stats.totalTxns.toLocaleString()} txns · ${stats.modulesIncluded.join(', ')}`
@@ -803,6 +816,24 @@ export default function FinancialAdvisorChat({
                 ))}
               </div>
             )}
+            <HouseholdShareToggle
+              included={includeHousehold}
+              onChange={(next) => {
+                setIncludeHousehold(next)
+                setIncludeHouseholdState(next)
+              }}
+            />
+            {excludeEventsProp === undefined && (
+              <button
+                type="button"
+                className={`aih-source-toggle${eventsHidden ? '' : ' aih-source-toggle-active'}`}
+                aria-pressed={!eventsHidden}
+                title="Count event expenses as your spending"
+                onClick={() => setEventsHidden((v) => !v)}
+              >
+                <CalendarDays size={12} /> Events
+              </button>
+            )}
           </div>
           <button
             type="button"
@@ -814,6 +845,10 @@ export default function FinancialAdvisorChat({
             <span>Inspect data</span>
           </button>
         </div>
+
+        {failedQueries.length > 0 && (
+          <ErrorBanner onRetry={() => failedQueries.forEach((q) => void q.refetch())} />
+        )}
 
         {/* Collapsible payload inspector */}
         <AnimatePresence>
@@ -890,7 +925,7 @@ export default function FinancialAdvisorChat({
                     key={s.label}
                     type="button"
                     className="fac-starter-chip"
-                    disabled={loading || allTxnsQ.isLoading}
+                    disabled={loading || dataLoading}
                     onClick={() => handleSend(s.prompt)}
                   >
                     <span className="fac-starter-label">{s.label}</span>
@@ -1043,7 +1078,7 @@ export default function FinancialAdvisorChat({
                 type="button"
                 className="aih-chat-send"
                 onClick={() => handleSend()}
-                disabled={!input.trim() || allTxnsQ.isLoading}
+                disabled={!input.trim() || dataLoading}
                 aria-label="Send message"
               >
                 <Send size={15} />

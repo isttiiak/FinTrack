@@ -77,6 +77,7 @@ export interface GroqRequestOpts {
   temperature?: number
   signal?: AbortSignal
   history?: GroqMessage[]
+  reasoningEffort?: 'low' | 'medium' | 'high'
 }
 
 interface RequestController {
@@ -138,6 +139,8 @@ async function requestOnce(
         ],
         temperature: opts?.temperature ?? 0.35,
         max_tokens: opts?.maxTokens ?? 700,
+        // GPT-OSS spends max_tokens on hidden reasoning first; "low" leaves room for the answer
+        ...(model.startsWith('openai/gpt-oss') ? { reasoning_effort: opts?.reasoningEffort ?? 'low' } : {}),
         ...(stream ? { stream: true } : {}),
       }),
     })
