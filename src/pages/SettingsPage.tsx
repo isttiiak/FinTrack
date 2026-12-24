@@ -1014,7 +1014,7 @@ function AISectionForm() {
                   style={{ paddingRight: 40 }}
                 />
                 <button type="button" aria-label={showKey ? 'Hide API key' : 'Show API key'} onClick={() => setShowKey((v) => !v)}
-                  style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', padding: 0 }}>
+                  style={{ position: 'absolute', right: 2, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', padding: 10 }}>
                   {showKey ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
               </div>

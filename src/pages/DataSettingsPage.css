@@ -431,3 +431,14 @@
     padding: 9px 10px;
   }
 }
+@media (max-width: 374px) {
+  .dsc-group-header {
+    gap: 4px;
+  }
+  html .dsc-group-header .dsc-icon-btn {
+    width: 28px;
+  }
+  .dsc-group-count {
+    display: none; /* leaves room for the category name */
+  }
+}

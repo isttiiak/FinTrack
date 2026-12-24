@@ -459,7 +459,7 @@ export default function SharedExpenseForm({
                 <input
                   type="text"
                   className="hh-input"
-                  style={{ flex: 1, fontSize: 13 }}
+                  style={{ flex: 1 }}
                   placeholder="✨ Quick fill: e.g. I paid 1200 for groceries split with Rahim"
                   aria-label="Quick fill shared expense from natural language"
                   value={quickText}

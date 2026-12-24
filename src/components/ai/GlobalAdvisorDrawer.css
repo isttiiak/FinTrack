@@ -10,9 +10,12 @@
 .gad-panel {
   width: min(520px, 100vw);
   height: 100vh;
-  height: 100dvh;
+  height: calc(100dvh - var(--keyboard-inset, 0px));
+  /* Follow the visible area when iOS pushes the page up for the keyboard */
+  margin-top: var(--keyboard-viewport-top, 0px);
   padding-top: var(--safe-top);
   padding-bottom: var(--safe-bottom);
+  padding-right: var(--safe-right);
   background: var(--bg-elevated);
   border-left: 1px solid var(--border);
   box-shadow: -16px 0 48px rgba(0, 0, 0, 0.45);

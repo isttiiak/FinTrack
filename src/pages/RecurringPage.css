@@ -112,8 +112,12 @@
   font-size: 12px;
   color: var(--text-muted);
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 0 6px;
   align-items: center;
+}
+.rp-row-meta > span {
+  white-space: nowrap;
 }
 .rp-dot {
   opacity: 0.5;
@@ -159,6 +163,8 @@
 .rf-panel {
   width: 100%;
   max-width: 460px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: 20px;

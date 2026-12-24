@@ -7,7 +7,11 @@
 
 .app-main {
   flex: 1;
-  margin-left: 240px;
+  /* A flex item won't shrink below its content without this, so one wide table
+     or long word used to stretch the page, header and bottom bar past the screen */
+  min-width: 0;
+  margin-left: calc(240px + var(--safe-left));
+  padding-top: var(--safe-top);
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -141,8 +145,8 @@
 @media (max-width: 420px) {
   .topbar-menu-btn,
   .topbar-calc-btn {
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
   }
   .topbar-actions {
     gap: 5px;
@@ -150,6 +154,12 @@
   .topbar-brand {
     gap: 6px;
     font-size: 14px;
+  }
+}
+/* The name doesn't fit beside five buttons here; the logo alone beats "Pencek…" */
+@media (max-width: 359px) {
+  .topbar-brand span {
+    display: none;
   }
 }
 

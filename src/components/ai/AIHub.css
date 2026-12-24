@@ -300,6 +300,7 @@
   margin-top: 1px;
 }
 .aih-result-bullet-text {
+  min-width: 0;
   font-size: 13px;
   color: var(--text-secondary);
   line-height: 1.5;
@@ -316,7 +317,9 @@
   margin: 8px 0;
 }
 .aih-table {
-  width: 100%;
+  /* As wide as its content needs; .aih-table-wrap scrolls the rest */
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   font-size: 12px;
 }
@@ -326,6 +329,8 @@
   padding: 6px 10px;
   border: 1px solid var(--border);
   color: var(--text-secondary);
+  max-width: 200px;
+  overflow-wrap: break-word;
 }
 .aih-table th {
   font-weight: 600;

@@ -115,7 +115,7 @@
 }
 .hh-hub-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: 12px;
 }
 .hh-hub-card {
@@ -1409,7 +1409,8 @@
     gap: 6px 10px;
   }
   .hh-hub-grid {
-    grid-template-columns: 1fr;
+    /* minmax(0) so a long description truncates instead of widening the card */
+    grid-template-columns: minmax(0, 1fr);
   }
   .hh-two {
     grid-template-columns: 1fr;

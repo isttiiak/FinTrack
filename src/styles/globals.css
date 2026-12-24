@@ -46,17 +46,43 @@
   --mobilenav-height: 60px;
 }
 
-/* iOS standalone PWAs running edge-to-edge under the status bar (including
-   already-installed Home Screen apps on iOS 26 where Liquid Glass applies a
-   ~55px top scroll-edge blur on non-notched iPhones like iPhone SE 2020).
-   Scoped to html[data-ios-pwa-cover="true"] set synchronously by iosPwa.ts
-   so non-edge-to-edge installs, Android PWAs, landscape mode, and browsers
-   are unaffected. */
+/* iOS 26+ Home Screen apps: the system blurs the top of the page itself, over
+   everything we draw (see lib/iosPwa.ts). Two defences, because which one iOS
+   honours depends on how the app was installed:
+   1. .ios-status-edge, a solid strip pinned to the top edge. iOS drops the blur
+      when it finds one at least ~12px tall.
+   2. On phones, content starts below the blurred band, which reaches 34px past
+      the status bar. The bar itself is shorter so little space is lost. */
+.ios-status-edge {
+  display: none;
+}
+html[data-ios-top-blur] .ios-status-edge {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(env(safe-area-inset-top, 0px) + 12px);
+  background-color: var(--bg-page);
+  pointer-events: none;
+  z-index: 10000;
+}
 @media (max-width: 768px) and (orientation: portrait) {
-  html[data-ios-pwa-cover="true"] {
-    --safe-top: max(54px, env(safe-area-inset-top, 0px));
-    --topbar-height: 52px;
+  html[data-ios-top-blur] {
+    --safe-top: calc(env(safe-area-inset-top, 0px) + 34px);
+    --topbar-height: 46px;
     overscroll-behavior-y: none;
+  }
+}
+
+/* Phones held sideways have very little height, so the fixed bars slim down */
+@media (max-width: 768px) and (max-height: 480px) and (orientation: landscape) {
+  :root {
+    --topbar-height: 48px;
+    --mobilenav-height: 44px;
+  }
+  html[data-ios-top-blur] .ios-status-edge {
+    display: none; /* no status bar in landscape */
   }
 }
 
@@ -387,6 +413,109 @@ svg[style*="vertical-align"] {
   box-sizing: border-box;
 }
 
+/* ── Form fields on phones and tablets ──────────── */
+/* iOS zooms the page in, and leaves it zoomed, when a focused field is under
+   16px. This matches elements and doubles :root so it outranks each component's
+   own class: a plain class list here lost to CSS that loads later. Amount
+   fields are already larger. */
+@media (max-width: 640px), (pointer: coarse) {
+  :root:root
+    :is(input, select, textarea):not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [class*="amount"]
+    ) {
+    font-size: 16px;
+  }
+}
+
+/* ── Finger-sized targets on touch screens ──────── */
+@media (pointer: coarse) {
+  /* Text links and small chips keep their look; only the area that reacts grows */
+  .demo-banner-cta,
+  .dash-card-link,
+  .ongoing-events-all,
+  .expense-card-event-chip,
+  .hh-back-link,
+  .hh-hub-balance,
+  .dsp-back-btn,
+  .rp-back-btn,
+  .rp-detected-dismiss-all,
+  .pd-back,
+  .import-template-link,
+  .budget-rollover-chip,
+  .edp-sort-chip,
+  .dsc-expand-btn,
+  .dsc-reset-link,
+  .hh-close,
+  .notif-close-btn,
+  .fcp-close,
+  .itl-inv-btn,
+  .ltm-select-all,
+  .sidebar-signout-btn,
+  .rp-icon-btn,
+  .auth-forgot-link,
+  .auth-back-link,
+  .legal-nav-link,
+  .lp-nav-link,
+  .lp-final-link,
+  .lp-footer-link {
+    position: relative;
+  }
+  .demo-banner-cta::after,
+  .dash-card-link::after,
+  .ongoing-events-all::after,
+  .expense-card-event-chip::after,
+  .hh-back-link::after,
+  .hh-hub-balance::after,
+  .dsp-back-btn::after,
+  .rp-back-btn::after,
+  .rp-detected-dismiss-all::after,
+  .pd-back::after,
+  .import-template-link::after,
+  .budget-rollover-chip::after,
+  .edp-sort-chip::after,
+  .dsc-expand-btn::after,
+  .dsc-reset-link::after,
+  .hh-close::after,
+  .notif-close-btn::after,
+  .fcp-close::after,
+  .fcp-copy::after,
+  .itl-inv-btn::after,
+  .ltm-select-all::after,
+  .sidebar-signout-btn::after,
+  .rp-icon-btn::after,
+  .auth-forgot-link::after,
+  .auth-back-link::after,
+  .auth-toggle-password::after,
+  .legal-nav-link::after,
+  .lp-nav-link::after,
+  .lp-final-link::after,
+  .lp-footer-link::after {
+    content: "";
+    position: absolute;
+    inset: -8px -4px;
+  }
+  html .dsc-expand-btn::after,
+  html .auth-toggle-password::after {
+    inset: -10px;
+  }
+  html .dsc-icon-btn,
+  html .edp-cat-chip-btn {
+    width: 32px;
+    height: 32px;
+  }
+  html .dsc-reorder-btn {
+    width: 30px;
+    height: 24px;
+  }
+  html .expense-action-btn,
+  html .idp-row-edit-btn {
+    height: 32px;
+  }
+}
+
 /* ── Horizontal scroll container for tables ─────── */
 .table-scroll {
   overflow-x: auto;
@@ -489,33 +618,6 @@ h3 {
 
 /* ── Mobile — general (≤640px) ── */
 @media (max-width: 640px) {
-  /* Prevent iOS Safari input auto-zoom on focus */
-  .input-base,
-  .ef-input,
-  .ef-select,
-  .evf-input,
-  .qle-input,
-  .qle-select,
-  .lef-input,
-  .payf-input,
-  .pf-input,
-  .pf-select,
-  .invf-input,
-  .invf-select,
-  .ipf-input,
-  .retf-input,
-  .retf-select,
-  .rf-input,
-  .hh-input:not(.hh-weight-input),
-  .auth-input,
-  .cp-input,
-  .aih-input,
-  .aih-chat-input,
-  .fac-textarea,
-  .fac-rail-search-input {
-    font-size: 16px;
-  }
-
   /* Ensure panels / overlays fill screen width */
   .qle-panel,
   .payf-panel {
@@ -948,6 +1050,17 @@ h3 {
   min-width: 0;
   overflow: hidden;
   -webkit-tap-highlight-color: transparent;
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .mobile-nav {
+    padding-top: 0;
+    padding-bottom: var(--safe-bottom);
+  }
+  .mobile-nav-item {
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
+  }
 }
 .mobile-nav-item-active {
   color: var(--accent-primary);

@@ -58,9 +58,11 @@ describe('FinancialAdvisorChat', () => {
     })
     vi.clearAllMocks()
     Element.prototype.scrollIntoView = vi.fn()
+    vi.stubGlobal('innerWidth', 1280)
   })
 
   afterEach(() => {
+    vi.unstubAllGlobals()
     useDemoStore.getState().exitDemo()
     useAuthStore.setState({ user: null, profile: null })
     localStorage.clear()
@@ -84,6 +86,19 @@ describe('FinancialAdvisorChat', () => {
     expect(await screen.findByText('AI Financial Advisor')).toBeInTheDocument()
     expect(screen.getAllByText('No Profile Data').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByLabelText('Chat history')).toBeInTheDocument()
+  })
+
+  it('starts with the history list closed on a phone, and it can be opened and closed', async () => {
+    vi.stubGlobal('innerWidth', 375)
+    grantAIConsent()
+    const user = userEvent.setup()
+    renderAdvisor('page')
+
+    expect(screen.queryByRole('complementary', { name: 'Chat history' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show chat history' }))
+    expect(screen.getByRole('complementary', { name: 'Chat history' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close chat history' }))
+    expect(screen.queryByRole('complementary', { name: 'Chat history' })).not.toBeInTheDocument()
   })
 
   it('supports persistent multi-session history, scope/focus pills, Inspect data, regenerate & zero PII leaks', async () => {

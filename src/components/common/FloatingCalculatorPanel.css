@@ -149,3 +149,14 @@
   border: none;
   color: #fff;
 }
+@media (max-width: 768px) {
+  /* It opens below the top bar, so that height isn't available to it */
+  .fcp-panel {
+    max-height: calc(100dvh - var(--topbar-height) - var(--safe-top) - 16px);
+  }
+}
+@media (max-height: 480px) {
+  .fcp-key {
+    height: 32px;
+  }
+}

@@ -248,3 +248,12 @@
 .pmp-delete-btn:hover {
   background: rgba(194, 91, 85, 0.16);
 }
+
+@media (max-width: 400px) {
+  .pmp-stats-strip {
+    gap: 6px 16px;
+  }
+  .pmp-stat-sep {
+    display: none; /* would dangle at the end of a wrapped line */
+  }
+}

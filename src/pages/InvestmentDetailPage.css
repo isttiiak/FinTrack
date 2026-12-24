@@ -109,7 +109,7 @@
 .idp-hero-actions {
   display: flex;
   gap: 6px;
-  flex-shrink: 0;
+  max-width: 100%; /* so the buttons wrap instead of running off a small phone */
   flex-wrap: wrap;
 }
 .idp-action-btn {
@@ -176,7 +176,8 @@
     padding: 12px;
   }
   .idp-kpi-value {
-    font-size: clamp(15px, 4.2vw, 18px);
+    white-space: nowrap;
+    font-size: clamp(14px, 4.2vw, 18px);
   }
 }
 .idp-kpi {

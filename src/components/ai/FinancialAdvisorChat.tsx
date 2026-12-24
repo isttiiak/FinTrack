@@ -74,6 +74,7 @@ import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
 import { useAdvisorStore } from '@/stores/advisorStore'
 import { useAuthStore } from '@/stores/authStore'
 import { getActiveCurrency, relativeTime, toISODateString } from '@/lib/utils'
+import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import ErrorBanner from '@/components/common/ErrorBanner'
 import AIConsentCard from './AIConsentCard'
 import HouseholdShareToggle from './HouseholdShareToggle'
@@ -94,6 +95,9 @@ const FOCUS_OPTIONS: Array<{ id: AdvisorFocus; label: string }> = [
   { id: 'wealth', label: 'Wealth & Invest' },
   { id: 'debt', label: 'Debt & Cashflow' },
 ]
+
+/** Below this the history list would leave too little room for the chat beside it. */
+const HISTORY_OPEN_MIN_WIDTH = 1180
 
 export interface FinancialAdvisorChatProps {
   variant: 'page' | 'tab' | 'drawer'
@@ -129,7 +133,12 @@ export default function FinancialAdvisorChat({
   const [consented, setConsented] = useState(() => hasAIConsent())
   const [maskContacts, setMaskContactsState] = useState(() => getMaskContacts())
   const [inspectOpen, setInspectOpen] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(variant !== 'drawer')
+  // On narrow screens the list covers the chat, so it starts closed there
+  const [historyOpen, setHistoryOpen] = useState(
+    () => variant !== 'drawer' && window.innerWidth >= HISTORY_OPEN_MIN_WIDTH,
+  )
+  const railRef = useRef<HTMLElement>(null)
+  useKeyboardInset()
   const [historyQuery, setHistoryQuery] = useState('')
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
@@ -307,6 +316,10 @@ export default function FinancialAdvisorChat({
   useEffect(() => {
     const body = bodyRef.current
     if (!body) return
+    if (msgs.length === 0) {
+      body.scrollTop = 0 // a new chat starts at its welcome text, not the last prompt
+      return
+    }
     // Scroll only the internal thread container so ancestor page headers stay pinned
     if (typeof body.scrollTo === 'function') {
       body.scrollTo({ top: body.scrollHeight, behavior: streaming ? 'auto' : 'smooth' })
@@ -341,7 +354,13 @@ export default function FinancialAdvisorChat({
     setStreaming(false)
   }
 
+  /** Close the history list where it lies over the chat; leave it when it sits beside it. */
+  function closeHistoryOverlay() {
+    if (railRef.current && getComputedStyle(railRef.current).position === 'absolute') setHistoryOpen(false)
+  }
+
   function handleNewChat() {
+    closeHistoryOverlay()
     handleStop()
     newSession({ scope, focus })
     setExpandedEvidenceIds({})
@@ -350,6 +369,7 @@ export default function FinancialAdvisorChat({
   }
 
   function handleSelectSession(id: string) {
+    closeHistoryOverlay()
     if (id === activeSessionId) return
     handleStop()
     selectSession(id)
@@ -609,7 +629,27 @@ export default function FinancialAdvisorChat({
     <div className={`fac-shell fac-${variant}`} role="region" aria-label="AI Financial Advisor">
       {/* Persistent Chat History Sidebar (page & tab variants) */}
       {showSidebarRail && (
-        <aside className="fac-rail" aria-label="Chat history">
+        <>
+        <div className="fac-rail-backdrop" aria-hidden="true" onClick={() => setHistoryOpen(false)} />
+        <aside
+          className="fac-rail"
+          aria-label="Chat history"
+          ref={railRef}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && !renamingId) closeHistoryOverlay()
+          }}
+        >
+          <div className="fac-rail-head">
+            <span>Chat history</span>
+            <button
+              type="button"
+              className="aih-action-icon-btn"
+              onClick={() => setHistoryOpen(false)}
+              aria-label="Close chat history"
+            >
+              <X size={16} />
+            </button>
+          </div>
           <div className="fac-rail-top">
             <button type="button" className="fac-new-chat-btn" onClick={handleNewChat}>
               <MessageSquarePlus size={14} /> New chat
@@ -711,6 +751,7 @@ export default function FinancialAdvisorChat({
             )}
           </div>
         </aside>
+        </>
       )}
 
       {/* Main Chat Workspace */}
@@ -721,12 +762,13 @@ export default function FinancialAdvisorChat({
             {variant !== 'drawer' && (
               <button
                 type="button"
-                className="aih-action-icon-btn"
+                className="aih-action-icon-btn fac-history-btn"
                 onClick={() => setHistoryOpen((v) => !v)}
                 aria-label={historyOpen ? 'Hide chat history' : 'Show chat history'}
                 title={historyOpen ? 'Hide chat history' : 'Show chat history'}
               >
                 {historyOpen ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}
+                <span className="fac-history-btn-label">Chats</span>
               </button>
             )}
             <div className="fac-avatar">
@@ -1074,7 +1116,7 @@ export default function FinancialAdvisorChat({
               ref={textareaRef}
               rows={1}
               className="fac-textarea"
-              placeholder="Ask your advisor anything (all-time data or general finance)…"
+              placeholder="Ask your advisor anything…"
               aria-label="Ask AI Financial Advisor"
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -1109,7 +1151,7 @@ export default function FinancialAdvisorChat({
             )}
           </div>
           <div className="fac-composer-foot">
-            <span>Enter to send · Shift+Enter for new line</span>
+            <span className="fac-composer-hint">Enter to send · Shift+Enter for new line</span>
             {bundle && <span>~{bundle.estimatedTokens.toLocaleString()} context tokens</span>}
           </div>
         </div>

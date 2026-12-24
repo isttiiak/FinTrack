@@ -33,11 +33,17 @@
   .lp-cta-sm {
     padding: 7px 11px;
     font-size: 12px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 359px) {
+  .lp-nav .lp-gh-link {
+    display: none; /* also linked in the footer */
   }
 }
 /* Icon-only brand on narrow phones — the full wordmark next to GitHub/Sign
    in/Get started free doesn't fit below ~420px and would wrap onto 2 lines. */
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .lp-nav-brand .logo-wordmark {
     display: none;
   }
@@ -53,6 +59,7 @@
   gap: 14px;
 }
 .lp-nav-link {
+  white-space: nowrap;
   font-size: 13px;
   color: var(--text-secondary);
   text-decoration: none;

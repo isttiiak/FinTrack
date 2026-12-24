@@ -654,6 +654,9 @@
 }
 
 /* Daily spend & burn-rate insights */
+.edp-page > .iaic-card {
+  margin-bottom: 20px;
+}
 .edp-insights-card {
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -827,4 +830,12 @@
 .edp-modal-submit {
   padding: 8px 14px;
   font-size: 13px;
+}
+
+/* The Export button sits at the left on phones, so the menu opens rightwards */
+@media (max-width: 480px) {
+  .edp-export-menu {
+    right: auto;
+    left: 0;
+  }
 }
