@@ -274,4 +274,59 @@ describe('App auth routing', () => {
     expect(window.location.pathname).toBe('/login')
     expect(appShellRendered).toBe(false)
   })
+
+  it('keeps full-screen Signing you in overlay visible from Google callback until profile load and navigation to /dashboard complete', async () => {
+    currentSessionResult = null
+
+    await renderAppAt('/login')
+
+    await waitFor(() => {
+      expect(screen.getByTestId('login-page')).toBeInTheDocument()
+    })
+
+    const { useAuthStore } = await import('@/stores/authStore')
+    act(() => {
+      useAuthStore.getState().setSigningIn(true)
+    })
+
+    expect(screen.getByRole('status', { name: 'Signing you in' })).toBeInTheDocument()
+
+    deferProfile = true
+    act(() => {
+      authCallback?.('SIGNED_IN', mockSession)
+    })
+
+    await waitFor(() => {
+      expect(mockProfileSingle).toHaveBeenCalled()
+    })
+    expect(screen.getByRole('status', { name: 'Signing you in' })).toBeInTheDocument()
+
+    await act(async () => {
+      pendingProfileResolver?.({ data: mockProfile })
+    })
+
+    await waitFor(() => {
+      expect(screen.getByTestId('dashboard-page')).toBeInTheDocument()
+      expect(screen.queryByRole('status', { name: 'Signing you in' })).not.toBeInTheDocument()
+    })
+    expect(window.location.pathname).toBe('/dashboard')
+  })
+
+  it('does not show Signing you in overlay on mid-session SIGNED_IN token refresh while on /dashboard', async () => {
+    currentSessionResult = mockSession
+
+    await renderAppAt('/dashboard')
+
+    await waitFor(() => {
+      expect(screen.getByTestId('dashboard-page')).toBeInTheDocument()
+    })
+
+    act(() => {
+      authCallback?.('SIGNED_IN', mockSession)
+    })
+
+    expect(screen.queryByRole('status', { name: 'Signing you in' })).not.toBeInTheDocument()
+    expect(window.location.pathname).toBe('/dashboard')
+    expect(screen.getByTestId('dashboard-page')).toBeInTheDocument()
+  })
 })
