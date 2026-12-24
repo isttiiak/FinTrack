@@ -7,9 +7,11 @@ interface AuthState {
   user: User | null
   profile: UserProfile | null
   loading: boolean
+  signingIn: boolean
   setSession: (session: Session | null) => void
   setProfile: (profile: UserProfile | null) => void
   setLoading: (loading: boolean) => void
+  setSigningIn: (signingIn: boolean) => void
   clear: () => void
 }
 
@@ -18,8 +20,10 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   profile: null,
   loading: true,
+  signingIn: false,
   setSession: (session) => set({ session, user: session?.user ?? null }),
   setProfile: (profile) => set({ profile }),
   setLoading: (loading) => set({ loading }),
-  clear: () => set({ session: null, user: null, profile: null }),
+  setSigningIn: (signingIn) => set({ signingIn }),
+  clear: () => set({ session: null, user: null, profile: null, signingIn: false }),
 }))

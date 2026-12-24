@@ -70,9 +70,15 @@ const rootRoute = createRootRoute({
 })
 
 function Root() {
-  const { setSession, setLoading, setProfile, loading, session, profile } = useAuthStore()
+  const { setSession, setLoading, setProfile, setSigningIn, loading, signingIn, session, profile } = useAuthStore()
   const [restoring, setRestoring] = useState(false)
   const [restoreError, setRestoreError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!signingIn) return
+    const target = getPendingInvite() ? '/household' : '/dashboard'
+    void router.preloadRoute({ to: target }).catch(() => {})
+  }, [signingIn])
 
   // Keeps every formatCurrency(amount) call across the app (the vast
   // majority never pass a currency explicitly) in sync with the signed-in
@@ -109,6 +115,7 @@ function Root() {
 
     let cancelled = false
     let initialSessionResolved = false
+    let signedInTimer: ReturnType<typeof setTimeout> | null = null
 
     async function initSession() {
       try {
@@ -165,7 +172,6 @@ function Root() {
       if (event === 'SIGNED_IN') {
         if (!initialSessionResolved) return
         setLoading(false)
-        if (session?.user) void loadProfile(session.user.id)
 
         const target = getAuthenticatedRedirectTarget({
           pathname: router.state.location.pathname,
@@ -174,10 +180,39 @@ function Root() {
           isDemo: useDemoStore.getState().isDemo,
           hasPendingInvite: Boolean(getPendingInvite()),
         })
+
         if (target) {
-          void router.navigate({ to: target, replace: true })
+          setSigningIn(true)
+          if (signedInTimer) clearTimeout(signedInTimer)
+          signedInTimer = setTimeout(() => {
+            signedInTimer = null
+            void (async () => {
+              try {
+                if (cancelled) return
+                await Promise.allSettled([
+                  session?.user ? loadProfile(session.user.id) : Promise.resolve(),
+                  router.navigate({ to: target, replace: true }),
+                ])
+              } finally {
+                if (!cancelled) setSigningIn(false)
+              }
+            })()
+          }, 0)
+        } else {
+          if (useAuthStore.getState().signingIn) setSigningIn(false)
+          if (session?.user) {
+            if (signedInTimer) clearTimeout(signedInTimer)
+            signedInTimer = setTimeout(() => {
+              signedInTimer = null
+              if (!cancelled) void loadProfile(session.user.id)
+            }, 0)
+          }
         }
       } else if (event === 'SIGNED_OUT') {
+        if (signedInTimer) {
+          clearTimeout(signedInTimer)
+          signedInTimer = null
+        }
         useAuthStore.getState().clear()
         queryClient.clear()
         clearLocalUserData()
@@ -190,9 +225,13 @@ function Root() {
 
     return () => {
       cancelled = true
+      if (signedInTimer) {
+        clearTimeout(signedInTimer)
+        signedInTimer = null
+      }
       subscription.unsubscribe()
     }
-  }, [setSession, setLoading, setProfile])
+  }, [setSession, setLoading, setProfile, setSigningIn])
 
   async function handleRestoreAccount() {
     if (!profile) return
@@ -315,6 +354,37 @@ function Root() {
       <AnimatePresence mode="wait">
         <Outlet />
       </AnimatePresence>
+      {signingIn && (
+        <div
+          role="status"
+          aria-live="polite"
+          aria-label="Signing you in"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'var(--bg-page)',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+            <Logo size={52} />
+            <div style={{
+              width: 24,
+              height: 24,
+              border: '2px solid rgba(79, 169, 129,0.3)',
+              borderTopColor: '#4FA981',
+              borderRadius: '50%',
+              animation: 'spin 0.7s linear infinite',
+            }} />
+            <span style={{ fontSize: 14, color: 'var(--text-secondary)', fontWeight: 500 }}>
+              Signing you in…
+            </span>
+          </div>
+        </div>
+      )}
       <ToastContainer />
     </>
   )

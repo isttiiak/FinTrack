@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { supabase } from '@/lib/supabase'
+import { useAuthStore } from '@/stores/authStore'
 import { generateGoogleNonce, loadGoogleIdentityScript, type GoogleAccountsId } from '@/lib/googleAuth'
 import './GoogleSignInButton.css'
 
@@ -63,19 +64,31 @@ export default function GoogleSignInButton({ mode, onError }: GoogleSignInButton
                 return
               }
               setSigningIn(true)
+              useAuthStore.getState().setSigningIn(true)
               onErrorRef.current(null)
-              const { error } = await supabase.auth.signInWithIdToken({
-                provider: 'google',
-                token: response.credential,
-                nonce: rawNonceRef.current,
-              })
-              if (error) {
-                onErrorRef.current(error.message)
+              try {
+                const { error } = await supabase.auth.signInWithIdToken({
+                  provider: 'google',
+                  token: response.credential,
+                  nonce: rawNonceRef.current,
+                })
+                if (error) {
+                  onErrorRef.current(error.message)
+                  setSigningIn(false)
+                  useAuthStore.getState().setSigningIn(false)
+                  // Re-initialize with a fresh nonce so retrying works without reloading.
+                  await initWithFreshNonce()
+                }
+              } catch (err) {
+                onErrorRef.current(
+                  err instanceof Error ? err.message : 'Google sign-in failed. Please try again.',
+                )
                 setSigningIn(false)
-                // Re-initialize with a fresh nonce so retrying works without reloading.
+                useAuthStore.getState().setSigningIn(false)
                 await initWithFreshNonce()
               }
-              // On success, the auth state listener in App.tsx navigates to /dashboard.
+              // On success, the auth state listener in App.tsx keeps the overlay up until
+              // profile loading and navigation to /dashboard (or /household) finish.
             },
           })
 
