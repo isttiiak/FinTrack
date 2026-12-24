@@ -953,6 +953,24 @@ h3 {
   background: var(--bg-elevated);
 }
 
+.expense-card-selected {
+  border-color: var(--accent-primary);
+}
+.expense-card-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  min-width: 28px;
+  cursor: pointer;
+}
+.expense-card-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+}
+
 /* ── QuickAddFAB (components/expenses/QuickAddFAB.tsx) ─────────────── */
 .fab {
   position: fixed;

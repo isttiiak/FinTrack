@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { motion } from 'framer-motion'
-import { Edit2, CalendarDays, CalendarPlus } from 'lucide-react'
+import { Edit2, CalendarDays, CalendarPlus, Copy } from 'lucide-react'
 import DeleteButton from '@/components/common/DeleteButton'
 import { ReceiptBadge } from '@/components/common/ReceiptUploader'
 import type { FinEvent } from '@/types/event.types'
@@ -15,6 +15,9 @@ interface ExpenseCardProps {
   txn: Transaction
   onEdit: (txn: Transaction) => void
   activeEvents?: FinEvent[]
+  onRepeat?: (txn: Transaction) => void
+  /** Set while choosing several entries: the card toggles instead of showing actions */
+  selection?: { selected: boolean; onToggle: (id: string) => void }
 }
 
 const CATEGORY_ICON_MAP: Record<string, string> = {
@@ -26,7 +29,7 @@ const CATEGORY_ICON_MAP: Record<string, string> = {
   Salary: '💰', Savings: '🏦', Business: '💼', 'Gift Received': '🎀',
 }
 
-export default function ExpenseCard({ txn, onEdit, activeEvents }: ExpenseCardProps) {
+export default function ExpenseCard({ txn, onEdit, activeEvents, onRepeat, selection }: ExpenseCardProps) {
   const navigate = useNavigate()
   const [showActions, setShowActions] = useState(false)
   const [eventMenuOpen, setEventMenuOpen] = useState(false)
@@ -74,10 +77,20 @@ export default function ExpenseCard({ txn, onEdit, activeEvents }: ExpenseCardPr
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -60, transition: { duration: 0.25 } }}
-      className="expense-card"
+      className={`expense-card${selection?.selected ? ' expense-card-selected' : ''}`}
       onHoverStart={() => setShowActions(true)}
       onHoverEnd={() => { if (!eventMenuOpen) setShowActions(false) }}
     >
+      {selection && (
+        <label className="expense-card-check">
+          <input
+            type="checkbox"
+            checked={selection.selected}
+            onChange={() => selection.onToggle(txn.id)}
+            aria-label={`Select ${txn.description || catName}, ${formatCurrency(txn.amount)}`}
+          />
+        </label>
+      )}
       <div
         className="expense-card-icon"
         style={
@@ -129,7 +142,7 @@ export default function ExpenseCard({ txn, onEdit, activeEvents }: ExpenseCardPr
         </div>
       </div>
 
-      <div className={`expense-card-actions${showActions || eventMenuOpen ? ' expense-card-actions-open' : ''}`}>
+      {!selection && <div className={`expense-card-actions${showActions || eventMenuOpen ? ' expense-card-actions-open' : ''}`}>
         {canAssignEvent && (
           <div className="expense-event-assign-wrap" ref={eventMenuRef}>
             <button
@@ -176,8 +189,19 @@ export default function ExpenseCard({ txn, onEdit, activeEvents }: ExpenseCardPr
         >
           <Edit2 size={13} /> Edit
         </button>
+        {onRepeat && (
+          <button
+            type="button"
+            className="expense-action-btn expense-action-repeat"
+            onClick={() => onRepeat(txn)}
+            aria-label="Repeat"
+            title="Add this again, dated today"
+          >
+            <Copy size={13} />
+          </button>
+        )}
         <DeleteButton onConfirm={handleDelete} undoable iconSize={13} />
-      </div>
+      </div>}
     </motion.div>
   )
 }

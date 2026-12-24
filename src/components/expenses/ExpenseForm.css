@@ -484,3 +484,26 @@
   font-size: 11px;
   color: #fca5a5;
 }
+textarea.ef-quickfill-input {
+  resize: none;
+  font-family: inherit;
+  line-height: 1.4;
+}
+.ef-paste-toggle {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  background: rgba(79, 169, 129, 0.06);
+  border: 1px dashed rgba(79, 169, 129, 0.28);
+  color: var(--accent-primary);
+  transition: background 0.12s;
+}
+.ef-paste-toggle:hover {
+  background: rgba(79, 169, 129, 0.14);
+}

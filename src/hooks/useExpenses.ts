@@ -478,3 +478,97 @@ export function useBulkAssignEvent() {
     },
   })
 }
+
+// Ids go in the URL, so a long selection is sent in batches
+const BULK_CHUNK = 100
+
+async function inChunks<T>(items: T[], run: (chunk: T[]) => PromiseLike<{ error: { message: string } | null }>) {
+  for (let i = 0; i < items.length; i += BULK_CHUNK) {
+    const { error } = await run(items.slice(i, i + BULK_CHUNK))
+    if (error) throw new Error(error.message)
+  }
+}
+
+const countLabel = (n: number) => `${n} transaction${n === 1 ? '' : 's'}`
+
+export function useBulkSetCategory() {
+  const qc = useQueryClient()
+  const userId = useAuthStore((s) => s.user?.id)
+  const addToast = useUIStore((s) => s.addToast)
+
+  async function setCategory(ids: string[], categoryId: string | null) {
+    if (useDemoStore.getState().isDemo) {
+      for (const id of ids) useDemoStore.getState().updateTransaction(id, { category_id: categoryId })
+      return
+    }
+    if (!userId) throw new Error('You must be signed in')
+    await inChunks(ids, (chunk) =>
+      supabase.from('transactions').update({ category_id: categoryId }).in('id', chunk).eq('user_id', userId))
+  }
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['expenses'] })
+    qc.invalidateQueries({ queryKey: ['events'] })
+  }
+
+  return useMutation({
+    mutationFn: ({ txns, categoryId }: { txns: Transaction[]; categoryId: string }) =>
+      setCategory(txns.map((t) => t.id), categoryId),
+    onSuccess: (_data, { txns }) => {
+      toastWithUndo(addToast, `${countLabel(txns.length)} recategorised`, async () => {
+        const before = new Map<string | null, string[]>()
+        for (const t of txns) before.set(t.category_id, [...(before.get(t.category_id) ?? []), t.id])
+        try {
+          for (const [categoryId, ids] of before) await setCategory(ids, categoryId)
+        } finally {
+          refresh()
+        }
+      }, 'Categories restored')
+    },
+    onError: (err: Error) => addToast({ type: 'error', message: err.message }),
+    onSettled: refresh, // also after a failure: earlier batches may have been saved
+  })
+}
+
+export function useBulkDeleteExpenses() {
+  const qc = useQueryClient()
+  const userId = useAuthStore((s) => s.user?.id)
+  const addToast = useUIStore((s) => s.addToast)
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['expenses'] })
+    qc.invalidateQueries({ queryKey: ['events'] })
+  }
+
+  return useMutation({
+    mutationFn: async (txns: Transaction[]) => {
+      if (useDemoStore.getState().isDemo) {
+        for (const t of txns) useDemoStore.getState().removeTransaction(t.id)
+        return
+      }
+      if (!userId) throw new Error('You must be signed in')
+      await inChunks(txns, (chunk) =>
+        supabase.from('transactions').delete().in('id', chunk.map((t) => t.id)).eq('user_id', userId))
+    },
+    onSuccess: (_data, txns) => {
+      toastWithUndo(addToast, `${countLabel(txns.length)} deleted`, async () => {
+        try {
+          if (useDemoStore.getState().isDemo) {
+            for (const t of txns) useDemoStore.getState().addTransaction(t)
+            return
+          }
+          // Everything except the joined rows, so nothing about an entry is lost
+          const rows = txns.map((t) => {
+            const row: Partial<Transaction> = { ...t }
+            delete row.category
+            delete row.event
+            return row
+          })
+          await inChunks(rows, (chunk) => supabase.from('transactions').insert(chunk))
+        } finally {
+          refresh()
+        }
+      }, 'Transactions restored')
+    },
+    onError: (err: Error) => addToast({ type: 'error', message: err.message }),
+    onSettled: refresh,
+  })
+}

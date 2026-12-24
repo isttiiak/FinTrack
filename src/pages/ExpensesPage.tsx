@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Receipt, Filter, X, CalendarRange, CalendarDays } from 'lucide-react'
+import { Plus, Receipt, Filter, X, CalendarRange, CalendarDays, CheckSquare } from 'lucide-react'
 import { useExpenses } from '@/hooks/useExpenses'
 import { useEvents } from '@/hooks/useEvents'
 import { useBudgets } from '@/hooks/useBudgets'
@@ -11,6 +11,7 @@ import { splitMonthlySpend, safeEventColor } from '@/lib/events'
 import ExpenseList, { type ExpenseSort } from '@/components/expenses/ExpenseList'
 import ExpenseForm from '@/components/expenses/ExpenseForm'
 import BudgetIndicator from '@/components/expenses/BudgetIndicator'
+import BulkEditBar from '@/components/expenses/BulkEditBar'
 import QuickAddFAB from '@/components/expenses/QuickAddFAB'
 import EmptyState from '@/components/common/EmptyState'
 import ErrorBanner from '@/components/common/ErrorBanner'
@@ -61,6 +62,8 @@ export default function ExpensesPage() {
   const [maxAmount, setMaxAmount] = useState('')
   const [sort, setSort] = useState<ExpenseSort>('newest')
   const [editingTxn, setEditingTxn] = useState<Transaction | null>(null)
+  const [repeatingTxn, setRepeatingTxn] = useState<Transaction | null>(null)
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string> | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [quickEventId, setQuickEventId] = useState<string | null>(null)
 
@@ -194,6 +197,21 @@ export default function ExpensesPage() {
     if (groupFilter === 'All') return transactions
     return transactions.filter((t) => t.category?.main_group === groupFilter)
   }, [transactions, groupFilter])
+
+  // Only what is on screen can be edited: entries hidden by a later filter or
+  // month change drop out of the selection instead of being changed unseen.
+  const selectedTxns = useMemo(
+    () => (selectedIds ? displayedTransactions.filter((t) => selectedIds.has(t.id)) : []),
+    [displayedTransactions, selectedIds],
+  )
+
+  function toggleSelect(id: string) {
+    setSelectedIds((cur) => {
+      const next = new Set(cur)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }
 
   const monthlyCategorySpend = useMemo(() => {
     const spend: Record<string, number> = {}
@@ -410,6 +428,14 @@ export default function ExpensesPage() {
           {hasActiveFilters && (
             <span className="filter-active-dot" />
           )}
+        </button>
+        <button
+          className={cn('filter-toggle-btn', selectedIds && 'filter-toggle-active')}
+          onClick={() => setSelectedIds((cur) => (cur ? null : new Set()))}
+          aria-pressed={Boolean(selectedIds)}
+          title="Select several to recategorise or delete"
+        >
+          <CheckSquare size={14} /> Select
         </button>
         <SearchToggle value={search} onChange={setSearch} placeholder="Search description…" className="expenses-search" />
       </div>
@@ -644,6 +670,9 @@ export default function ExpensesPage() {
             onEdit={setEditingTxn}
             sort={sort}
             activeEvents={activeEvents}
+            onRepeat={setRepeatingTxn}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleSelect}
           />
         )}
       </div>
@@ -660,10 +689,22 @@ export default function ExpensesPage() {
         {editingTxn && (
           <ExpenseForm editing={editingTxn} onClose={() => setEditingTxn(null)} />
         )}
+        {repeatingTxn && (
+          <ExpenseForm repeatOf={repeatingTxn} onClose={() => setRepeatingTxn(null)} />
+        )}
       </AnimatePresence>
 
-      {/* FAB */}
-      <QuickAddFAB defaultEventId={filteredEventId} />
+      {selectedIds ? (
+        <BulkEditBar
+          selected={selectedTxns}
+          total={displayedTransactions.length}
+          categories={allCategories}
+          onSelectAll={() => setSelectedIds(new Set(displayedTransactions.map((t) => t.id)))}
+          onClose={() => setSelectedIds(null)}
+        />
+      ) : (
+        <QuickAddFAB defaultEventId={filteredEventId} />
+      )}
 
     </motion.div>
   )

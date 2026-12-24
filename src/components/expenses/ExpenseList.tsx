@@ -13,9 +13,25 @@ interface ExpenseListProps {
   onEdit: (txn: Transaction) => void
   sort?: ExpenseSort
   activeEvents?: FinEvent[]
+  onRepeat?: (txn: Transaction) => void
+  /** Ids chosen for a bulk edit; null when not selecting */
+  selectedIds?: ReadonlySet<string> | null
+  onToggleSelect?: (id: string) => void
 }
 
-export default function ExpenseList({ transactions, onEdit, sort = 'newest', activeEvents }: ExpenseListProps) {
+export default function ExpenseList({
+  transactions, onEdit, sort = 'newest', activeEvents, onRepeat, selectedIds, onToggleSelect,
+}: ExpenseListProps) {
+  const renderCard = (txn: Transaction) => (
+    <ExpenseCard
+      key={txn.id}
+      txn={txn}
+      onEdit={onEdit}
+      activeEvents={activeEvents}
+      onRepeat={onRepeat}
+      selection={selectedIds && onToggleSelect ? { selected: selectedIds.has(txn.id), onToggle: onToggleSelect } : undefined}
+    />
+  )
   const byAmount = sort === 'highest' || sort === 'lowest'
 
   const grouped = useMemo(() => {
@@ -44,9 +60,7 @@ export default function ExpenseList({ transactions, onEdit, sort = 'newest', act
       <motion.div className="expense-list" variants={staggerContainer} initial="initial" animate="animate">
         <motion.div className="expense-group" variants={staggerItem}>
           <div className="expense-group-items">
-            {flat.map((txn) => (
-              <ExpenseCard key={txn.id} txn={txn} onEdit={onEdit} activeEvents={activeEvents} />
-            ))}
+            {flat.map(renderCard)}
           </div>
         </motion.div>
       </motion.div>
@@ -72,9 +86,7 @@ export default function ExpenseList({ transactions, onEdit, sort = 'newest', act
               </span>
             </div>
             <div className="expense-group-items">
-              {txns.map((txn) => (
-                <ExpenseCard key={txn.id} txn={txn} onEdit={onEdit} activeEvents={activeEvents} />
-              ))}
+              {txns.map(renderCard)}
             </div>
           </motion.div>
         )
