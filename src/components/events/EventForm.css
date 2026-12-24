@@ -28,7 +28,7 @@
   }
   .evf-panel {
     border-radius: 20px 20px 0 0;
-    max-height: 92dvh;
+    max-height: min(92dvh, calc(100dvh - var(--safe-top) - 12px));
     padding-bottom: max(20px, env(safe-area-inset-bottom));
   }
 }
