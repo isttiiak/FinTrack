@@ -13,6 +13,7 @@ import type {
 } from '@/types/household.types'
 import type { AppNotification } from '@/types/notification.types'
 import type { BalanceEntry, BalanceMethodEntry, BalanceSettings } from '@/types/balance.types'
+import type { SavingsGoal, SavingsGoalEntry } from '@/types/goal.types'
 import {
   DEMO_ARCHIVED_HOUSEHOLD, DEMO_HOUSEHOLD, DEMO_MEMBER_ID, DEMO_NOTIFICATIONS,
   makeDefaultCategories, makeDefaultPaymentMethods,
@@ -40,6 +41,9 @@ interface DemoState {
   balanceEntries: BalanceEntry[]
   balanceMethodEntries: BalanceMethodEntry[]
   balanceSettings: BalanceSettings
+  savingsGoals: SavingsGoal[]
+  savingsGoalEntries: SavingsGoalEntry[]
+  setSavings: (next: Partial<Pick<DemoState, 'savingsGoals' | 'savingsGoalEntries'>>) => void
   addBalanceMethodEntries: (entries: BalanceMethodEntry[]) => void
   removeBalanceMethodEntries: (ids: string[]) => void
   addBalanceEntries: (entries: BalanceEntry[]) => void
@@ -369,7 +373,22 @@ function buildDemoData() {
   ]
   const balanceSettings: BalanceSettings = { includeLedger: true, includeInvestments: false }
 
-  return { transactions, categories, events, budgets, persons, ledgers, payments, investments, investmentReturns, investmentPayments, recurringRules, households, notifications, balanceEntries, balanceMethodEntries, balanceSettings }
+  const inMonths = (n: number) => {
+    const d = new Date()
+    return toISODateString(new Date(d.getFullYear(), d.getMonth() + n, 28))
+  }
+  const savingsGoals: SavingsGoal[] = [
+    { id: 'goal1', user_id: 'demo', name: 'New laptop', target_amount: 60000, deadline: inMonths(6), completed_at: null, created_at: '' },
+    { id: 'goal2', user_id: 'demo', name: 'Emergency fund', target_amount: 100000, deadline: null, completed_at: null, created_at: '' },
+  ]
+  const savingsGoalEntries: SavingsGoalEntry[] = [
+    { id: 'goale1', user_id: 'demo', goal_id: 'goal1', amount: 10000, entry_date: daysAgo(18), created_at: '' },
+    { id: 'goale2', user_id: 'demo', goal_id: 'goal1', amount: 8000, entry_date: daysAgo(5), created_at: '' },
+    { id: 'goale3', user_id: 'demo', goal_id: 'goal2', amount: 25000, entry_date: daysAgo(18), created_at: '' },
+    { id: 'goale4', user_id: 'demo', goal_id: 'goal2', amount: -5000, entry_date: daysAgo(3), created_at: '' },
+  ]
+
+  return { transactions, categories, events, budgets, persons, ledgers, payments, investments, investmentReturns, investmentPayments, recurringRules, households, notifications, balanceEntries, balanceMethodEntries, balanceSettings, savingsGoals, savingsGoalEntries }
 }
 
 export const useDemoStore = create<DemoState>((set, get) => ({
@@ -390,12 +409,15 @@ export const useDemoStore = create<DemoState>((set, get) => ({
   balanceEntries: [],
   balanceMethodEntries: [],
   balanceSettings: { includeLedger: true, includeInvestments: false },
+  savingsGoals: [],
+  savingsGoalEntries: [],
 
   addBalanceMethodEntries: (entries) => set((s) => ({ balanceMethodEntries: [...s.balanceMethodEntries, ...entries] })),
   removeBalanceMethodEntries: (ids) => set((s) => ({ balanceMethodEntries: s.balanceMethodEntries.filter((e) => !ids.includes(e.id)) })),
   addBalanceEntries: (entries) => set((s) => ({ balanceEntries: [...s.balanceEntries, ...entries] })),
   removeBalanceEntries: (ids) => set((s) => ({ balanceEntries: s.balanceEntries.filter((e) => !ids.includes(e.id)) })),
   setBalanceSettings: (balanceSettings) => set({ balanceSettings }),
+  setSavings: (next) => set(next),
 
   markNotificationsRead: (ids) => set((s) => {
     const now = new Date().toISOString()
@@ -430,6 +452,8 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     notifications: [],
     balanceEntries: [],
     balanceMethodEntries: [],
+    savingsGoals: [],
+    savingsGoalEntries: [],
   }),
 
   // Demo mode mutations operate strictly in memory — session changes remain

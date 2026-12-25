@@ -50,6 +50,17 @@
   color: var(--text-secondary);
   margin: 0 0 4px;
 }
+.bal-free {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 8px 0 0;
+}
+.bal-free strong {
+  font-weight: 600;
+}
+.bal-free strong:not(.bal-negative) {
+  color: var(--text-primary);
+}
 .bal-hero-actions {
   display: flex;
   flex-wrap: wrap;

@@ -3,7 +3,8 @@ import { Link } from '@tanstack/react-router'
 import { motion } from 'framer-motion'
 import { ChevronRight, Landmark, X } from 'lucide-react'
 import { staggerItem } from '@/lib/animations'
-import { formatCurrency } from '@/lib/utils'
+import { formatCurrency, round2 } from '@/lib/utils'
+import { useGoals } from '@/hooks/useGoals'
 import type { useBalance } from '@/hooks/useBalance'
 import './BalanceCard.css'
 
@@ -21,6 +22,7 @@ function wasDismissed() {
 export default function BalanceCard({ balance }: { balance: ReturnType<typeof useBalance> }) {
   const [dismissed, setDismissed] = useState(wasDismissed)
   const { summary, tracking, available, isLoading, isError } = balance
+  const setAside = useGoals({ enabled: tracking }).summary?.setAside ?? 0
 
   function dismiss() {
     setDismissed(true)
@@ -42,6 +44,9 @@ export default function BalanceCard({ balance }: { balance: ReturnType<typeof us
         <div className="dash-kpi-value">
           {summary ? formatCurrency(summary.balance) : <span className="dash-kpi-skeleton" />}
         </div>
+        {summary && setAside > 0 && (
+          <div className="balc-free">{formatCurrency(round2(summary.balance - setAside))} free to spend</div>
+        )}
         <Link to="/balance" className="dash-kpi-delta dash-delta-neutral balc-link">
           See history <ChevronRight size={12} />
         </Link>

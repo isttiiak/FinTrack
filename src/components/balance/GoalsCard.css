@@ -1,0 +1,146 @@
+.balg-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.balg-row {
+  padding: 14px 0;
+}
+.balg-row + .balg-row {
+  border-top: 1px solid var(--border);
+}
+.balg-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.balg-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.balg-edit {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.balg-edit::after {
+  /* Larger touch target */
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.balg-edit:hover {
+  color: var(--accent-primary);
+  background: var(--bg-hover);
+}
+.balg-bar {
+  height: 8px;
+  margin: 6px 0 8px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+.balg-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-primary);
+}
+.balg-bar-reached {
+  background: var(--accent-gold);
+}
+.balg-amounts {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.balg-amounts strong {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.balg-amounts span {
+  float: right;
+}
+.balg-pace {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.balg-pace:not(.bal-negative):not(.bal-positive) {
+  color: var(--text-muted);
+}
+.balg-actions {
+  margin-top: 10px;
+}
+.balg-actions button {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+.balg-toggle {
+  display: flex;
+  gap: 8px;
+}
+.balg-toggle .bal-filter-btn {
+  padding: 8px 16px;
+  font-size: 13px;
+}
+.balg-finish {
+  font-size: 13px;
+}
+.balg-entries {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 4px 0 0;
+  border-top: 1px solid var(--border);
+}
+.balg-entries li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.balg-done {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.balg-done summary {
+  padding: 4px 0;
+  cursor: pointer;
+}
+.balg-done ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.balg-done li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+.balg-done-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.balg-done-name small {
+  display: block;
+  font-size: 12px;
+  color: var(--text-muted);
+}

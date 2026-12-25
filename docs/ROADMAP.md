@@ -51,7 +51,7 @@ Planned on 2026-12-25 from a review of the app and its competitors, grouped into
 
 - [x] **3.6 Due dates on lent and debt**, with overdue labels and a WhatsApp reminder. Needs migration `033`.
 - [x] **3.7 Reminders for bills and due dates** in the notification bell; add due recurring entries on any page.
-- [ ] **3.8 Total balance.** Scope agreed on 2026-12-25. One total the user enters by hand, optional amounts per payment
+- [x] **3.8 Total balance.** Scope agreed on 2026-12-25. One total the user enters by hand, optional amounts per payment
       method, and a history. The rule: the balance moves when real money enters or leaves the user's pocket. No
       connection to a bank or wallet, and no reading messages by itself. Build in this order:
   - [x] **a. One-step payment picker.** One "Paid from" list (Cash, bKash, each bank) instead of method, then account.
@@ -73,8 +73,18 @@ Planned on 2026-12-25 from a review of the app and its competitors, grouped into
   - [x] **c. Amounts per payment method.** Optional, and always part of the total; the rest shows as "Not assigned". An
         entry lowers the total and its method once each. Moving money between methods (such as a cash out) leaves the
         total alone, except for the fee, which is an expense.
-  - [ ] **d. Later: savings goals and a net-worth card.** Goals have a target and a deadline. Net worth must respect the
-        two switches: money lent while its switch is off never left the total, so adding it would count it twice.
+  - [x] **d. Savings goals and net worth.** Scope agreed on 2026-12-25. Neither one changes the total.
+    - Goals: a name, a target and an optional deadline. Adding to a goal sets money aside inside the total; it is never
+      an expense. The page shows "Free to spend" (the total minus what is set aside) and, with a deadline, how much to
+      save each month. Setting aside more than there is gives a notice, never a block.
+    - A finished goal stops setting money aside and offers to save the purchase as an expense, so it isn't taken off
+      twice. Goals also work without a balance, just without "Free to spend".
+    - Net worth: the total, plus what people owe you, minus what you owe, plus or minus household balances, plus
+      investments at today's value. It counts lending and investments even when their switch is off: off means that money
+      comes from savings outside the total, so it was never in it. Loans and investments dated in the
+      future don't count yet.
+    - Left out for now: automatic saving, shared household goals, and net worth over time (past investment values aren't
+      kept).
 
 ### 2.6: reach
 

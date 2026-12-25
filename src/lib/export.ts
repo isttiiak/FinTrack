@@ -4,7 +4,9 @@ import type { Investment } from '@/types/investment.types'
 import type { FinEvent } from '@/types/event.types'
 import type { RecurringRule } from '@/types/recurring.types'
 import { toPaymentOption } from '@/lib/paymentSource'
+import { round2 } from '@/lib/utils'
 import type { BalanceEntry, BalanceMethodEntry } from '@/types/balance.types'
+import type { SavingsGoal, SavingsGoalEntry } from '@/types/goal.types'
 import { formatEventDateRange, type EventSummary } from '@/lib/events'
 
 // xlsx (~400 KB) is dynamically imported inside each function that needs it,
@@ -200,6 +202,23 @@ export function buildBalanceExportRows(entries: BalanceEntry[], methodEntries: B
   }))
 }
 
+export function buildGoalExportRows(goals: SavingsGoal[], entries: SavingsGoalEntry[]) {
+  return goals.map((g) => sanitizeRow({
+    Goal:     g.name,
+    Target:   g.target_amount,
+    Saved:    round2(entries.filter((e) => e.goal_id === g.id).reduce((s, e) => s + e.amount, 0)),
+    Deadline: g.deadline ?? '',
+    Status:   g.completed_at ? 'Finished' : 'Active',
+  }))
+}
+
+export function buildGoalEntryExportRows(goals: SavingsGoal[], entries: SavingsGoalEntry[]) {
+  const names = new Map(goals.map((g) => [g.id, g.name]))
+  return [...entries]
+    .sort((a, b) => a.entry_date.localeCompare(b.entry_date))
+    .map((e) => sanitizeRow({ Date: e.entry_date, Goal: names.get(e.goal_id) ?? '', Amount: e.amount }))
+}
+
 export async function exportFullExcel(
   transactions: Transaction[],
   persons: Person[],
@@ -212,6 +231,7 @@ export async function exportFullExcel(
   recurringRules: RecurringRule[] = [],
   balanceEntries: BalanceEntry[] = [],
   balanceMethodEntries: BalanceMethodEntry[] = [],
+  savings: { goals: SavingsGoal[]; entries: SavingsGoalEntry[] } | null = null,
 ) {
   const XLSX = await import('xlsx')
   const wb = XLSX.utils.book_new()
@@ -323,6 +343,12 @@ export async function exportFullExcel(
   // Sheet 12: Balance, only for people who use it
   if (balanceEntries.length > 0) {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildBalanceExportRows(balanceEntries, balanceMethodEntries)), 'Balance')
+  }
+
+  // Sheets 13 and 14: Savings goals, only for people who have any
+  if (savings && savings.goals.length > 0) {
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildGoalExportRows(savings.goals, savings.entries)), 'Savings Goals')
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildGoalEntryExportRows(savings.goals, savings.entries)), 'Goal Entries')
   }
 
   XLSX.writeFile(wb, `${filename}.xlsx`)

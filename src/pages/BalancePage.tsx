@@ -5,15 +5,18 @@ import {
 } from 'lucide-react'
 import AnimatedNumber from '@/components/common/AnimatedNumber'
 import BalanceForm, { type BalanceFormMode } from '@/components/balance/BalanceForm'
+import GoalsCard from '@/components/balance/GoalsCard'
 import MethodSplitCard from '@/components/balance/MethodSplitCard'
+import NetWorthCard from '@/components/balance/NetWorthCard'
 import DeleteButton from '@/components/common/DeleteButton'
 import EmptyState from '@/components/common/EmptyState'
 import ErrorBanner from '@/components/common/ErrorBanner'
 import ExpenseForm from '@/components/expenses/ExpenseForm'
 import { useBalance, useDeleteBalanceEntries, useSaveBalanceSettings } from '@/hooks/useBalance'
+import { useGoals } from '@/hooks/useGoals'
 import { fadeUp } from '@/lib/animations'
 import type { BalanceRow } from '@/lib/balance'
-import { cn, formatCurrency, formatDate, formatDateLabel } from '@/lib/utils'
+import { cn, formatCurrency, formatDate, formatDateLabel, round2 } from '@/lib/utils'
 import { useConfirmStore } from '@/stores/confirmStore'
 import type { BalanceSettings } from '@/types/balance.types'
 import './BalancePage.css'
@@ -37,6 +40,10 @@ function signed(amount: number) {
 
 export default function BalancePage() {
   const { summary, split, entries, methodEntries, preview, settings, tracking, available, isLoading, isError, refetch } = useBalance({ loadAll: true })
+  const goalsQ = useGoals()
+  const goals = goalsQ.summary
+  const setAside = goals?.setAside ?? 0
+  const free = summary ? round2(summary.balance - setAside) : null
   const { mutate: remove } = useDeleteBalanceEntries()
   const { mutateAsync: saveSettings, isPending: savingSettings } = useSaveBalanceSettings()
   const confirm = useConfirmStore((s) => s.confirm)
@@ -67,7 +74,7 @@ export default function BalancePage() {
   async function stopTracking() {
     const ok = await confirm({
       title: 'Stop tracking your balance?',
-      description: 'This removes your balance, the money you added, your updates and the amounts per method. Expenses, income and everything else stay as they are.',
+      description: 'This removes your balance, the money you added, your updates and the amounts per method. Expenses, income, goals and everything else stay as they are.',
       confirmLabel: 'Stop tracking',
       undoable: true,
     })
@@ -83,7 +90,7 @@ export default function BalancePage() {
         <p className="page-subtitle">What you have right now, worked out from your entries</p>
       </div>
 
-      {isError && <ErrorBanner onRetry={refetch} />}
+      {(isError || goalsQ.isError) && <ErrorBanner onRetry={() => { refetch(); if (goalsQ.isError) void goalsQ.refetch() }} />}
       {isLoading && <div className="bal-skeleton" role="status" aria-label="Loading your balance" />}
 
       {!isLoading && !isError && !available && (
@@ -118,6 +125,13 @@ export default function BalancePage() {
             {summary.balance < 0 && (
               <p className="bal-hero-sub">Below zero usually means some money was not entered. Update your balance to correct it.</p>
             )}
+            {setAside > 0 && free !== null && (
+              <p className="bal-free">
+                {free < 0
+                  ? <>Your goals hold <strong className="bal-negative">{formatCurrency(-free)}</strong> more than you have.</>
+                  : <>Free to spend: <strong>{formatCurrency(free)}</strong> <span>({formatCurrency(setAside)} set aside for goals)</span></>}
+              </p>
+            )}
             <div className="bal-hero-actions">
               <button type="button" className="btn-primary" onClick={() => setForm('add')}><Plus size={15} /> Add money</button>
               <button type="button" className="btn-ghost" onClick={() => setForm('set')}><RefreshCw size={14} /> Update balance</button>
@@ -125,6 +139,8 @@ export default function BalancePage() {
           </section>
 
           {split && <MethodSplitCard split={split} methodEntries={methodEntries} />}
+          {goals && <GoalsCard goals={goals} free={free} />}
+          <NetWorthCard balance={summary.balance} settings={settings} />
 
           <section className="bal-card">
             <h2 className="bal-card-title">What counts</h2>
@@ -234,6 +250,9 @@ export default function BalancePage() {
           <button type="button" className="bal-stop" onClick={stopTracking}>Stop tracking my balance</button>
         </>
       )}
+
+      {/* Goals work without a balance too, only without "Free to spend" */}
+      {!isLoading && !summary && goals && <GoalsCard goals={goals} free={null} />}
 
       {form && (
         <BalanceForm

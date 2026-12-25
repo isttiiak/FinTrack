@@ -12,6 +12,9 @@ interface Server {
   /** Amounts per method; left out = a database without 035 */
   methods?: Record<string, unknown>[]
   fees?: Record<string, unknown>[]
+  /** Savings goals; left out = a database without 036 */
+  goals?: Record<string, unknown>[]
+  goalEntries?: Record<string, unknown>[]
   cashFrom?: string
   profilePatch?: Record<string, unknown>
 }
@@ -52,6 +55,23 @@ async function serve(page: Page, server: Server) {
       server.methods.push(...rows)
       return reply(rows, 201)
     }
+    const savings = { savings_goals: 'goals', savings_goal_entries: 'goalEntries' } as const
+    const table = path.split('/').pop() as keyof typeof savings
+    if (table in savings) {
+      const rows = server[savings[table]]
+      if (!rows) return reply({ code: 'PGRST205', message: `Could not find the table 'public.${table}' in the schema cache` }, 404)
+      if (req.method() === 'POST') {
+        const row = { id: `${table}${rows.length}`, completed_at: null, created_at: new Date().toISOString(), ...req.postDataJSON() }
+        rows.push(row)
+        return reply(row, 201)
+      }
+      if (req.method() === 'PATCH') {
+        const id = new URL(req.url()).searchParams.get('id')?.replace('eq.', '')
+        Object.assign(rows.find((r) => r.id === id)!, req.postDataJSON())
+        return reply(null, 204)
+      }
+      return reply(rows)
+    }
     if (path.endsWith('/rest/v1/transactions') && req.method() === 'POST') {
       server.fees = [{ ...txn('fee', 0), ...req.postDataJSON(), created_at: new Date().toISOString() }]
       return reply({ id: 'fee' }, 201)
@@ -90,12 +110,17 @@ test('a signed-in user sets a balance that follows their entries and household p
   await expect(page.getByText('My rent share')).toBeHidden()
   // This database has no 035 yet, so only the split is missing
   await expect(page.getByText('Where it is')).toBeHidden()
+  // Nor 036, so there are no goals; net worth needs no migration
+  await expect(page.getByText('Savings goals')).toBeHidden()
+  await expect(page.locator('.baln-total dd')).toHaveText('৳5,750')
 
   await page.getByRole('switch', { name: 'Lent and debt' }).click()
   await expect(page.getByText('Your total changes from ৳5,250 to ৳5,750.')).toBeVisible()
   expect(server.profilePatch).toBeUndefined()
   await page.getByRole('button', { name: 'Turn off' }).click()
   await expect(total).toHaveText('৳5,750')
+  // What Rafiq owes still counts here, as money from outside the total
+  await expect(page.locator('.baln-total dd')).toHaveText('৳6,250')
   expect(server.profilePatch).toEqual({ balance_include_ledger: false, balance_include_investments: false })
 })
 
@@ -140,6 +165,49 @@ test('a total can be split by method, and a cash out only costs its fee', async 
   await expect(total).toHaveText('৳9,981.5')
   expect(server.fees).toMatchObject([{ type: 'Expense', amount: 18.5, payment_method: 'MFS - bKash', account: 'bKash', user_id: user.id }])
   expect(server.methods![2]).toMatchObject({ kind: 'move', amount: 1000, payment_method: 'MFS - bKash', to_payment_method: 'Cash', user_id: user.id })
+})
+
+test('a goal sets money aside without changing the total, until it is bought', async ({ page }) => {
+  const server: Server = {
+    entries: [{ id: 'b0', user_id: user.id, kind: 'set', amount: 10000, entry_date: day(0), note: null, created_at: `${day(0)}T00:00:00Z` }],
+    goals: [],
+    goalEntries: [],
+  }
+  await serve(page, server)
+  await page.getByRole('link', { name: 'See history' }).click()
+  const total = page.locator('.bal-hero-value')
+
+  await page.getByRole('button', { name: 'New goal' }).click()
+  await page.getByLabel('What are you saving for?').fill('Phone')
+  await page.getByLabel(/^Target/).fill('4000')
+  await page.getByRole('button', { name: 'Add goal' }).click()
+  await expect(page.getByText('৳4,000 to go')).toBeVisible()
+  expect(server.goals).toMatchObject([{ name: 'Phone', target_amount: 4000, deadline: null, user_id: user.id }])
+
+  await page.getByRole('button', { name: 'Add or take out, Phone' }).click()
+  await page.getByLabel(/^Amount/).fill('4000')
+  await expect(page.getByText('Free to spend after this: ৳6,000.')).toBeVisible()
+  await page.getByRole('button', { name: 'Set aside', exact: true }).click()
+  await expect(page.locator('.bal-free')).toHaveText('Free to spend: ৳6,000 (৳4,000 set aside for goals)')
+  await expect(total).toHaveText('৳10,000')
+  expect(server.goalEntries).toMatchObject([{ goal_id: 'savings_goals0', amount: 4000, entry_date: day(0), user_id: user.id }])
+
+  // Taking out more than it holds is refused
+  await page.getByRole('button', { name: 'Add or take out, Phone' }).click()
+  await page.getByRole('group', { name: 'Direction' }).getByRole('button', { name: 'Take out' }).click()
+  await page.getByLabel(/^Amount/).fill('4000.01')
+  await page.locator('.balf-submit').click()
+  await expect(page.getByText('This goal holds ৳4,000')).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  await page.getByRole('button', { name: 'Finish' }).click()
+  await page.getByRole('button', { name: /I bought it/ }).click()
+  const form = page.getByRole('dialog', { name: 'Add transaction' })
+  await expect(form.locator('input[placeholder="0.00"]').first()).toHaveValue('4000')
+  await expect(form.getByPlaceholder('e.g. Lunch at office')).toHaveValue('Phone')
+  await expect(page.locator('.bal-free')).toBeHidden()
+  await expect(page.getByText('Finished (1)')).toBeVisible()
+  expect(server.goals![0].completed_at).toBeTruthy()
 })
 
 test('in demo mode, money can be added, corrected and undone', async ({ page }) => {

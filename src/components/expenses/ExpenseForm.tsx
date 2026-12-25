@@ -60,10 +60,12 @@ interface ExpenseFormProps {
   repeatOf?: Transaction | null
   defaultType?: 'Expense' | 'Income'
   defaultEventId?: string | null
+  /** Values a new entry starts with, such as a savings goal that was bought */
+  prefill?: { amount: number; description: string }
   onClose: () => void
 }
 
-export default function ExpenseForm({ editing, repeatOf, defaultType = 'Expense', defaultEventId = null, onClose }: ExpenseFormProps) {
+export default function ExpenseForm({ editing, repeatOf, defaultType = 'Expense', defaultEventId = null, prefill, onClose }: ExpenseFormProps) {
   const { data: categories = [] } = useCategories()
   const { data: events = [] } = useEvents()
   const { mutateAsync: create, isPending: creating } = useCreateExpense()
@@ -134,6 +136,7 @@ export default function ExpenseForm({ editing, repeatOf, defaultType = 'Expense'
       : {
           type:           isExpensesOnly ? 'Expense' : defaultType,
           category_id:    '',
+          ...prefill,
           txn_date:       defaultEventTxnDate(initialDefaultEvent, todayIso),
           payment_method: last.method,
           account:        last.account,

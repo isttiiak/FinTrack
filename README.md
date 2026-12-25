@@ -42,6 +42,8 @@ Pencekeep is an open-source personal finance app (part of the [Bustandeen](https
 - CSV import for bank files: column matching, day-first or month-first dates, separate debit and credit columns, category suggestions, duplicate detection
 - Export to Excel (multi-sheet full backup including Transactions with `Event`, Events, Budgets, Recurring Rules, Ledger, Persons, and Investments) or CSV
 - **Total balance (optional):** enter what you have once and it follows your expenses, income, household payments, and (if you want) lent, debt and investments, with a full history. Split it over cash, wallets and banks, and move money between them. No bank connection
+- **Savings goals (optional):** set money aside for something, see what is still free to spend and how much to save each month
+- **Net worth:** your balance, what people owe you and your investments, minus what you owe
 - **Inline expression amount field:** type `60*4` directly into the Amount field and it evaluates live as you type
 - **Floating calculator:** a global, draggable calculator reachable from every page, with copy-to-clipboard
 
@@ -159,7 +161,7 @@ pnpm install
 ### 2. Set up Supabase
 
 1. Create a new Supabase project
-2. Go to **SQL Editor** and run **all** migrations in `supabase/migrations/` in numeric order (`001_initial_schema.sql` through `035_balance_methods.sql`)
+2. Go to **SQL Editor** and run **all** migrations in `supabase/migrations/` in numeric order (`001_initial_schema.sql` through `036_savings_goals.sql`)
 3. Copy your project URL and anon key from **Settings → API**
 4. Optional, for email notifications: deploy the `notifications` Edge Function with its secrets, then **after** running every migration, store your project URL and cron secret as shown at the top of `029_recurring_and_notification_jobs.sql`
 
@@ -317,6 +319,8 @@ src/
 | `investment_returns`     | Returns received from investments                              |
 | `balance_entries`        | Optional total balance: starting point, updates, money added   |
 | `balance_method_entries` | Optional amounts per payment method, and moves between them    |
+| `savings_goals`          | Savings goals with a target and optional deadline              |
+| `savings_goal_entries`   | Money set aside for a goal, or taken out again                 |
 
 All tables have **Row Level Security**, so users can only access their own or shared household data.
 

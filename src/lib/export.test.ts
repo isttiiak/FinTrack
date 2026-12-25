@@ -6,6 +6,8 @@ import {
   buildEventExportRows,
   buildBudgetExportRows,
   buildBalanceExportRows,
+  buildGoalEntryExportRows,
+  buildGoalExportRows,
   buildRecurringExportRows,
   slugifyFilename,
   buildEventSummarySheetRows,
@@ -195,6 +197,29 @@ describe('buildBalanceExportRows', () => {
       { Date: '2026-12-24', Type: 'Money moved', Amount: 20, Method: 'Nagad', 'To Method': "'=Bank", Note: '' },
       { Date: '2026-12-25', Type: 'Balance set', Amount: 1000, Method: '', 'To Method': '', Note: '' },
       { Date: '2026-12-25', Type: 'Money added', Amount: 50, Method: 'Cash', 'To Method': '', Note: "'=SUM(1)" },
+    ])
+  })
+})
+
+describe('savings goal export', () => {
+  const goals = [
+    { id: 'g1', user_id: 'u', name: '=Laptop', target_amount: 500, deadline: '2027-06-01', completed_at: null, created_at: '' },
+    { id: 'g2', user_id: 'u', name: 'Trip', target_amount: 90, deadline: null, completed_at: '2026-12-20T00:00:00Z', created_at: '' },
+  ]
+  const base = { user_id: 'u', goal_id: 'g1', created_at: '' }
+  const entries = [
+    { ...base, id: 'e2', amount: -50, entry_date: '2026-12-22' },
+    { ...base, id: 'e1', amount: 200, entry_date: '2026-12-21' },
+  ]
+
+  it('lists each goal with what it holds, and every entry by date', () => {
+    expect(buildGoalExportRows(goals, entries)).toEqual([
+      { Goal: "'=Laptop", Target: 500, Saved: 150, Deadline: '2027-06-01', Status: 'Active' },
+      { Goal: 'Trip', Target: 90, Saved: 0, Deadline: '', Status: 'Finished' },
+    ])
+    expect(buildGoalEntryExportRows(goals, entries)).toEqual([
+      { Date: '2026-12-21', Goal: "'=Laptop", Amount: 200 },
+      { Date: '2026-12-22', Goal: "'=Laptop", Amount: -50 },
     ])
   })
 })

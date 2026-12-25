@@ -145,7 +145,7 @@ src/
 └── styles/globals.css   ← CSS variables (design tokens), Tailwind v4 import
 
 supabase/
-├── migrations/          ← 001–035; the next free number is 036
+├── migrations/          ← 001–036; the next free number is 037
 ├── templates/           ← auth emails, pasted into the Supabase dashboard; links go to /reset-password and /confirm
 └── functions/notifications/index.ts   ← Deno Edge Function, driven by pg_cron
 ```
@@ -386,6 +386,16 @@ to_payment_method, to_account   text   -- 'move' only
 ```
 These never change the total; a method nobody has 'set' is part of "Not assigned". Kept out of `balance_entries` because
 app versions from before 035 count every row there. A move's fee is a normal expense.
+
+#### `savings_goals`, `savings_goal_entries` (036)
+```sql
+savings_goals:         id, user_id, name, target_amount, deadline, completed_at, created_at
+savings_goal_entries:  id, user_id, goal_id, entry_date, created_at
+amount                 numeric(12,2)   -- above zero = set aside, below zero = taken out
+```
+Money set aside stays in the total and is never an expense. "Free to spend" is the total minus the goals whose
+`completed_at` is null (`lib/goals.ts`). Net worth (`lib/netWorth.ts`) is not stored either; it counts lending and
+investments whatever the two balance switches say.
 
 #### `notifications` (024)
 In-app notifications (bell menu). Users can read their own and mark them read; rows are inserted

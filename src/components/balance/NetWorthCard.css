@@ -1,0 +1,36 @@
+.baln-list {
+  margin: 8px 0 0;
+}
+.baln-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  font-size: 14px;
+}
+.baln-list > div + div {
+  border-top: 1px solid var(--border);
+}
+.baln-list dt {
+  color: var(--text-secondary);
+}
+.baln-list dd {
+  margin: 0;
+  font-weight: 600;
+}
+.baln-total dt,
+.baln-total dd:not(.bal-negative) {
+  color: var(--accent-gold);
+}
+.baln-total dt {
+  font-weight: 600;
+}
+.baln-total dd {
+  font-size: 16px;
+}
+.baln-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
