@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { AlertCircle, Check, ChevronUp, Copy, RefreshCw, Sparkles } from 'lucide-react'
+import { AlertCircle, Check, ChevronDown, ChevronUp, Copy, RefreshCw, Sparkles } from 'lucide-react'
 import { getGroqModel, isAIReady } from '@/lib/groq'
 import { useAISettingsVersion } from '@/lib/aiKeySync'
 import { formatAIResult } from './aiFormatting'
@@ -34,6 +34,7 @@ export default function InlineAIInsightCard({
   const [error, setError] = useState<string | null>(null)
   const [usedModel, setUsedModel] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const prevKeyRef = useRef(resetKey)
@@ -48,6 +49,7 @@ export default function InlineAIInsightCard({
     setUsedModel(null)
     setLoading(false)
     setCopied(false)
+    setCollapsed(false)
   }, [resetKey])
 
   useEffect(() => {
@@ -66,6 +68,7 @@ export default function InlineAIInsightCard({
     setLoading(true)
     setError(null)
     setCopied(false)
+    setCollapsed(false)
     const model = getGroqModel()
     try {
       const text = await onRun(controller.signal)
@@ -95,15 +98,6 @@ export default function InlineAIInsightCard({
     }
   }
 
-  function handleCollapse() {
-    abortRef.current?.abort()
-    abortRef.current = null
-    setLoading(false)
-    setResult(null)
-    setError(null)
-    setUsedModel(null)
-  }
-
   return (
     <div className={`iaic-card${className ? ` ${className}` : ''}`}>
       <div className="iaic-header">
@@ -129,11 +123,12 @@ export default function InlineAIInsightCard({
               <button
                 type="button"
                 className="aih-action-icon-btn"
-                onClick={handleCollapse}
-                aria-label="Collapse insight"
-                title="Collapse"
+                onClick={() => setCollapsed((v) => !v)}
+                aria-expanded={!collapsed}
+                aria-label={collapsed ? 'Show insight' : 'Hide insight'}
+                title={collapsed ? 'Show' : 'Hide'}
               >
-                <ChevronUp size={14} />
+                {collapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
               </button>
             </>
           )}
@@ -166,7 +161,7 @@ export default function InlineAIInsightCard({
             <AlertCircle size={13} /> {error}
           </motion.div>
         )}
-        {result && !loading && (
+        {result && !loading && !collapsed && (
           <motion.div
             className="aih-result iaic-result"
             initial={{ opacity: 0, y: 6 }}

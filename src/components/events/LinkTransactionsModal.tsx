@@ -72,13 +72,15 @@ export default function LinkTransactionsModal({ event, onClose }: LinkTransactio
 
   const selectedSummary = useMemo(() => {
     let count = 0
-    let total = 0
+    let spent = 0
+    let received = 0
     for (const t of allTxns) {
       if (!selectedIds.has(t.id)) continue
       count += 1
-      total = round2(total + Number(t.amount))
+      if (t.type === 'Income') received = round2(received + Number(t.amount))
+      else spent = round2(spent + Number(t.amount))
     }
-    return { count, total }
+    return { count, spent, received }
   }, [allTxns, selectedIds])
 
   function toggleId(id: string) {
@@ -227,7 +229,11 @@ export default function LinkTransactionsModal({ event, onClose }: LinkTransactio
         <div className="ltm-footer">
           <div className="ltm-summary">
             {selectedSummary.count > 0
-              ? `${selectedSummary.count} selected · ${formatCurrency(selectedSummary.total)}`
+              ? [
+                  `${selectedSummary.count} selected`,
+                  selectedSummary.spent > 0 && `${formatCurrency(selectedSummary.spent)} spent`,
+                  selectedSummary.received > 0 && `${formatCurrency(selectedSummary.received)} received`,
+                ].filter(Boolean).join(' · ')
               : 'Select transactions to link'}
           </div>
           <div className="ltm-actions">

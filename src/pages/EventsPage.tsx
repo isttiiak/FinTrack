@@ -6,6 +6,7 @@ import { useEvents, useDuplicateEvent } from '@/hooks/useEvents'
 import { useExpenses } from '@/hooks/useExpenses'
 import {
   computeEventSummary,
+  formatBudgetPct,
   formatEventDateRange,
   getEventBudgetAlertLevel,
   safeEventColor,
@@ -164,7 +165,7 @@ export default function EventsPage() {
               <span
                 className={`ev-alert-badge ${alertLevel === 'exceeded' ? 'ev-alert-badge-exceeded' : 'ev-alert-badge-warning'}`}
               >
-                <AlertTriangle size={10} /> {alertLevel === 'exceeded' ? 'Over' : '80%+'}
+                <AlertTriangle size={10} /> {summary?.isOverBudget ? 'Over' : alertLevel === 'exceeded' ? 'Used up' : '80%+'}
               </span>
             )}
           </div>
@@ -219,8 +220,8 @@ export default function EventsPage() {
             {summary && summary.totalIncome > 0 && (
               <div className="ev-card-net">
                 {summary.netSpent < 0
-                  ? `Net: +${formatCurrency(Math.abs(summary.netSpent))} surplus`
-                  : `Net: ${formatCurrency(summary.netSpent)}`}
+                  ? `${formatCurrency(Math.abs(summary.netSpent))} left over`
+                  : `Your cost: ${formatCurrency(summary.netSpent)}`}
               </div>
             )}
             <div className="ev-card-count">
@@ -233,7 +234,7 @@ export default function EventsPage() {
               <div className="ev-card-budget-labels">
                 <span>Budget {formatCurrency(ev.budget)}</span>
                 <span className={summary?.isOverBudget ? 'ev-over' : alertLevel === 'warning' ? 'ev-warn' : ''}>
-                  {Math.round(budgetPct)}%
+                  {summary ? formatBudgetPct(summary) : ''}
                 </span>
               </div>
               <div className="ev-progress-track">
@@ -292,7 +293,7 @@ export default function EventsPage() {
             <AnimatedNumber value={kpis.totalSpend} className="ev-kpi-value" />
             <div className="ev-kpi-sub">
               {kpis.totalIncome > 0
-                ? `Net: ${formatCurrency(kpis.netSpend)} after ${formatCurrency(kpis.totalIncome)} contributions`
+                ? `${kpis.netSpend < 0 ? `${formatCurrency(-kpis.netSpend)} left over` : `Your cost: ${formatCurrency(kpis.netSpend)}`} after ${formatCurrency(kpis.totalIncome)} contributions`
                 : `${kpis.totalTxns} ${kpis.totalTxns === 1 ? 'transaction' : 'transactions'} across ${events.length} ${events.length === 1 ? 'event' : 'events'}`}
             </div>
           </motion.div>

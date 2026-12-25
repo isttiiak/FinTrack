@@ -16,7 +16,7 @@ import {
   sanitizeTextForAI,
   type ProfileRedactionTokens,
 } from './aiPrivacy'
-import { computeEventBurnMetrics, computeEventSummary, formatEventDateRange } from './events'
+import { computeEventBurnMetrics, computeEventSummary, formatBudgetPct, formatEventDateRange } from './events'
 import { computeFinancialHealth } from './financialHealth'
 import { forecastMonth } from './forecast'
 import { formatMoney } from './household'
@@ -497,7 +497,7 @@ export function buildAdvisorDossier(input: AdvisorDataInput, charCap = DOSSIER_C
       const s = computeEventSummary(ev, allTransactions)
       const burn = computeEventBurnMetrics(ev, allTransactions, todayIso)
       const budgetPart = ev.budget != null && ev.budget > 0
-        ? ` / ${formatCurrency(ev.budget)} (${Math.round(s.budgetUsedPct ?? 0)}%)`
+        ? ` / ${formatCurrency(ev.budget)} (${formatBudgetPct(s)})`
         : ''
       const contribPart = s.totalIncome > 0 ? `, net ${formatCurrency(s.netSpent)}` : ''
       const pacePart = burn.avgPerDay > 0 ? `, ${formatCurrency(burn.avgPerDay)}/day` : ''

@@ -16,6 +16,7 @@ import { useNoSpendStreak } from '@/hooks/useNoSpendStreak'
 import { useRecurringRules } from '@/hooks/useRecurring'
 import {
   computeEventSummary,
+  formatBudgetPct,
   formatEventDateRange,
   getEventBudgetAlertLevel,
   safeEventColor,
@@ -425,7 +426,7 @@ export default function DashboardPage() {
                           className={`dash-event-budget-pct${alertLevel === 'exceeded' ? ' dash-event-over' : alertLevel === 'warning' ? ' dash-event-warn' : ''}`}
                         >
                           {alertLevel !== 'ok' && <AlertTriangle size={10} />}
-                          {Math.round(summary.budgetUsedPct)}% of budget
+                          {formatBudgetPct(summary)} of budget
                         </span>
                       )
                     })()}
