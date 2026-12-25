@@ -316,7 +316,7 @@ function BudgetSection() {
           >
             <div className="budget-add-inner">
               <div className="settingspage-pf-field" style={{ flex: 1 }}>
-                <label className="pf-label">Category</label>
+                <label className="settingspage-pf-label">Category</label>
                 {editing ? (
                   // Category is fixed while editing; react-hook-form keeps the value
                   <div className="budget-edit-category">{editing.category?.main_group} › {editing.category?.name}</div>
@@ -331,11 +331,11 @@ function BudgetSection() {
                   <ChevronDown size={14} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
                 </div>
                 )}
-                {errors.category_id && <p className="pf-error">{errors.category_id.message}</p>}
+                {errors.category_id && <p className="settingspage-pf-error">{errors.category_id.message}</p>}
               </div>
 
               <div className="settingspage-pf-field" style={{ width: 160 }}>
-                <label className="pf-label">Monthly limit ({getActiveCurrencySymbol()})</label>
+                <label className="settingspage-pf-label">Monthly limit ({getActiveCurrencySymbol()})</label>
                 <Controller
                   control={control}
                   name="monthly_limit"
@@ -344,12 +344,12 @@ function BudgetSection() {
                       value={field.value}
                       onChange={field.onChange}
                       placeholder="e.g. 5000"
-                      className={cn('pf-input', errors.monthly_limit && 'pf-input-error')}
+                      className={cn('settingspage-pf-input', errors.monthly_limit && 'settingspage-pf-input-error')}
                       error={!!errors.monthly_limit}
                     />
                   )}
                 />
-                {errors.monthly_limit && <p className="pf-error">{errors.monthly_limit.message}</p>}
+                {errors.monthly_limit && <p className="settingspage-pf-error">{errors.monthly_limit.message}</p>}
               </div>
 
               <label className="budget-rollover-check">
@@ -987,7 +987,7 @@ function AISectionForm() {
   function toggleAI() {
     const next = !aiEnabled
     setAiEnabled(next)
-    localStorage.setItem('fintrack_ai_enabled', String(next))
+    localStorage.setItem('pencekeep_ai_enabled', String(next))
     void pushAIPreferences()
   }
 
@@ -1021,7 +1021,7 @@ function AISectionForm() {
             style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
-              <label className="pf-label" htmlFor="groq-api-key-input">Groq API Key</label>
+              <label className="settingspage-pf-label" htmlFor="groq-api-key-input">Groq API Key</label>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 {configured && (
                   <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 20, background: 'rgba(79, 169, 129,0.12)', color: 'var(--accent-teal)', fontWeight: 600 }}>
@@ -1038,7 +1038,7 @@ function AISectionForm() {
                 <input
                   id="groq-api-key-input"
                   type={showKey ? 'text' : 'password'}
-                  className="pf-input"
+                  className="settingspage-pf-input"
                   placeholder="gsk_…"
                   value={apiKey}
                   onChange={(e) => {
@@ -1102,7 +1102,7 @@ function AISectionForm() {
             )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 4 }}>
-              <label className="pf-label">AI model</label>
+              <label className="settingspage-pf-label">AI model</label>
               <select aria-label="AI model" className="settingspage-pf-select" value={model} onChange={(e) => handleModelChange(e.target.value)}>
                 {GROQ_MODELS.map((m) => (
                   <option key={m.id} value={m.id}>{m.label}</option>
@@ -1549,7 +1549,7 @@ function DangerSection() {
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
               placeholder="Type DELETE"
-              className="pf-input"
+              className="settingspage-pf-input"
               style={{ marginBottom: 12 }}
               autoFocus
             />
@@ -1590,7 +1590,7 @@ export default function SettingsPage() {
       </motion.div>
 
       {isDemo && (
-        <motion.div className="demo-notice" variants={staggerItem}>
+        <motion.div className="settingspage-demo-notice" variants={staggerItem}>
           Settings are read-only in demo mode.
         </motion.div>
       )}

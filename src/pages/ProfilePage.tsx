@@ -106,7 +106,7 @@ export default function ProfilePage() {
       </div>
 
       {isDemo && (
-        <motion.div className="demo-notice" variants={fadeUp}>
+        <motion.div className="profilepage-demo-notice" variants={fadeUp}>
           Profile editing is disabled in demo mode.
         </motion.div>
       )}
@@ -155,37 +155,37 @@ export default function ProfilePage() {
           </AnimatePresence>
 
           <motion.div className="profilepage-pf-field" variants={staggerItem}>
-            <label className="pf-label">Full name</label>
+            <label className="profilepage-pf-label">Full name</label>
             <input
               {...register('full_name')}
-              className={cn('pf-input', errors.full_name && 'pf-input-error')}
+              className={cn('profilepage-pf-input', errors.full_name && 'profilepage-pf-input-error')}
               placeholder="Your name"
               disabled={isDemo}
             />
-            {errors.full_name && <p className="pf-error">{errors.full_name.message}</p>}
+            {errors.full_name && <p className="profilepage-pf-error">{errors.full_name.message}</p>}
           </motion.div>
 
           <motion.div className="profilepage-pf-field" variants={staggerItem}>
-            <label className="pf-label">Avatar URL <span className="pf-optional">(optional, paste any image URL)</span></label>
+            <label className="profilepage-pf-label">Avatar URL <span className="profilepage-pf-optional">(optional, paste any image URL)</span></label>
             <input
               {...register('avatar_url')}
-              className={cn('pf-input', errors.avatar_url && 'pf-input-error')}
+              className={cn('profilepage-pf-input', errors.avatar_url && 'profilepage-pf-input-error')}
               placeholder="https://…/photo.jpg"
               disabled={isDemo}
             />
-            {errors.avatar_url && <p className="pf-error">{errors.avatar_url.message}</p>}
+            {errors.avatar_url && <p className="profilepage-pf-error">{errors.avatar_url.message}</p>}
           </motion.div>
 
-          <motion.div className="pf-row" variants={staggerItem}>
+          <motion.div className="profilepage-pf-row" variants={staggerItem}>
             <div className="profilepage-pf-field">
-              <label className="pf-label">Currency</label>
-              <select {...register('currency')} aria-label="Currency" className="pf-select" disabled={isDemo}>
+              <label className="profilepage-pf-label">Currency</label>
+              <select {...register('currency')} aria-label="Currency" className="profilepage-pf-select" disabled={isDemo}>
                 {Array.from(new Set([watch('currency'), ...CURRENCIES])).map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div className="profilepage-pf-field">
-              <label className="pf-label">Timezone</label>
-              <select {...register('timezone')} aria-label="Timezone" className="pf-select" disabled={isDemo}>
+              <label className="profilepage-pf-label">Timezone</label>
+              <select {...register('timezone')} aria-label="Timezone" className="profilepage-pf-select" disabled={isDemo}>
                 {Array.from(new Set([watch('timezone'), ...TIMEZONES])).map((tz) => <option key={tz} value={tz}>{tz}</option>)}
               </select>
             </div>
@@ -195,7 +195,7 @@ export default function ProfilePage() {
             <motion.div className="profilepage-pf-actions" variants={staggerItem}>
               <motion.button
                 type="submit"
-                className="btn-primary pf-save-btn"
+                className="btn-primary profilepage-pf-save-btn"
                 disabled={saving || !isDirty}
                 whileHover={{ scale: 1.01 }}
                 whileTap={{ scale: 0.97 }}
@@ -204,11 +204,11 @@ export default function ProfilePage() {
                   {saving ? (
                     <motion.span key="saving" className="profilepage-auth-spinner" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
                   ) : saved ? (
-                    <motion.span key="saved" className="pf-saved" initial={{ scale: 0 }} animate={{ scale: 1 }}>
+                    <motion.span key="saved" className="profilepage-pf-saved" initial={{ scale: 0 }} animate={{ scale: 1 }}>
                       <Check size={15} /> Saved
                     </motion.span>
                   ) : (
-                    <motion.span key="label" className="pf-save-label" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                    <motion.span key="label" className="profilepage-pf-save-label" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                       <Save size={15} /> Save changes
                     </motion.span>
                   )}

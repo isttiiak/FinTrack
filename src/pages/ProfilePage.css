@@ -6,7 +6,7 @@
   margin-bottom: 24px;
 }
 
-.demo-notice {
+.profilepage-demo-notice {
   margin-bottom: 16px;
   padding: 10px 16px;
   background: rgba(79, 169, 129, 0.08);
@@ -119,17 +119,17 @@
   flex-direction: column;
   gap: 6px;
 }
-.pf-label {
+.profilepage-pf-label {
   font-size: 13px;
   font-weight: 500;
   color: var(--text-secondary);
 }
-.pf-optional {
+.profilepage-pf-optional {
   font-size: 11px;
   color: var(--text-muted);
   font-weight: 400;
 }
-.pf-input {
+.profilepage-pf-input {
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -141,27 +141,27 @@
     box-shadow 0.15s;
   width: 100%;
 }
-.pf-input::placeholder {
+.profilepage-pf-input::placeholder {
   color: var(--text-muted);
 }
-.pf-input:focus {
+.profilepage-pf-input:focus {
   outline: none;
   border-color: var(--border-focus);
   box-shadow: 0 0 0 3px rgba(79, 169, 129, 0.15);
 }
-.pf-input:disabled {
+.profilepage-pf-input:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.pf-input-error {
+.profilepage-pf-input-error {
   border-color: var(--accent-red) !important;
 }
-.pf-error {
+.profilepage-pf-error {
   font-size: 12px;
   color: #fca5a5;
   margin: 0;
 }
-.pf-select {
+.profilepage-pf-select {
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -171,15 +171,15 @@
   width: 100%;
   cursor: pointer;
 }
-.pf-select:focus {
+.profilepage-pf-select:focus {
   outline: none;
   border-color: var(--border-focus);
 }
-.pf-select:disabled {
+.profilepage-pf-select:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.pf-row {
+.profilepage-pf-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
@@ -189,7 +189,7 @@
   .profile-form-card {
     padding: 16px;
   }
-  .pf-row {
+  .profilepage-pf-row {
     grid-template-columns: 1fr;
   }
 }
@@ -198,20 +198,20 @@
   display: flex;
   justify-content: flex-end;
 }
-.pf-save-btn {
+.profilepage-pf-save-btn {
   min-width: 140px;
   min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.pf-save-label,
-.pf-saved {
+.profilepage-pf-save-label,
+.profilepage-pf-saved {
   display: flex;
   align-items: center;
   gap: 7px;
 }
-.pf-saved {
+.profilepage-pf-saved {
   color: #fff;
 }
 .profilepage-auth-spinner {
