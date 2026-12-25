@@ -1180,11 +1180,13 @@ function AISectionForm() {
 }
 
 // ── Notifications ────────────────────────────────────────────────────────────
-type NotifyKey = 'notify_budget_alerts' | 'notify_weekly_digest' | 'notify_monthly_digest'
+type NotifyKey = 'notify_budget_alerts' | 'notify_weekly_digest' | 'notify_monthly_digest' | 'notify_year_end' | 'email_hide_amounts'
 const NOTIFY_ROWS: { key: NotifyKey; label: string; desc: string }[] = [
   { key: 'notify_budget_alerts',  label: 'Budget exceeded',  desc: 'Email when a category goes over its monthly budget.' },
-  { key: 'notify_weekly_digest',  label: 'Weekly digest',    desc: 'A summary of the last 7 days, every Monday.' },
-  { key: 'notify_monthly_digest', label: 'Monthly digest',   desc: 'Income, expenses, and top categories on the 1st of each month.' },
+  { key: 'notify_weekly_digest',  label: 'Weekly summary',   desc: 'Mondays, only after a week with enough entries. Skipped when a monthly or year-end summary is close.' },
+  { key: 'notify_monthly_digest', label: 'Monthly summary',  desc: 'On the 2nd: totals, top categories and budgets for the month before.' },
+  { key: 'notify_year_end',       label: 'Year-end summary', desc: 'On 3 January: your whole year, with December included.' },
+  { key: 'email_hide_amounts',    label: 'Hide amounts',     desc: 'Emails show percentages and category names, but no money amounts.' },
 ]
 
 function NotificationsSection() {
@@ -1192,13 +1194,15 @@ function NotificationsSection() {
   const isDemo = useDemoStore((s) => s.isDemo)
   const addToast = useUIStore((s) => s.addToast)
   const [saving, setSaving] = useState<NotifyKey | null>(null)
+  // The last two are missing on databases without migration 039
+  const isOn = (key: NotifyKey) => profile?.[key] ?? key !== 'email_hide_amounts'
 
   async function toggle(key: NotifyKey) {
     if (isDemo || !profile) return
     setSaving(key)
     const { data, error } = await supabase
       .from('profiles')
-      .update({ [key]: !profile[key] })
+      .update({ [key]: !isOn(key) })
       .eq('id', profile.id)
       .select()
       .single()
@@ -1211,12 +1215,13 @@ function NotificationsSection() {
   }
 
   return (
-    <section className="settingspage-settings-section">
-      <h2 className="settings-section-title"><Bell size={16} /> Notifications</h2>
-      <p className="settings-section-desc">Email alerts sent to your account email.</p>
+    // Emails link to /settings#emails
+    <section className="settingspage-settings-section settingspage-emails" id="emails">
+      <h2 className="settings-section-title"><Bell size={16} /> Emails</h2>
+      <p className="settings-section-desc">Sent to your account email.</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 14 }}>
         {NOTIFY_ROWS.map((row) => {
-          const enabled = profile?.[row.key] ?? true
+          const enabled = isOn(row.key)
           return (
             <div key={row.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div>
@@ -1224,7 +1229,9 @@ function NotificationsSection() {
                 <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{row.desc}</div>
               </div>
               <button
-                aria-pressed={Boolean(enabled)} className={`ai-power-btn ${enabled ? 'ai-power-on' : 'ai-power-off'}`}
+                aria-label={row.label}
+                aria-pressed={enabled}
+                className={`ai-power-btn ${enabled ? 'ai-power-on' : 'ai-power-off'}`}
                 onClick={() => toggle(row.key)}
                 disabled={saving === row.key || isDemo}
               >

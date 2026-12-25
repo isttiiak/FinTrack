@@ -13,6 +13,9 @@ export interface UserProfile {
   notify_budget_alerts: boolean
   notify_weekly_digest: boolean
   notify_monthly_digest: boolean
+  // 039; absent on databases that haven't run it
+  notify_year_end?: boolean
+  email_hide_amounts?: boolean
   transaction_mode: 'expenses_only' | 'both'
   // What the total balance counts besides everyday and household money (034);
   // absent on databases that haven't run it

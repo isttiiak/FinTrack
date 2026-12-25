@@ -145,9 +145,10 @@ src/
 └── styles/globals.css   ← CSS variables (design tokens), Tailwind v4 import
 
 supabase/
-├── migrations/          ← 001–038; the next free number is 039
+├── migrations/          ← 001–039; the next free number is 040
 ├── templates/           ← auth emails, pasted into the Supabase dashboard; links go to /reset-password and /confirm
-└── functions/notifications/index.ts   ← Deno Edge Function, driven by pg_cron
+└── functions/notifications/   ← Deno Edge Function, driven by pg_cron. summary.ts, run.ts and render.ts are plain code,
+                               tested in tests/summary-email.test.ts; index.ts holds the database and email calls
 ```
 
 Migrations run in numeric order and are never edited once released. See the `migrate` skill.
@@ -184,6 +185,8 @@ notify_budget_alerts   boolean NOT NULL DEFAULT true   -- added in 004_currency_
 notify_weekly_digest   boolean NOT NULL DEFAULT true   -- added in 004_currency_and_notifications.sql (Phase 4)
 notify_monthly_digest  boolean NOT NULL DEFAULT true   -- added in 004_currency_and_notifications.sql (Phase 4)
 transaction_mode       text NOT NULL DEFAULT 'both'    -- 'expenses_only' | 'both' — added in 010_add_transaction_mode.sql (applied live)
+notify_year_end        boolean NOT NULL DEFAULT true   -- 039
+email_hide_amounts     boolean NOT NULL DEFAULT false  -- 039; applies to every email with amounts
 onboarded_at           timestamptz                     -- 016; set by the complete_onboarding() RPC
 balance_include_ledger       boolean NOT NULL DEFAULT true    -- 034; what the total balance counts
 balance_include_investments  boolean NOT NULL DEFAULT false   -- 034
@@ -345,6 +348,12 @@ alert_month  text NOT NULL              -- 'YYYY-MM'
 sent_at      timestamptz NOT NULL DEFAULT now()
 UNIQUE(user_id, category_id, alert_month)
 ```
+
+#### `summary_email_log` (039)
+One row per user, `kind` (weekly/monthly/yearly) and `period_start`, so a summary goes out once. Written only by the Edge
+Function, through `claim_summary_email()`, which also holds the limit of 70 a day. Never grant that function or the
+`email_summary_*` ones to `authenticated`: they take a user id. Weekly needs 5 expenses on 3 days and is skipped near a
+bigger summary; the year-end email replaces December's monthly one.
 
 #### `events` (020, constraints tightened in 027)
 ```sql
@@ -584,6 +593,7 @@ SUPABASE_SERVICE_ROLE_KEY  — bypasses RLS; used to query across all users for 
 RESEND_API_KEY             — Resend account API key
 RESEND_FROM_EMAIL          — verified sender, e.g. "Pencekeep <notifications@yourdomain.com>"
 CRON_SECRET                — random string; the function checks this as a bearer token before running
+APP_URL                    — optional, where links in emails go; self-hosters set their own address
 ```
 The `pg_cron` jobs read `project_url` and `cron_secret` from Supabase Vault (`029`) and do nothing if either is missing.
 

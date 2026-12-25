@@ -1024,3 +1024,8 @@
   color: var(--text-primary);
   font-weight: 600;
 }
+
+/* Opened from an email link: keep it clear of the phone's top bar */
+.settingspage-emails {
+  scroll-margin-top: calc(var(--topbar-height) + var(--safe-top) + 12px);
+}

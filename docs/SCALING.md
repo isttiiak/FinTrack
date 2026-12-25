@@ -29,8 +29,8 @@ Reference sheet for our future selves: what the current **$0/month stack** gives
 
 ### 2. Resend Email Quota — **100 emails/day · 3,000/month**
 
-- **Symptom:** Once ~70–80 users opt into weekly digests or monthly summaries that all fire in the same cron run, later emails fail with HTTP `429`.
-- **Free fix:** Stagger digest sends in `supabase/functions/notifications/index.ts` across days of the week / hours (e.g., shard by user ID hash) so daily spikes stay under 100/day.
+- **Symptom:** With a few hundred active users, the monthly summaries take several days to go out.
+- **Already in place (`039`):** at most 70 summaries a day, the rest the next day; no weekly email for quiet weeks. Monthly summaries wait up to 7 days, so past ~450 of them some would be dropped. Budget alerts are not counted in the 70.
 - **Paid upgrade:** **Resend Pro** (~$20/mo for 50,000 emails/mo) or switch to **Amazon SES** (~$0.10 per 1,000 emails).
 
 ### 3. Supabase Storage & Egress — **1 GB storage · 5 GB/mo egress**
@@ -71,5 +71,5 @@ Reference sheet for our future selves: what the current **$0/month stack** gives
 ## 4. Recommended Upgrade Milestones
 
 - **0–50 active users:** Stay on **$0/mo**; receipt compression and Resend SMTP are already set up.
-- **50–300 active users:** Still **$0/mo** if digest emails are staggered across days; add scheduled `pg_dump` backup.
+- **50–300 active users:** Still **$0/mo**; summary emails already spread over days. Add scheduled `pg_dump` backup.
 - **300+ active users (or serious financial data trust):** Upgrade **Supabase Pro ($25/mo)** first (backups + no pause + 100 GB storage + 250 GB egress), then **Resend Pro ($20/mo)** or **SES** when email volume passes 100/day.

@@ -29,7 +29,20 @@ export default function AppShell() {
   useAutoMaterializeRecurring()
 
   useEffect(() => {
-    window.scrollTo(0, 0)
+    // A link to a section, such as /settings#emails, starts there instead. Pages
+    // load lazily, so the section may not be on the page yet.
+    const id = window.location.hash.slice(1)
+    if (!id) {
+      window.scrollTo(0, 0)
+      return
+    }
+    let tries = 0
+    const timer = setInterval(() => {
+      const section = document.getElementById(id)
+      section?.scrollIntoView()
+      if (section || ++tries >= 30) clearInterval(timer)
+    }, 100)
+    return () => clearInterval(timer)
   }, [pathname])
 
   return (

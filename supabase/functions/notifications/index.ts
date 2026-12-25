@@ -1,43 +1,34 @@
-// Supabase Edge Function — budget/weekly/monthly email notifications.
+// Supabase Edge Function — budget alerts and weekly/monthly/year-end summaries.
 //
 // Deployed manually, and it MUST be with JWT verification off:
 //   supabase functions deploy notifications --project-ref <your-project-ref> --no-verify-jwt
 // pg_cron sends the CRON_SECRET as its bearer token, not a Supabase JWT, so
 // with verification on the gateway rejects every scheduled call (401) before
 // this code runs. The function checks CRON_SECRET itself (see the handler).
-// Triggered by three pg_cron schedules (see the comment block at the bottom of
-// supabase/migrations/004_currency_and_notifications.sql) hitting this same
-// function with a different `?type=` each time. Runs on the Deno runtime, so
-// it cannot import anything from src/ — the small summarization helpers below
-// are deliberate re-implementations, not shared code.
+// Two daily pg_cron jobs call it: ?type=budget (005) and ?type=summaries (039,
+// which must be applied before this version is deployed). What is due today is
+// worked out in summary.ts, and who gets it in run.ts. Runs on Deno, so it
+// can't import from src/; budget and bill rules are repeated here and a test
+// compares the bill dates with the app's.
 //
 // Required secrets (set via `supabase secrets set`):
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY — service-role client, bypasses RLS
 //   RESEND_API_KEY, RESEND_FROM_EMAIL       — outbound email
 //   CRON_SECRET                             — bearer token checked below
+// Optional:
+//   APP_URL — where links in emails go. Self-hosters: set it to your own address
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import { escapeHtml, formatMoney } from './format.ts'
+import { renderHtml, renderText } from './render.ts'
+import { runSummaries, type SummaryUser } from './run.ts'
+import type { Bill, Budget } from './summary.ts'
 
 const SUPABASE_URL          = Deno.env.get('SUPABASE_URL') ?? ''
 const SERVICE_ROLE_KEY      = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 const RESEND_API_KEY        = Deno.env.get('RESEND_API_KEY') ?? ''
 const RESEND_FROM_EMAIL     = Deno.env.get('RESEND_FROM_EMAIL') ?? 'Pencekeep <notifications@resend.dev>'
 const CRON_SECRET           = Deno.env.get('CRON_SECRET') ?? ''
-
-// Amounts go out in the user's own Profile → Currency (it used to be ৳ for
-// everyone, which was wrong for anyone outside Bangladesh). Same rules as the
-// app's lib/utils.ts formatCurrency.
-function formatMoney(n: number, currency: string | null | undefined): string {
-  const cur = currency || 'BDT'
-  if (cur === 'BDT') {
-    const sign = n < 0 ? '-' : ''
-    return `${sign}৳${Math.abs(n).toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
-  }
-  try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n)
-  } catch {
-    return `${cur} ${n.toFixed(2)}`
-  }
-}
+const APP_URL               = (Deno.env.get('APP_URL') || 'https://pencekeep.bustandeen.com').replace(/\/+$/, '')
 
 // 'YYYY-MM' → first and last day of the month before it.
 function previousMonthRange(month: string): { from: string; to: string } {
@@ -51,15 +42,6 @@ function previousMonthRange(month: string): { from: string; to: string } {
 
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10)
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
 }
 
 function sanitizeSubject(s: string): string {
@@ -82,11 +64,19 @@ async function verifyBearerToken(authHeader: string | null, expectedSecret: stri
   return diff === 0
 }
 
-async function sendEmail(to: string, subject: string, html: string) {
+async function sendEmail(to: string, subject: string, html: string, extra: { text?: string; key?: string } = {}) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${RESEND_API_KEY}` },
-    body: JSON.stringify({ from: RESEND_FROM_EMAIL, to, subject: sanitizeSubject(subject), html }),
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${RESEND_API_KEY}`,
+      // Resend ignores a repeat with the same key for 24 hours
+      ...(extra.key ? { 'Idempotency-Key': extra.key } : {}),
+    },
+    body: JSON.stringify({
+      from: RESEND_FROM_EMAIL, to, subject: sanitizeSubject(subject), html, text: extra.text,
+      headers: { 'List-Unsubscribe': `<${APP_URL}/settings#emails>` },
+    }),
   })
   if (!res.ok) {
     const body = await res.text().catch(() => '')
@@ -94,18 +84,22 @@ async function sendEmail(to: string, subject: string, html: string) {
   }
 }
 
+const FOOTER = `<p>The Pencekeep Team</p>
+<p style="font-size:12px;color:#5d6b62"><a href="${escapeHtml(APP_URL)}/settings#emails" style="color:#5d6b62">Turn off this email or hide amounts</a></p>`
+
 // ── Budget-exceeded alerts ──────────────────────────────────────────────────
 async function runBudgetAlerts(supabase: SupabaseClient) {
   const currentMonth = todayISO().slice(0, 7) // 'YYYY-MM'
   const monthStart = `${currentMonth}-01`
 
   const { data: users, error: usersErr } = await supabase
-    .from('profiles').select('id, email, currency').eq('notify_budget_alerts', true).is('deleted_at', null)
+    .from('profiles').select('id, email, currency, email_hide_amounts').eq('notify_budget_alerts', true).is('deleted_at', null)
   if (usersErr) throw usersErr
 
   let sent = 0
   let failed = 0
   for (const user of users ?? []) {
+    const hide = Boolean(user.email_hide_amounts)
     const { data: budgets } = await supabase
       .from('budget_limits')
       .select('*, category:categories(name)')
@@ -165,8 +159,10 @@ async function runBudgetAlerts(supabase: SupabaseClient) {
         await sendEmail(
           user.email,
           `Budget exceeded: ${categoryName}`,
-          `<p>You've spent <strong>${formatMoney(spent, user.currency)}</strong> on <strong>${categoryNameHtml}</strong> this month, over your ${formatMoney(limit, user.currency)} budget${carry > 0 ? ` (including ${formatMoney(carry, user.currency)} rolled over from last month)` : ''}.</p>
-           <p>The Pencekeep Team</p>`,
+          `<p>${hide
+            ? `Your spending on <strong>${categoryNameHtml}</strong> has reached its budget this month.`
+            : `You've spent <strong>${formatMoney(spent, user.currency)}</strong> on <strong>${categoryNameHtml}</strong> this month, over your ${formatMoney(limit, user.currency)} budget${carry > 0 ? ` (including ${formatMoney(carry, user.currency)} rolled over from last month)` : ''}.`}</p>
+           ${FOOTER}`,
         )
         await supabase.from('budget_alert_log').insert({ user_id: user.id, category_id: b.category_id, alert_month: currentMonth })
         sent++
@@ -220,9 +216,8 @@ async function runBudgetAlerts(supabase: SupabaseClient) {
         const subject = threshold === 100
           ? `Event budget exceeded: ${ev.name}`
           : `Event budget warning (${pct}%): ${ev.name}`
-        const body = threshold === 100
-          ? `<p>Your event <strong>${eventNameHtml}</strong> has reached <strong>${formatMoney(spent, user.currency)}</strong> (${pct}% of its ${formatMoney(budget, user.currency)} budget).</p><p>The Pencekeep Team</p>`
-          : `<p>Your event <strong>${eventNameHtml}</strong> is at <strong>${formatMoney(spent, user.currency)}</strong> (${pct}% of its ${formatMoney(budget, user.currency)} budget).</p><p>The Pencekeep Team</p>`
+        const of = hide ? `${pct}% of its budget` : `${formatMoney(spent, user.currency)}</strong> (${pct}% of its ${formatMoney(budget, user.currency)} budget)<strong>`
+        const body = `<p>Your event <strong>${eventNameHtml}</strong> ${threshold === 100 ? 'has reached' : 'is at'} <strong>${of}</strong>.</p>${FOOTER}`
 
         try {
           await sendEmail(user.email, subject, body)
@@ -242,99 +237,69 @@ async function runBudgetAlerts(supabase: SupabaseClient) {
   return { sent, failed }
 }
 
-// ── Weekly digest ────────────────────────────────────────────────────────────
-async function runWeeklyDigest(supabase: SupabaseClient) {
-  const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 7)
-  const from = weekAgo.toISOString().slice(0, 10)
-
-  const { data: users, error: usersErr } = await supabase
-    .from('profiles').select('id, email, currency').eq('notify_weekly_digest', true).is('deleted_at', null)
-  if (usersErr) throw usersErr
-
-  let sent = 0
-  let failed = 0
-  for (const user of users ?? []) {
-    const { data: txns } = await supabase
-      .from('transactions')
-      .select('amount, type, category:categories(name)')
-      .eq('user_id', user.id).eq('type', 'Expense').gte('txn_date', from)
-    if (!txns?.length) continue
-
-    const total = txns.reduce((s, t) => s + Number(t.amount), 0)
-    const byCategory = new Map<string, number>()
-    for (const t of txns) {
-      const name = (t.category as unknown as { name: string } | null)?.name ?? 'Uncategorized'
-      byCategory.set(name, (byCategory.get(name) ?? 0) + Number(t.amount))
-    }
-    const top = [...byCategory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
-    const topHtml = top.map(([name, amt]) => `<li>${escapeHtml(name)}: ${formatMoney(amt, user.currency)}</li>`).join('')
-
-    try {
-      await sendEmail(
-        user.email,
-        'Your weekly spending digest',
-        `<p>You spent <strong>${formatMoney(total, user.currency)}</strong> over the last 7 days.</p>
-         <p>Top categories:</p><ul>${topHtml}</ul>
-         <p>The Pencekeep Team</p>`,
-      )
-      sent++
-    } catch (err) {
-      console.error(`weekly digest failed for user ${user.id}:`, err)
-      failed++
-    }
+// ── Summaries ────────────────────────────────────────────────────────────────
+// The API returns at most 1,000 rows at a time
+async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
+  const rows: T[] = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await page(from, from + 999)
+    if (error) throw error
+    rows.push(...(data as T[]))
+    if ((data as T[]).length < 1000) return rows
   }
-  return { sent, failed }
 }
 
-// ── Monthly digest ───────────────────────────────────────────────────────────
-async function runMonthlyDigest(supabase: SupabaseClient) {
-  const now = new Date()
-  const prevMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0)
-  const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-  const from = prevMonthStart.toISOString().slice(0, 10)
-  const to = prevMonthEnd.toISOString().slice(0, 10)
-  const monthLabel = prevMonthStart.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
-  const safeMonthLabel = escapeHtml(monthLabel)
-
-  const { data: users, error: usersErr } = await supabase
-    .from('profiles').select('id, email, currency').eq('notify_monthly_digest', true).is('deleted_at', null)
-  if (usersErr) throw usersErr
-
-  let sent = 0
-  let failed = 0
-  for (const user of users ?? []) {
-    const { data: txns } = await supabase
-      .from('transactions')
-      .select('amount, type, category:categories(name)')
-      .eq('user_id', user.id).gte('txn_date', from).lte('txn_date', to)
-    if (!txns?.length) continue
-
-    const income = txns.filter((t) => t.type === 'Income').reduce((s, t) => s + Number(t.amount), 0)
-    const expense = txns.filter((t) => t.type === 'Expense').reduce((s, t) => s + Number(t.amount), 0)
-    const byCategory = new Map<string, number>()
-    for (const t of txns.filter((t) => t.type === 'Expense')) {
-      const name = (t.category as unknown as { name: string } | null)?.name ?? 'Uncategorized'
-      byCategory.set(name, (byCategory.get(name) ?? 0) + Number(t.amount))
-    }
-    const top = [...byCategory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
-    const topHtml = top.map(([name, amt]) => `<li>${escapeHtml(name)}: ${formatMoney(amt, user.currency)}</li>`).join('')
-
-    try {
-      await sendEmail(
-        user.email,
-        `Your ${monthLabel} summary`,
-        `<p><strong>${safeMonthLabel}</strong></p>
-         <p>Income: ${formatMoney(income, user.currency)}<br>Expenses: ${formatMoney(expense, user.currency)}<br>Net: ${formatMoney(income - expense, user.currency)}</p>
-         <p>Top categories:</p><ul>${topHtml}</ul>
-         <p>The Pencekeep Team</p>`,
-      )
-      sent++
-    } catch (err) {
-      console.error(`monthly digest failed for user ${user.id}:`, err)
-      failed++
-    }
+function sendSummaries(supabase: SupabaseClient) {
+  const started = Date.now()
+  const rpc = async (name: string, args: Record<string, unknown>) => {
+    const { data, error } = await supabase.rpc(name, args)
+    if (error) throw error
+    return data
   }
-  return { sent, failed }
+  return runSummaries({
+    today: todayISO(),
+    // The function is stopped after 150 seconds; the rest goes out tomorrow
+    outOfTime: () => Date.now() - started > 100_000,
+    users: () => allRows<SummaryUser>((from, to) => supabase
+      .from('profiles')
+      .select('id, email, currency, transaction_mode, email_hide_amounts, notify_weekly_digest, notify_monthly_digest, notify_year_end')
+      .is('deleted_at', null).order('id').range(from, to)),
+    finished: async (since) => {
+      const rows = await allRows<{ user_id: string; kind: string; period_start: string }>((from, to) => supabase
+        .from('summary_email_log').select('user_id, kind, period_start')
+        .gte('period_start', since).neq('status', 'failed').order('id').range(from, to))
+      return new Set(rows.map((r) => `${r.user_id}|${r.kind}|${r.period_start}`))
+    },
+    stats: (id, p) => rpc('email_summary_stats', { p_user_id: id, p_from: p.from, p_to: p.to }),
+    money: (id, p) => rpc('email_summary_money', { p_user_id: id, p_from: p.from, p_to: p.to }),
+    budgets: async (id) => {
+      const { data, error } = await supabase
+        .from('budget_limits').select('category_id, monthly_limit, rollover, created_at, category:categories(name)').eq('user_id', id)
+      if (error) throw error
+      return (data ?? []).map((b): Budget => ({
+        ...b, name: (b.category as unknown as { name: string } | null)?.name ?? 'Uncategorized',
+      }))
+    },
+    bills: async (id) => {
+      const { data, error } = await supabase
+        .from('recurring_rules').select('cadence, start_date, end_date, amount')
+        .eq('user_id', id).eq('type', 'Expense').eq('is_active', true)
+      if (error) throw error
+      return (data ?? []) as Bill[]
+    },
+    claim: (id, kind, start, limit) =>
+      rpc('claim_summary_email', { p_user_id: id, p_kind: kind, p_period_start: start, p_daily_limit: limit }),
+    finish: async (id, kind, start, status) => {
+      const { error } = await supabase.from('summary_email_log').update({ status })
+        .eq('user_id', id).eq('kind', kind).eq('period_start', start)
+      if (error) throw error
+    },
+    send: async (user, summary, key) => {
+      await sendEmail(user.email, summary.subject, renderHtml(summary, APP_URL), { text: renderText(summary, APP_URL), key })
+      // Resend takes only a few emails per second
+      await new Promise((resolve) => setTimeout(resolve, 500))
+    },
+  })
 }
 
 Deno.serve(async (req) => {
@@ -351,10 +316,11 @@ Deno.serve(async (req) => {
   const type = new URL(req.url).searchParams.get('type')
   try {
     const result = type === 'budget' ? await runBudgetAlerts(supabase)
-      : type === 'weekly'  ? await runWeeklyDigest(supabase)
-      : type === 'monthly' ? await runMonthlyDigest(supabase)
+      // 'weekly' and 'monthly' are the job names from before 039. Safe to mix:
+      // the log keeps anyone from getting the same summary twice.
+      : type === 'summaries' || type === 'weekly' || type === 'monthly' ? await sendSummaries(supabase)
       : null
-    if (!result) return Response.json({ error: 'type must be budget, weekly, or monthly' }, { status: 400 })
+    if (!result) return Response.json({ error: 'type must be budget or summaries' }, { status: 400 })
     return Response.json({ type, ...result, ran_at: new Date().toISOString() })
   } catch (err) {
     return Response.json({ error: err instanceof Error ? err.message : 'unknown error' }, { status: 500 })

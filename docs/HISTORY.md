@@ -687,6 +687,9 @@ Sheet 6: Ledger Payments
 | 2026-12-25 | Not building expenses in another currency, money sent home, bill reminders by email, or linking a debt to an investment | The owner judged them not worth the added weight. Email has a limit of 100 a day, so it is kept for what is necessary |
 | 2026-12-25 | The join screen names members who already joined (038) | Someone opening an invite couldn't tell a taken name from a missing one. Anyone with a working code sees those names, so nothing else about the members is sent |
 | 2026-12-25 | One look per state (selected, can be pressed, focused), set by shared tokens | Three different "selected" styles and faint borders made it hard to see where you are. The brand gradient is now only for the main action, so a selected tab no longer looks like a button |
+| 2026-12-25 | One daily job sends every summary email, with a log and a limit of 70 a day (039) | The free limit is 100 for everyone, shared with sign-up and password emails. Year-end goes first, then monthly, then weekly; the rest waits a day. The log stops repeats and lets failures retry |
+| 2026-12-25 | Weekly emails need 5 expenses on 3 days, and are skipped near a monthly or year-end one; the year-end email includes December | A summary of a few entries isn't useful and uses up the daily limit. Weeks still run Monday to Sunday across New Year |
+| 2026-12-25 | Summary emails add up in the database and use no AI | The API returns at most 1,000 rows, too few for a year. No data leaves for an AI provider; the email only links to the AI Advisor |
 
 ---
 

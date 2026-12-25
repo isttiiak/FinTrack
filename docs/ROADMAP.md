@@ -93,10 +93,14 @@ Planned on 2026-12-25 from a review of the app and its competitors, grouped into
 - [x] **3.18 One set of highlights.** The same look everywhere for selected, pressable and focused, and the phone's bottom
       bar lights up "More" on pages inside the menu.
 
+### 2.9: summary emails
+
+- [x] **3.15 Weekly, monthly and year-end emails.** Comparisons, top categories, budgets and what is due, worked out without
+      AI. Quiet weeks get none, nobody gets two summaries close together, and amounts can be hidden. Needs migration `039`
+      and the updated `notifications` function.
+
 ### To discuss next
 
-- [ ] **3.15 Weekly, monthly and year-end emails.** Weekly and monthly digests exist; agree what each should contain, and
-      add a year-end one. Only necessary email: the free limit is 100 a day for all users together.
 - [ ] **3.16 A second AI provider that reads images**, for tasks such as receipts. Tried and reverted on 2026-09-04 because
       the models weren't free; confirm "free, no card" first.
 
@@ -119,5 +123,4 @@ Dropped on 2026-12-25 (see the Decisions Log): 3.10 other currencies, 3.11 money
 - Shareable monthly PDF statement for personal finances
 - In-app backup reminder
 - Light theme
-- Staggered digests (see [SCALING.md](SCALING.md))
 - Full-text search, only once histories get very large
