@@ -23,6 +23,9 @@ import { renderHtml, renderText } from './render.ts'
 import { runSummaries, type SummaryUser } from './run.ts'
 import type { Bill, Budget } from './summary.ts'
 
+// Provided by Supabase's runtime
+declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void }
+
 const SUPABASE_URL          = Deno.env.get('SUPABASE_URL') ?? ''
 const SERVICE_ROLE_KEY      = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 const RESEND_API_KEY        = Deno.env.get('RESEND_API_KEY') ?? ''
@@ -312,17 +315,20 @@ Deno.serve(async (req) => {
     return new Response('Unauthorized', { status: 401 })
   }
 
-  const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
-  const type = new URL(req.url).searchParams.get('type')
-  try {
-    const result = type === 'budget' ? await runBudgetAlerts(supabase)
-      // 'weekly' and 'monthly' are the job names from before 039. Safe to mix:
-      // the log keeps anyone from getting the same summary twice.
-      : type === 'summaries' || type === 'weekly' || type === 'monthly' ? await sendSummaries(supabase)
-      : null
-    if (!result) return Response.json({ error: 'type must be budget or summaries' }, { status: 400 })
-    return Response.json({ type, ...result, ran_at: new Date().toISOString() })
-  } catch (err) {
-    return Response.json({ error: err instanceof Error ? err.message : 'unknown error' }, { status: 500 })
-  }
+  const type = new URL(req.url).searchParams.get('type') ?? ''
+  // 'weekly' and 'monthly' are the job names from before 039. Safe to mix: the
+  // log keeps anyone from getting the same summary twice.
+  const job = type === 'budget' ? runBudgetAlerts
+    : ['summaries', 'weekly', 'monthly'].includes(type) ? sendSummaries
+    : null
+  if (!job) return Response.json({ error: 'type must be budget or summaries' }, { status: 400 })
+
+  // pg_net hangs up after 5 seconds, so answer at once and finish in the
+  // background. The result is in the function's logs.
+  EdgeRuntime.waitUntil(
+    job(createClient(SUPABASE_URL, SERVICE_ROLE_KEY))
+      .then((result) => console.log(type, JSON.stringify(result)))
+      .catch((err) => console.error(`${type} job failed:`, err)),
+  )
+  return Response.json({ type, started: true }, { status: 202 })
 })
