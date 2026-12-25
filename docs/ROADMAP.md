@@ -99,10 +99,11 @@ Planned on 2026-12-25 from a review of the app and its competitors, grouped into
       AI. Quiet weeks get none, nobody gets two summaries close together, and amounts can be hidden. Needs migration `039`
       and the updated `notifications` function.
 
-### To discuss next
+### 2.10: receipt photos
 
-- [ ] **3.16 A second AI provider that reads images**, for tasks such as receipts. Tried and reverted on 2026-09-04 because
-      the models weren't free; confirm "free, no card" first.
+- [x] **3.16 Read a receipt photo in the AI Advisor (beta).** Uses Groq's picture model with the same free key, so no second
+      provider. The card splits by category, can be changed by chat or by hand, and adds everything with one Undo. Items that
+      don't add up to the total are left out. Not covered: PDFs, household expenses, Bangla and handwritten receipts (untested).
 
 ### Later
 
@@ -117,7 +118,6 @@ Dropped on 2026-12-25 (see the Decisions Log): 3.10 other currencies, 3.11 money
 ## 4. Ideas, not scoped
 
 - User-written category rules ("if the description contains X, use Y"), if 3.1 turns out not to be enough
-- Receipt scanning. Needs 3.16
 - Browser notifications
 - Envelope budgeting as an optional mode
 - Shareable monthly PDF statement for personal finances

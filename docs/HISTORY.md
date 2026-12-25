@@ -690,6 +690,8 @@ Sheet 6: Ledger Payments
 | 2026-12-25 | One daily job sends every summary email, with a log and a limit of 70 a day (039) | The free limit is 100 for everyone, shared with sign-up and password emails. Year-end goes first, then monthly, then weekly; the rest waits a day. The log stops repeats and lets failures retry |
 | 2026-12-25 | Weekly emails need 5 expenses on 3 days, and are skipped near a monthly or year-end one; the year-end email includes December | A summary of a few entries isn't useful and uses up the daily limit. Weeks still run Monday to Sunday across New Year |
 | 2026-12-25 | Summary emails add up in the database and use no AI | The API returns at most 1,000 rows, too few for a year. No data leaves for an AI provider; the email only links to the AI Advisor |
+| 2026-12-26 | Receipt photos are read by Groq's `qwen/qwen3.8-27b`, not a second provider | Groq's own free plan lists it, checked with a real key. Gemini's free terms let Google use and review the photos and exclude apps for EEA and UK users. It is a preview model, so it may be replaced |
+| 2026-12-26 | Receipts live in the AI Advisor as a card, not in the expense form, and code decides whether to trust the items | One receipt often spans several categories. In a test the model read all 17 amounts on a clear photo but invented items on a blurry one, with the right total both times, so items are offered only when they add up. Answers stay short because the free plan allows 1,000 output tokens a minute |
 
 ---
 

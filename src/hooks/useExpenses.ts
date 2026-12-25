@@ -6,6 +6,9 @@ import type { Transaction, TransactionFilters } from '@/types/expense.types'
 import { resolveDateRange } from '@/lib/utils'
 import { useUIStore } from '@/stores/uiStore'
 import { toastWithUndo } from '@/lib/undo'
+import type { NewExpense } from '@/lib/aiReceipt'
+import { compressReceiptImage } from '@/lib/imageCompress'
+import { deleteReceipt, uploadReceipt } from '@/lib/receipts'
 
 export function useExpenses(filters?: TransactionFilters, options?: { enabled?: boolean }) {
   const userId = useAuthStore((s) => s.user?.id)
@@ -128,6 +131,71 @@ export function useCreateExpense() {
         qc.invalidateQueries({ queryKey: ['expenses'] })
         qc.invalidateQueries({ queryKey: ['events'] })
       }, 'Transaction removed')
+    },
+    onError: (err: Error) => {
+      addToast({ type: 'error', message: err.message })
+    },
+  })
+}
+
+/** Saves several expenses in one go, such as a receipt split by category, with one Undo for all. */
+export function useCreateExpenses() {
+  const qc = useQueryClient()
+  const userId = useAuthStore((s) => s.user?.id)
+  const addToast = useUIStore((s) => s.addToast)
+
+  const refresh = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ['expenses'] }),
+    qc.invalidateQueries({ queryKey: ['events'] }),
+  ])
+
+  return useMutation({
+    mutationFn: async ({ rows, photo }: { rows: NewExpense[]; photo?: File; onUndone?: () => void }) => {
+      const demo = useDemoStore.getState()
+      if (demo.isDemo) {
+        const created = rows.map((row, i): Transaction => ({
+          ...row,
+          id: `demo-${Date.now()}-${i}`,
+          user_id: 'demo',
+          created_at: new Date().toISOString(),
+          category: demo.categories.find((c) => c.id === row.category_id) ?? null,
+        }))
+        created.forEach((t) => demo.addTransaction(t))
+        return { ids: created.map((t) => t.id), receiptPath: null }
+      }
+      // A file belongs to one entry, so it goes with the largest
+      const receiptPath = photo ? await uploadReceipt(await compressReceiptImage(photo), userId!, 'transactions') : null
+      const largest = rows.reduce((best, r, i) => (r.amount > rows[best].amount ? i : best), 0)
+      const { data, error } = await supabase
+        .from('transactions')
+        .insert(rows.map((row, i) => ({
+          ...row,
+          user_id: userId!,
+          // Every row needs the same keys
+          ...(receiptPath ? { receipt_path: i === largest ? receiptPath : null } : {}),
+        })))
+        .select('id')
+      if (error) {
+        if (receiptPath) deleteReceipt(receiptPath).catch(() => {})
+        throw error
+      }
+      return { ids: (data as { id: string }[]).map((t) => t.id), receiptPath }
+    },
+    onSuccess: async ({ ids, receiptPath }, { onUndone }) => {
+      await refresh()
+      const what = ids.length === 1 ? 'expense' : 'expenses'
+      toastWithUndo(addToast, `${ids.length} ${what} added`, async () => {
+        const demo = useDemoStore.getState()
+        if (demo.isDemo) {
+          ids.forEach((id) => demo.removeTransaction(id))
+        } else {
+          const { error } = await supabase.from('transactions').delete().in('id', ids).eq('user_id', userId!)
+          if (error) throw error
+          if (receiptPath) deleteReceipt(receiptPath).catch(() => {})
+        }
+        onUndone?.()
+        void refresh()
+      }, `${ids.length} ${what} removed`)
     },
     onError: (err: Error) => {
       addToast({ type: 'error', message: err.message })

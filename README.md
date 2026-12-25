@@ -82,7 +82,9 @@ Pencekeep is an open-source personal finance app (part of the [Bustandeen](https
 
 ### 🤖 AI Insights (Powered by Groq, free BYOK)
 
-All features use your own free Groq API key (14,400 requests/day, no credit card):
+- **Receipt photos (beta):** choose a photo in the AI Advisor and check the expenses it reads, split by category, before saving
+
+All features use your own free Groq API key (no credit card; Groq sets the daily limits):
 
 | Feature                       | What it does                                                  |
 | ----------------------------- | ------------------------------------------------------------- |

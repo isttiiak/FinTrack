@@ -67,6 +67,14 @@ export default function PrivacyPage() {
             member&apos;s totals. When enabled, AI requests are sent directly from your browser to{' '}
             <code>api.groq.com</code>, never proxied through a Pencekeep server.
           </p>
+          <p>
+            <strong>Receipt photos:</strong> The AI Advisor can read a photo you choose. It asks first,
+            because names, phone numbers or card digits on a photo cannot be hidden. Location and camera
+            details are removed, then the photo goes to Groq, together with your category names. Groq says
+            it does not keep requests by default, but may log them for up to 30 days to deal with faults or
+            abuse. We do not store the photo unless you keep it with the expense. The items it read stay
+            in your chat history on that device.
+          </p>
 
           <h2>4. Optional Email Notifications</h2>
           <p>

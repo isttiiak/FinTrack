@@ -1,6 +1,7 @@
 export const AI_CONSENT_KEY = 'pencekeep_ai_consent_v1'
 export const AI_CONSENT_AT_KEY = 'pencekeep_ai_consent_at'
 export const AI_MASK_CONTACTS_KEY = 'pencekeep_ai_mask_contacts'
+export const AI_PHOTO_CONSENT_KEY = 'pencekeep_ai_photo_consent'
 
 export interface ProfileRedactionTokens {
   fullName?: string | null
@@ -46,11 +47,21 @@ export function grantAIConsent(opts?: { maskContacts?: boolean }): void {
   }
 }
 
+// Asked for separately: names and numbers in a photo can't be hidden first.
+export function hasPhotoConsent(): boolean {
+  return getStorage()?.getItem(AI_PHOTO_CONSENT_KEY) === 'true'
+}
+
+export function grantPhotoConsent(): void {
+  getStorage()?.setItem(AI_PHOTO_CONSENT_KEY, 'true')
+}
+
 export function revokeAIConsent(): void {
   const storage = getStorage()
   if (!storage) return
   storage.removeItem(AI_CONSENT_KEY)
   storage.removeItem(AI_CONSENT_AT_KEY)
+  storage.removeItem(AI_PHOTO_CONSENT_KEY)
 }
 
 function escapeRegExp(str: string): string {

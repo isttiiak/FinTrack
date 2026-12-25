@@ -55,7 +55,7 @@ export default function AIConsentCard({ compact = false, onConsentGranted }: AIC
             <li>Profile name, email address, user ID &amp; avatar</li>
             <li>Contact phone numbers &amp; personal/ledger notes</li>
             <li>Household invite codes, member emails &amp; payout info</li>
-            <li>Receipt files, document links &amp; detected URLs/emails/phones</li>
+            <li>Saved receipt files, document links &amp; detected URLs/emails/phones</li>
           </ul>
         </div>
       </div>

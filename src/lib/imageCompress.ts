@@ -46,3 +46,25 @@ export async function compressReceiptImage(file: File): Promise<File> {
     bitmap?.close()
   }
 }
+
+// For the AI: always redrawn, so the location and camera details stored in the
+// file are never sent. Unlike the upload above, a photo it can't redraw is refused.
+export async function photoForAI(file: File): Promise<string> {
+  if (file.size > MAX_INPUT_BYTES) throw new Error('This photo is too large. Choose one under 30 MB.')
+  let bitmap: ImageBitmap | null = null
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+    const canvas = document.createElement('canvas')
+    Object.assign(canvas, fitWithin(bitmap.width, bitmap.height))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('No canvas')
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/jpeg', 0.85)
+  } catch (err) {
+    throw new Error("This photo couldn't be opened. Choose a JPG, PNG or WebP picture.", { cause: err })
+  } finally {
+    bitmap?.close()
+  }
+}

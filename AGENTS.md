@@ -97,7 +97,7 @@ Phases 1–7 shipped, then feature releases up to **v2.9.0**. Detail up to v1.8.
 | Lucide React | latest | Icons |
 | xlsx (SheetJS) | latest | Excel export |
 | Papa Parse | latest | CSV export/import |
-| Groq SDK (fetch) | — | AI features (BYOK — key in browser localStorage, optionally kept with the account in Supabase Vault (`lib/aiKeySync.ts`, 031); calls go straight from the client to Groq's API; deliberately no server-side proxy, see Decisions Log). Models are listed in `GROQ_MODELS` (`lib/constants.ts`); default `openai/gpt-oss-20b` |
+| Groq SDK (fetch) | — | AI features (BYOK — key in browser localStorage, optionally kept with the account in Supabase Vault (`lib/aiKeySync.ts`, 031); calls go straight from the client to Groq's API; deliberately no server-side proxy, see Decisions Log). Models are listed in `GROQ_MODELS` (`lib/constants.ts`); default `openai/gpt-oss-20b`. `GROQ_VISION_MODEL` only reads receipt photos |
 
 ### Backend / Infrastructure
 | Tool | Purpose |
@@ -621,6 +621,8 @@ pattern in one file is worse than the pattern being imperfect everywhere.
   streaming), and count spending with `mergeHouseholdShares()`, so event and household spending are included once
 - Advisor record lookups live in `lib/aiLookup.ts`: read-only, sums done in code, names through `personLabels()` and
   `sanitizeTextForAI()`. Keep optional tool fields free of `enum`: Groq rejects the whole call on a stray value
+- Receipt photos (`lib/aiReceipt.ts`, `ReceiptCard`) need their own permission, `hasPhotoConsent()`, and go through
+  `photoForAI()`, which drops location data. The model only copies; sums and trust are decided in code. Demo mode uses `sampleReceipt()`
 - Every `mutateAsync(...)` call site is wrapped in `try/catch` — a rejected mutation otherwise
   leaves the modal stuck open
 - Every page running a query destructures `isError`/`refetch` and renders `ErrorBanner`

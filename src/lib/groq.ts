@@ -1,4 +1,4 @@
-import { GROQ_MODELS, DEFAULT_GROQ_MODEL } from './constants'
+import { GROQ_MODELS, DEFAULT_GROQ_MODEL, GROQ_VISION_MODEL } from './constants'
 import { hasAIConsent } from './aiPrivacy'
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
@@ -85,6 +85,9 @@ export interface GroqRequestOpts {
   history?: GroqMessage[]
   reasoningEffort?: 'low' | 'medium' | 'high'
   tool?: GroqTool
+  model?: string // instead of the one chosen in Settings
+  image?: string // data URL, only for GROQ_VISION_MODEL
+  json?: boolean
   timeoutMs?: number
   // How long the caller is willing to wait out a rate limit. onWait gets the
   // wait when it starts and 0 when it ends, so the UI can say what is happening.
@@ -145,14 +148,21 @@ async function requestOnce(
       body: JSON.stringify({
         model,
         messages: [
-          { role: 'system', content: system },
+          ...(system ? [{ role: 'system', content: system }] : []),
           ...(opts?.history ?? []),
-          { role: 'user', content: user },
+          {
+            role: 'user',
+            content: opts?.image
+              ? [{ type: 'text', text: user }, { type: 'image_url', image_url: { url: opts.image } }]
+              : user,
+          },
         ],
         temperature: opts?.temperature ?? 0.35,
         max_tokens: opts?.maxTokens ?? 700,
         // GPT-OSS spends max_tokens on hidden reasoning first; "low" leaves room for the answer
         ...(model.startsWith('openai/gpt-oss') ? { reasoning_effort: opts?.reasoningEffort ?? 'low' } : {}),
+        ...(model === GROQ_VISION_MODEL ? { reasoning_effort: 'none' } : {}),
+        ...(opts?.json ? { response_format: { type: 'json_object' } } : {}),
         ...(opts?.tool
           ? { tools: [{ type: 'function', function: opts.tool }], tool_choice: 'auto', parallel_tool_calls: false }
           : {}),
@@ -227,9 +237,10 @@ async function fetchWithRetry(
   return attempt
 }
 
-async function handleErrorResponse(res: Response): Promise<never> {
+async function handleErrorResponse(res: Response, fixedModel = false): Promise<never> {
   const body = await res.json().catch(() => undefined)
   if (isModelUnavailable(res.status, body)) {
+    if (fixedModel) throw new Error("Groq has changed the model that reads photos, so this isn't available right now.")
     throw new Error('This AI model is no longer available. Pick a different one in Settings → AI Insights.')
   }
   if (res.status === 429) {
@@ -277,13 +288,13 @@ export async function groqChat(
 ): Promise<string> {
   const key = getGroqKey()
   if (!key) throw new Error('No Groq API key. Go to Settings → AI Insights → add your free Groq key.')
-  const model = getGroqModel()
+  const model = opts?.model ?? getGroqModel()
 
   let { res, reqCtrl } = await fetchWithRetry(key, model, system, user, opts, false)
   let result: { content: string } | { emptyReason: 'length' | 'other' }
   try {
     if (!res.ok) {
-      await handleErrorResponse(res)
+      await handleErrorResponse(res, Boolean(opts?.model))
     }
     result = await extractContent(res)
   } finally {
@@ -303,7 +314,7 @@ export async function groqChat(
   // than not, before bothering the user with an error. Only retried for
   // the "ran out of room" case — an actually-empty answer with a normal
   // finish_reason is a different, probably-not-transient problem.
-  if (result.emptyReason === 'length') {
+  if (result.emptyReason === 'length' && !opts?.image) {
     const retry = await fetchWithRetry(key, model, system, user, { ...opts, maxTokens: (opts?.maxTokens ?? 700) + 400 }, false)
     res = retry.res
     reqCtrl = retry.reqCtrl

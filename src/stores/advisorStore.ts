@@ -28,6 +28,7 @@ interface AdvisorStoreState {
     updater: (msg: AdvisorMessage) => AdvisorMessage,
     opts?: { persist?: boolean },
   ) => void
+  updateMessage: (sessionId: string, messageId: string, patch: Partial<AdvisorMessage>) => void
   removeMessagesFrom: (sessionId: string, messageId: string) => void
   resetAll: () => void
 }
@@ -188,6 +189,16 @@ export const useAdvisorStore = create<AdvisorStoreState>((set, get) => ({
       }
     })
     if (persist) saveAdvisorSessions(next)
+    set({ sessions: next })
+  },
+
+  updateMessage: (sessionId, messageId, patch) => {
+    const next = get().sessions.map((s) =>
+      s.id === sessionId
+        ? { ...s, messages: s.messages.map((m) => (m.id === messageId ? { ...m, ...patch } : m)) }
+        : s,
+    )
+    saveAdvisorSessions(next)
     set({ sessions: next })
   },
 

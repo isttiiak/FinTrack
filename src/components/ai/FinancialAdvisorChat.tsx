@@ -16,6 +16,7 @@ import {
   Pin,
   PinOff,
   RotateCcw,
+  ReceiptText,
   Search,
   Send,
   Settings,
@@ -46,7 +47,9 @@ import {
 } from '@/lib/aiAdvisorContext'
 import {
   getMaskContacts,
+  grantPhotoConsent,
   hasAIConsent,
+  hasPhotoConsent,
   setMaskContacts as persistMaskContacts,
   type ProfileRedactionTokens,
 } from '@/lib/aiPrivacy'
@@ -54,6 +57,7 @@ import { getIncludeHousehold, setIncludeHousehold } from '@/lib/aiHouseholdShare
 import { pushAIPreferences, useAISettingsVersion } from '@/lib/aiKeySync'
 import { lookUpRecords } from '@/lib/aiLookup'
 import { normalizeCurrencySymbols } from '@/lib/aiMoney'
+import { editReceipt, readReceipt, receiptText, sampleReceipt, type ReceiptDraft } from '@/lib/aiReceipt'
 import { computeFinancialHealth } from '@/lib/financialHealth'
 import {
   getGroqModel,
@@ -62,7 +66,9 @@ import {
   isGroqConfigured,
   type GroqMessage,
 } from '@/lib/groq'
+import { photoForAI } from '@/lib/imageCompress'
 import { useBudgets } from '@/hooks/useBudgets'
+import { useCategories } from '@/hooks/useCategories'
 import { useEvents } from '@/hooks/useEvents'
 import { useExpenses } from '@/hooks/useExpenses'
 import { useHouseholdHubSummaries } from '@/hooks/useHousehold'
@@ -73,6 +79,8 @@ import { useRecurringRules } from '@/hooks/useRecurring'
 import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
 import { useAdvisorStore } from '@/stores/advisorStore'
 import { useAuthStore } from '@/stores/authStore'
+import { useDemoStore } from '@/stores/demoStore'
+import { GROQ_VISION_MODEL } from '@/lib/constants'
 import { getActiveCurrency, relativeTime, toISODateString } from '@/lib/utils'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import ErrorBanner from '@/components/common/ErrorBanner'
@@ -80,6 +88,7 @@ import AIConsentCard from './AIConsentCard'
 import HouseholdShareToggle from './HouseholdShareToggle'
 import { formatAIResult, groqModelLabel } from './aiFormatting'
 import { ModelFooter } from './ModelFooter'
+import ReceiptCard from './ReceiptCard'
 import './AIHub.css'
 import './FinancialAdvisorChat.css'
 
@@ -157,6 +166,7 @@ export default function FinancialAdvisorChat({
     updateSessionMeta,
     appendMessage,
     updateLastAiMessage,
+    updateMessage,
     removeMessagesFrom,
   } = useAdvisorStore()
 
@@ -285,7 +295,7 @@ export default function FinancialAdvisorChat({
   const followUps = useMemo(() => {
     if (msgs.length < 2) return []
     const last = msgs[msgs.length - 1]
-    if (last.role !== 'ai' || last.isError) return []
+    if (last.role !== 'ai' || last.isError || last.receipt) return []
     const prevUser = [...msgs].reverse().find((m) => m.role === 'user')
     if (!prevUser) return []
     return buildFollowUpSuggestions(prevUser.text, last.text, { expensesOnly: isExpensesOnly })
@@ -296,6 +306,14 @@ export default function FinancialAdvisorChat({
   const [streaming, setStreaming] = useState(false)
   const [lookingUp, setLookingUp] = useState(false)
   const [waitSeconds, setWaitSeconds] = useState(0)
+  const [receiptStep, setReceiptStep] = useState<'reading' | 'changing' | null>(null)
+  const [askPhoto, setAskPhoto] = useState(false)
+  const [sample, setSample] = useState<ReceiptDraft | null>(null)
+  const isDemo = useDemoStore((s) => s.isDemo)
+  const { data: categories = [] } = useCategories('Expense')
+  const photoInputRef = useRef<HTMLInputElement>(null)
+  // By message id, only while the page is open: photos are never saved with the chat
+  const photosRef = useRef(new Map<string, File>())
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -352,6 +370,7 @@ export default function FinancialAdvisorChat({
     abortRef.current = null
     setLoading(false)
     setStreaming(false)
+    setReceiptStep(null)
   }
 
   /** Close the history list where it lies over the chat; leave it when it sits beside it. */
@@ -550,7 +569,107 @@ export default function FinancialAdvisorChat({
     const q = (overrideText ?? input).trim()
     if (!q || loading || dataLoading) return
     if (!overrideText) setInput('')
+    if (openReceipt?.receipt) {
+      void runReceiptEdit(q, openReceipt.id, openReceipt.receipt)
+      return
+    }
     runTurn(q, msgs, true)
+  }
+
+  // While a receipt waits to be added, messages are taken as changes to it
+  const openReceipt = msgs.at(-1)?.receipt && !msgs.at(-1)?.receipt?.saved ? msgs.at(-1) : undefined
+
+  function showReceipt(sessionId: string, receipt: ReceiptDraft, model?: string): string {
+    const msg = createAdvisorMessage({ role: 'ai', text: receiptText(receipt, categories), receipt, model })
+    appendMessage(sessionId, msg)
+    return msg.id
+  }
+
+  function changeReceipt(sessionId: string, messageId: string, receipt: ReceiptDraft) {
+    updateMessage(sessionId, messageId, { receipt, text: receiptText(receipt, categories) })
+  }
+
+  /** Runs one receipt request with the same Stop button, waiting and errors as a question. */
+  async function runReceiptStep(
+    step: 'reading' | 'changing',
+    sessionId: string,
+    work: (opts: { signal: AbortSignal; maxWaitMs: number; onWait: (ms: number) => void }) => Promise<void>,
+  ) {
+    const controller = new AbortController()
+    abortRef.current = controller
+    setLoading(true)
+    setStreaming(false)
+    setWaitSeconds(0)
+    setReceiptStep(step)
+    try {
+      await work({
+        signal: controller.signal,
+        maxWaitMs: 60_000,
+        onWait: (ms) => {
+          if (!controller.signal.aborted) setWaitSeconds(Math.ceil(ms / 1000))
+        },
+      })
+    } catch (e: unknown) {
+      if (controller.signal.aborted) return
+      appendMessage(sessionId, createAdvisorMessage({
+        role: 'ai',
+        text: e instanceof Error ? e.message : 'Something went wrong. Try again.',
+        isError: true,
+      }))
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null
+        setLoading(false)
+        setReceiptStep(null)
+      }
+    }
+  }
+
+  async function handlePhoto(file: File) {
+    if (!activeSession || loading) return
+    const sessionId = activeSession.id
+    appendMessage(sessionId, createAdvisorMessage({ role: 'user', text: 'Receipt photo', photo: true }))
+    await runReceiptStep('reading', sessionId, async (opts) => {
+      const image = await photoForAI(file)
+      const draft = await readReceipt(image, categories, opts)
+      if (opts.signal.aborted) return
+      photosRef.current.set(showReceipt(sessionId, draft, GROQ_VISION_MODEL), file)
+    })
+  }
+
+  async function runReceiptEdit(q: string, messageId: string, receipt: ReceiptDraft) {
+    if (!activeSession) return
+    const sessionId = activeSession.id
+    const before = msgs
+    appendMessage(sessionId, createAdvisorMessage({ role: 'user', text: q, scope, focus }))
+    let otherQuestion = false
+    await runReceiptStep('changing', sessionId, async (opts) => {
+      const next = await editReceipt(receipt, q, categories, opts)
+      if (opts.signal.aborted) return
+      if (!next) {
+        otherQuestion = true
+        return
+      }
+      // The changed card moves to the bottom, and the old one can't be added as well
+      updateMessage(sessionId, messageId, { receipt: undefined, text: 'Receipt, changed below.' })
+      const id = showReceipt(sessionId, next, getGroqModel())
+      const photo = photosRef.current.get(messageId)
+      if (photo) photosRef.current.set(id, photo)
+    })
+    if (otherQuestion) await runTurn(q, before, false)
+  }
+
+  function startPhoto() {
+    if (isDemo) {
+      const draft = sampleReceipt(categories)
+      if (!activeSession || !draft) return
+      appendMessage(activeSession.id, createAdvisorMessage({ role: 'user', text: 'Example receipt', photo: true }))
+      showReceipt(activeSession.id, draft)
+    } else if (hasPhotoConsent()) {
+      photoInputRef.current?.click()
+    } else {
+      setAskPhoto(true)
+    }
   }
 
   function handleRegenerate(aiMsgId: string) {
@@ -597,6 +716,15 @@ export default function FinancialAdvisorChat({
         <Link to="/settings" className="aih-setup-link" onClick={onClose}>
           <Settings size={14} /> Go to Settings
         </Link>
+        {isDemo && (sample ? (
+          <div className="fac-sample">
+            <ReceiptCard draft={sample} onChange={setSample} />
+          </div>
+        ) : (
+          <button type="button" className="btn-ghost" onClick={() => setSample(sampleReceipt(categories))}>
+            <ReceiptText size={14} /> See an example receipt
+          </button>
+        ))}
       </div>
     )
   }
@@ -780,7 +908,7 @@ export default function FinancialAdvisorChat({
                 <span className="aih-provider-badge">{groqModelLabel(getGroqModel())}</span>
                 <span
                   className="fac-privacy-badge"
-                  title="Profile name, email, avatar, IDs, phones & notes are never sent"
+                  title="Profile name, email, avatar, IDs, phones & notes are never sent. A receipt photo you choose is sent as it is."
                 >
                   <ShieldCheck size={11} /> No Profile Data
                 </span>
@@ -983,6 +1111,17 @@ export default function FinancialAdvisorChat({
               )}
 
               <div className="fac-starters">
+                <button
+                  type="button"
+                  className="fac-starter-chip"
+                  disabled={loading || categories.length === 0}
+                  onClick={startPhoto}
+                >
+                  <span className="fac-starter-label">Add a receipt photo (beta)</span>
+                  {variant !== 'drawer' && (
+                    <span className="fac-starter-preview">Turn it into expenses you check before saving.</span>
+                  )}
+                </button>
                 {starterPrompts.map((s) => (
                   <button
                     key={s.label}
@@ -1013,6 +1152,16 @@ export default function FinancialAdvisorChat({
                       <span>{m.role === 'user' ? 'You' : 'AI Advisor'}</span>
                       <span className="fac-msg-time">{formatMessageTime(m.createdAt)}</span>
                     </div>
+                    {m.receipt ? (
+                      <div className="fac-msg-receipt">
+                        <ReceiptCard
+                          draft={m.receipt}
+                          photo={photosRef.current.get(m.id)}
+                          disabled={loading}
+                          onChange={(next) => activeSession && changeReceipt(activeSession.id, m.id, next)}
+                        />
+                      </div>
+                    ) : (
                     <div
                       className={`aih-msg ${
                         m.role === 'user'
@@ -1048,7 +1197,7 @@ export default function FinancialAdvisorChat({
                               ) : null}
                             </div>
                             <div className="fac-msg-actions">
-                              {isLatestAi && !loading && (
+                              {isLatestAi && !loading && !msgs[i - 1]?.photo && (
                                 <button
                                   type="button"
                                   className="aih-msg-copy-btn"
@@ -1077,6 +1226,7 @@ export default function FinancialAdvisorChat({
                         <div className="fac-user-text">{m.text}</div>
                       )}
                     </div>
+                    )}
                   </div>
                 )
               })}
@@ -1101,6 +1251,7 @@ export default function FinancialAdvisorChat({
                   <span className="aih-spinner" />
                   <span>{waitSeconds > 0
                   ? `Groq's free limit reached. Continuing in about ${waitSeconds} seconds…`
+                  : receiptStep ? (receiptStep === 'reading' ? 'Reading your receipt…' : 'Changing the receipt…')
                   : lookingUp ? 'Looking up your records…' : 'Writing your answer…'}</span>
                 </div>
               )}
@@ -1111,12 +1262,57 @@ export default function FinancialAdvisorChat({
 
         {/* Multiline Composer */}
         <div className="fac-composer">
+          {askPhoto && (
+            <div className="fac-photo-ask" role="group" aria-label="Before you send a photo">
+              <p>
+                <strong>The photo goes to Groq as it is.</strong> Names, phone numbers or card digits on it can&apos;t
+                be hidden, so cover anything private first. Its location details are removed. Groq says it doesn&apos;t
+                keep requests by default, but may log them for up to 30 days to deal with faults or abuse.
+              </p>
+              <div className="fac-photo-ask-actions">
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => {
+                    grantPhotoConsent()
+                    setAskPhoto(false)
+                    photoInputRef.current?.click()
+                  }}
+                >
+                  Agree and choose a photo
+                </button>
+                <button type="button" className="btn-ghost" onClick={() => setAskPhoto(false)}>Not now</button>
+              </div>
+            </div>
+          )}
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/*"
+            hidden
+            aria-label="Receipt photo"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (file) void handlePhoto(file)
+            }}
+          />
           <div className="fac-composer-row">
+            <button
+              type="button"
+              className="fac-photo-btn"
+              onClick={startPhoto}
+              disabled={loading || categories.length === 0}
+              aria-label="Read a receipt photo (beta)"
+              title="Read a receipt photo (beta)"
+            >
+              <ReceiptText size={17} />
+            </button>
             <textarea
               ref={textareaRef}
               rows={1}
               className="fac-textarea"
-              placeholder="Ask your advisor…"
+              placeholder={openReceipt ? 'Change it, or ask…' : 'Ask your advisor…'}
               aria-label="Ask AI Financial Advisor"
               enterKeyHint="send"
               value={input}

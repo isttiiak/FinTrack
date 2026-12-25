@@ -162,3 +162,7 @@ export const GROQ_MODELS: GroqModelOption[] = [
 ]
 
 export const DEFAULT_GROQ_MODEL = GROQ_MODELS[0].id
+
+// Only reads receipt photos, so it isn't offered in Settings. Groq calls it a
+// preview and may replace it: check console.groq.com/docs/vision if it stops working.
+export const GROQ_VISION_MODEL = 'qwen/qwen3.8-27b'

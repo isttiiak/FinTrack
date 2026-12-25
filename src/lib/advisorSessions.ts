@@ -1,6 +1,7 @@
 import './legacyStorage'
 import type { AdvisorScope } from './aiAdvisorContext'
 import type { GroqMessage } from './groq'
+import { sanitizeReceiptDraft, type ReceiptDraft } from './aiReceipt'
 
 export const ADVISOR_SESSIONS_KEY = 'pencekeep_ai_advisor_sessions_v1'
 export const LEGACY_ADVISOR_SESSION_KEY = 'pencekeep_ai_advisor_chat'
@@ -20,6 +21,8 @@ export interface AdvisorMessage {
   scope?: AdvisorScope
   focus?: AdvisorFocus
   isError?: boolean
+  photo?: boolean // the user sent a receipt photo; the photo itself is not kept
+  receipt?: ReceiptDraft
 }
 
 export interface AdvisorSession {
@@ -132,6 +135,7 @@ function sanitizeMessage(raw: unknown): AdvisorMessage | null {
   }
   const scope = VALID_SCOPES.includes(m.scope as AdvisorScope) ? (m.scope as AdvisorScope) : undefined
   const focus = VALID_FOCUSES.includes(m.focus as AdvisorFocus) ? (m.focus as AdvisorFocus) : undefined
+  const receipt = m.role === 'ai' ? sanitizeReceiptDraft(m.receipt) : undefined
   return {
     id: typeof m.id === 'string' && m.id ? m.id : makeId('msg'),
     role: m.role,
@@ -144,6 +148,8 @@ function sanitizeMessage(raw: unknown): AdvisorMessage | null {
     ...(typeof m.evidencePreview === 'string' ? { evidencePreview: m.evidencePreview } : {}),
     ...(scope ? { scope } : {}),
     ...(focus ? { focus } : {}),
+    ...(m.photo === true ? { photo: true } : {}),
+    ...(receipt ? { receipt } : {}),
   }
 }
 
