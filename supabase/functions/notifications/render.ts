@@ -33,6 +33,14 @@ function section(s: Section): string {
   return `<tr><td style="padding:20px 24px 0"><h2 style="margin:0;font-size:15px;color:${INK}">${e(s.title)}</h2>${notesFirst ? notes + body : body + notes}</td></tr>`
 }
 
+/** Logo and name, as in supabase/templates. The name is text, so it is still
+ *  there when images are blocked. */
+export function brandHeader(appUrl: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td><img src="${e(appUrl)}/pwa-192.png" width="36" height="36" alt="" style="display:block;border-radius:9px"></td>
+<td style="padding-left:10px;font-size:18px;font-weight:700;color:${INK}">Pencekeep</td></tr></table>`
+}
+
 export function renderHtml(summary: Summary, appUrl: string): string {
   const url = e(appUrl)
   return `<!DOCTYPE html>
@@ -42,8 +50,8 @@ export function renderHtml(summary: Summary, appUrl: string): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f5f3"><tr><td align="center" style="padding:20px 10px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${LINE};border-radius:14px">
 <tr><td style="padding:22px 24px 0;border-top:4px solid ${GREEN};border-radius:14px 14px 0 0">
-<p style="margin:0;font-size:13px;font-weight:600;color:${GREEN}">Pencekeep</p>
-<h1 style="margin:6px 0 0;font-size:24px;line-height:1.25;color:${INK}">${e(summary.title)}</h1>
+${brandHeader(appUrl)}
+<h1 style="margin:18px 0 0;font-size:24px;line-height:1.25;color:${INK}">${e(summary.title)}</h1>
 <p style="margin:4px 0 0;font-size:14px;color:${SOFT}">${e(summary.subtitle)}</p></td></tr>
 ${summary.sections.map(section).join('\n')}
 <tr><td style="padding:24px"><a href="${url}/analytics" style="display:inline-block;background:${GREEN};color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:9px">Open Pencekeep</a>

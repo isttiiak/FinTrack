@@ -155,7 +155,8 @@ it('hidden amounts never appear, in any email', () => {
 
 it('category names cannot add HTML', () => {
   const html = renderHtml(buildSummary(input({ stats: stats({ categories: [{ id: 'x', name: '<img src=x>', spent: 1000, regular: 1000 }] }) })), 'https://app.test')
-  expect(html).not.toContain('<img')
+  expect(html.match(/<img[^>]*src="?[^" >]*/g)).toEqual([expect.stringContaining('https://app.test/pwa-192.png')]) // only our logo
+  expect(html).toContain('&lt;img')
 })
 
 describe('sending', () => {

@@ -23,7 +23,7 @@
 //   APP_URL — where links in emails go. Self-hosters: set it to your own address
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { escapeHtml, formatMoney } from './format.ts'
-import { renderHtml, renderText } from './render.ts'
+import { brandHeader, renderHtml, renderText } from './render.ts'
 import { runSummaries, sendTestSummary, type SummaryDeps, type SummaryUser } from './run.ts'
 import type { Bill, Budget, SummaryKind } from './summary.ts'
 
@@ -91,6 +91,7 @@ async function sendEmail(to: string, subject: string, html: string, extra: { tex
   }
 }
 
+const HEADER = brandHeader(APP_URL)
 const FOOTER = `<p>The Pencekeep Team</p>
 <p style="font-size:12px;color:#5d6b62"><a href="${escapeHtml(APP_URL)}/settings#emails" style="color:#5d6b62">Turn off this email or hide amounts</a></p>`
 
@@ -166,7 +167,7 @@ async function runBudgetAlerts(supabase: SupabaseClient) {
         await sendEmail(
           user.email,
           `Budget exceeded: ${categoryName}`,
-          `<p>${hide
+          `${HEADER}<p>${hide
             ? `Your spending on <strong>${categoryNameHtml}</strong> has reached its budget this month.`
             : `You've spent <strong>${formatMoney(spent, user.currency)}</strong> on <strong>${categoryNameHtml}</strong> this month, over your ${formatMoney(limit, user.currency)} budget${carry > 0 ? ` (including ${formatMoney(carry, user.currency)} rolled over from last month)` : ''}.`}</p>
            ${FOOTER}`,
@@ -224,7 +225,7 @@ async function runBudgetAlerts(supabase: SupabaseClient) {
           ? `Event budget exceeded: ${ev.name}`
           : `Event budget warning (${pct}%): ${ev.name}`
         const of = hide ? `${pct}% of its budget` : `${formatMoney(spent, user.currency)}</strong> (${pct}% of its ${formatMoney(budget, user.currency)} budget)<strong>`
-        const body = `<p>Your event <strong>${eventNameHtml}</strong> ${threshold === 100 ? 'has reached' : 'is at'} <strong>${of}</strong>.</p>${FOOTER}`
+        const body = `${HEADER}<p>Your event <strong>${eventNameHtml}</strong> ${threshold === 100 ? 'has reached' : 'is at'} <strong>${of}</strong>.</p>${FOOTER}`
 
         try {
           await sendEmail(user.email, subject, body)
