@@ -18,6 +18,7 @@ import {
   DEMO_ARCHIVED_HOUSEHOLD, DEMO_HOUSEHOLD, DEMO_MEMBER_ID, DEMO_NOTIFICATIONS,
   makeDefaultCategories, makeDefaultPaymentMethods,
 } from '@/lib/demoHousehold'
+import { computeBalances, computeExtra } from '@/lib/household'
 import { DEFAULT_HOUSEHOLD_COLOR, pickNextMemberColor } from '@/lib/householdColors'
 import { generateRandomInviteCode, isValidInviteCode, normalizeInviteCode } from '@/lib/householdInvite'
 import { computeRecurringBillSplits, getDueHouseholdBills } from '@/lib/householdRecurring'
@@ -145,9 +146,11 @@ interface DemoState {
     note?: string | null
     receipt_path?: string | null
     request_id?: string | null
+    extra_kept?: number
   }) => string
   cancelSettlement: (v: { id: string; householdId: string }) => void
-  verifySettlement: (v: { id: string; householdId: string }) => void
+  verifySettlement: (v: { id: string; householdId: string; keepExtra?: boolean }) => void
+  keepSettlementExtra: (v: { id: string; householdId: string; extra: number }) => void
   rejectSettlement: (v: { id: string; householdId: string; reason: string }) => void
   voidSettlement: (v: { id: string; householdId: string; reason: string }) => void
   createPaymentRequest: (v: { householdId: string; fromMember: string; amount: number; note?: string | null }) => string
@@ -1243,6 +1246,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
         from_member: v.from_member,
         to_member: v.to_member,
         amount: v.amount,
+        extra_kept: existing?.extra_kept ?? 0,
         settled_on: v.settled_on,
         note: v.note,
         status: v.status ?? existing?.status ?? 'verified',
@@ -1288,6 +1292,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
         from_member: v.from_member,
         to_member: v.to_member,
         amount: v.amount,
+        extra_kept: v.extra_kept ?? 0,
         settled_on: v.settled_on,
         note: v.note ?? null,
         status: 'pending',
@@ -1347,12 +1352,15 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     }
   }),
 
-  verifySettlement: ({ id, householdId }) => set((s) => {
+  verifySettlement: ({ id, householdId, keepExtra = true }) => set((s) => {
     const target = s.households[householdId]
     if (!target || target.household.status !== 'active') return s
     const now = new Date().toISOString()
     const st = target.settlements.find((x) => x.id === id)
     if (!st || st.status !== 'pending') return s
+    // Same cap as verify_settlement(): money that now clears a debt is not extra
+    const balances = computeBalances(target.members.map((m) => m.id), target.expenses, target.settlements)
+    const extra = keepExtra ? Math.min(st.extra_kept, computeExtra(st.amount, st.from_member, st.to_member, balances, [])) : 0
     const toMember = target.members.find((m) => m.id === st.to_member)
     const fromMember = target.members.find((m) => m.id === st.from_member)
     const act: HouseholdActivity = {
@@ -1363,8 +1371,8 @@ export const useDemoStore = create<DemoState>((set, get) => ({
       action: 'settlement_verified',
       entity_type: 'settlement',
       entity_id: id,
-      summary: `Verified ${fromMember?.name ?? 'Member'}'s payment of ${st.amount} to ${toMember?.name ?? 'Member'}`,
-      metadata: { amount: st.amount },
+      summary: `Verified ${fromMember?.name ?? 'Member'}'s payment of ${st.amount} to ${toMember?.name ?? 'Member'}${extra > 0 ? `, keeping ${extra} extra` : ''}`,
+      metadata: { amount: st.amount, extra },
       created_at: now,
     }
     return {
@@ -1379,6 +1387,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
                   status: 'verified',
                   verified_by: 'demo',
                   verified_at: now,
+                  extra_kept: extra,
                   verified_by_proxy: x.verified_by_proxy || toMember?.user_id === null,
                 }
               : x,
@@ -1396,6 +1405,37 @@ export const useDemoStore = create<DemoState>((set, get) => ({
           ? { ...n, resolved_at: now, read_at: n.read_at ?? now }
           : n,
       ),
+    }
+  }),
+
+  keepSettlementExtra: ({ id, householdId, extra }) => set((s) => {
+    const target = s.households[householdId]
+    if (!target || target.household.status !== 'active') return s
+    const st = target.settlements.find((x) => x.id === id)
+    if (!st || st.status !== 'verified') return s
+    const kept = Math.min(round2(st.extra_kept + extra), st.amount)
+    const nameOf = (memberId: string) => target.members.find((m) => m.id === memberId)?.name ?? 'Member'
+    const act: HouseholdActivity = {
+      id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+      household_id: householdId,
+      actor_member_id: DEMO_MEMBER_ID,
+      actor_name: 'You',
+      action: 'settlement_extra_kept',
+      entity_type: 'settlement',
+      entity_id: id,
+      summary: `${nameOf(st.from_member)} let ${nameOf(st.to_member)} keep the extra ${extra} from a payment of ${st.amount}`,
+      metadata: { amount: st.amount, extra },
+      created_at: new Date().toISOString(),
+    }
+    return {
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          settlements: target.settlements.map((x) => (x.id === id ? { ...x, extra_kept: kept } : x)),
+          activity: [act, ...target.activity],
+        },
+      },
     }
   }),
 

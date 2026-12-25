@@ -72,6 +72,7 @@ export interface HouseholdSettlement {
   from_member: string       // paid
   to_member: string         // received
   amount: number
+  extra_kept: number        // part of amount above the debt: offered while pending, agreed once verified (040)
   settled_on: string
   note: string | null
   status: SettlementStatus

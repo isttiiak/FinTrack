@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AlertCircle, Check, X } from 'lucide-react'
 import { ReceiptPreviewThumb } from '@/components/common/ReceiptUploader'
-import { formatMoney } from '@/lib/household'
+import { computeExtra, formatMoney, type SuggestedTransfer } from '@/lib/household'
 import {
   useDeclinePaymentRequest,
   useRejectSettlement,
@@ -9,6 +9,7 @@ import {
   useVerifySettlement,
 } from '@/hooks/useHousehold'
 import type { SettleFormInitial } from './SettleForm'
+import VerifyExtra from './VerifyExtra'
 import type {
   ExpenseEditRequest,
   Household,
@@ -25,6 +26,8 @@ interface ActionNeededBannerProps {
   settlements: HouseholdSettlement[]
   paymentRequests: PaymentRequest[]
   editRequests: ExpenseEditRequest[]
+  balances: Map<string, number>
+  suggestions: SuggestedTransfer[]
   meId: string | null
   isAdmin: boolean
   isDisabled: boolean
@@ -38,6 +41,8 @@ export default function ActionNeededBanner({
   settlements,
   paymentRequests,
   editRequests,
+  balances,
+  suggestions,
   meId,
   isAdmin,
   isDisabled,
@@ -50,6 +55,7 @@ export default function ActionNeededBanner({
 
   const [rejectId, setRejectId] = useState<string | null>(null)
   const [rejectReason, setRejectReason] = useState('')
+  const [refusedExtraIds, setRefusedExtraIds] = useState<Record<string, boolean>>({})
 
   if (isDisabled || !meId) return null
 
@@ -137,7 +143,7 @@ export default function ActionNeededBanner({
                   className="btn-primary"
                   style={{ padding: '6px 11px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}
                   disabled={verifying}
-                  onClick={() => verifySettlement({ id: s.id, household_id: household.id })}
+                  onClick={() => verifySettlement({ id: s.id, household_id: household.id, keep_extra: !refusedExtraIds[s.id] })}
                 >
                   <Check size={13} /> Verify
                 </button>
@@ -154,6 +160,16 @@ export default function ActionNeededBanner({
                 </button>
               </div>
             </div>
+
+            <VerifyExtra
+              settlement={s}
+              extra={computeExtra(s.amount, s.from_member, s.to_member, balances, suggestions)}
+              payerName={nameOf(s.from_member)}
+              receiverName={nameOf(s.to_member)}
+              fmt={fmt}
+              keep={!refusedExtraIds[s.id]}
+              onChange={(keep) => setRefusedExtraIds((prev) => ({ ...prev, [s.id]: !keep }))}
+            />
 
             {rejectId === s.id && (
               <div className="hh-inline-prompt" style={{ marginTop: 0 }}>

@@ -133,6 +133,7 @@ function actionBadgeLabel(action: string): string {
     case 'settlement_rejected': return 'Rejected'
     case 'settlement_cancelled': return 'Withdrawn'
     case 'settlement_voided': return 'Voided'
+    case 'settlement_extra_kept': return 'Extra Kept'
     case 'payment_requested': return 'Request'
     case 'payment_request_cancelled': return 'Cancelled'
     case 'payment_request_declined': return 'Declined'

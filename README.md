@@ -5,7 +5,7 @@
 > **Personal finance management: track expenses, events, household splits, lent & debt, and investments with AI-powered insights.**
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-pencekeep.bustandeen.com-4FA981?style=flat-square)](https://pencekeep.bustandeen.com/)
-[![Version](https://img.shields.io/badge/version-2.11.0-4FA981?style=flat-square)](https://github.com/isttiiak/pencekeep/releases)
+[![Version](https://img.shields.io/badge/version-2.12.0-4FA981?style=flat-square)](https://github.com/isttiiak/pencekeep/releases)
 [![Built with React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript)](https://typescriptlang.org)
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?style=flat-square&logo=supabase)](https://supabase.com)
@@ -163,7 +163,7 @@ pnpm install
 ### 2. Set up Supabase
 
 1. Create a new Supabase project
-2. Go to **SQL Editor** and run **all** migrations in `supabase/migrations/` in numeric order (`001_initial_schema.sql` through `039_summary_emails.sql`)
+2. Go to **SQL Editor** and run **all** migrations in `supabase/migrations/` in numeric order (`001_initial_schema.sql` through `040_settlement_extra.sql`)
 3. Copy your project URL and anon key from **Settings → API**
 4. Optional, for email notifications: deploy the `notifications` Edge Function with its secrets, then **after** running every migration, store your project URL and cron secret as shown at the top of `029_recurring_and_notification_jobs.sql`
 

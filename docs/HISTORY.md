@@ -694,6 +694,7 @@ Sheet 6: Ledger Payments
 | 2026-12-26 | Receipts live in the AI Advisor as a card, not in the expense form, and code decides whether to trust the items | One receipt often spans several categories. In a test the model read all 17 amounts on a clear photo but invented items on a blurry one, with the right total both times, so items are offered only when they add up. Answers stay short because the free plan allows 1,000 output tokens a minute |
 | 2026-12-26 | The text model chooses receipt categories, and the card can suggest new ones | On a real receipt the picture model put 10 of 17 items under Others and chickpeas under Shopping. The text model, shown the user's own examples, got nearly all right. Bangladesh's starting categories have none for household supplies or personal care, so those are offered and created only on Add |
 | 2026-12-26 | An event's daily pace counts only its own days; money paid before the start is shown apart | A hotel booked a month early was treated as daily spending, so a 5-day trip with 10,000 booked was projected at 50,000. The budget still counts everything spent, and contributions still lower only the user's own cost |
+| 2026-12-26 | A round payment can settle an odd debt, with consent from both people (040) | 2,300 paid for 2,276.68 left a 23.32 credit, and settle-up told a third member to pay it. The payer offers the extra and the receiver accepts it, both on by default. A refused extra is owed back between the same two people |
 
 ---
 

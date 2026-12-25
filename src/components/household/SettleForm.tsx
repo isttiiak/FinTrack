@@ -7,6 +7,7 @@ import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { scaleIn } from '@/lib/animations'
 import { round2, toISODateString } from '@/lib/utils'
 import {
+  computeExtra,
   computePairwiseOwed,
   formatMoney,
   type SuggestedTransfer,
@@ -136,6 +137,7 @@ export default function SettleForm({
   const [receiptPath, setReceiptPath] = useState<string | null>(null)
   const [copiedPayout, setCopiedPayout] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [keepExtra, setKeepExtra] = useState(true)
 
   const fromMember = members.find((m) => m.id === from) ?? null
   const toMember = members.find((m) => m.id === effectiveTo) ?? null
@@ -144,6 +146,10 @@ export default function SettleForm({
 
   const amountNaN = typeof amount === 'number' && Number.isNaN(amount)
   const amountNum = typeof amount === 'number' && !Number.isNaN(amount) ? round2(amount) : 0
+
+  const extra = owedToRecipient > 0 ? computeExtra(amountNum, from, effectiveTo, balances, suggestions) : 0
+  const payerLabel = from === meId ? 'you' : (fromMember?.name ?? 'the payer')
+  const receiverLabel = effectiveTo === meId ? 'you' : (toMember?.name ?? 'the receiver')
 
   let error = ''
   if (!from || !effectiveTo) error = 'Add another active member before recording a payment'
@@ -204,6 +210,7 @@ export default function SettleForm({
         note: note.trim() || null,
         receipt_path: receiptPath,
         request_id: initial?.requestId ?? null,
+        extra_kept: keepExtra ? extra : 0,
       })
       if (paymentMethod) {
         setLastHouseholdPaymentMethod(household.id, paymentMethod)
@@ -340,9 +347,23 @@ export default function SettleForm({
                 </div>
               )}
               {amountNum > 0 && owedToRecipient > 0 && amountNum > owedToRecipient && (
-                <div className="hh-warn-note">
-                  This is {fmt(round2(amountNum - owedToRecipient))} more than the {fmt(owedToRecipient)} currently owed.
-                </div>
+                extra > 0 ? (
+                  <div className="hh-extra">
+                    <label className="hh-bridge-check">
+                      <input type="checkbox" checked={keepExtra} onChange={(e) => setKeepExtra(e.target.checked)} />
+                      <span>Let {receiverLabel} keep the extra {fmt(extra)}</span>
+                    </label>
+                    <span className="hh-note">
+                      {keepExtra
+                        ? 'Once it is accepted, nobody owes it back.'
+                        : `${effectiveTo === meId ? 'You' : receiverLabel} will owe ${fmt(extra)} back to ${payerLabel}.`}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="hh-note">
+                    This is more than the suggested {fmt(owedToRecipient)}, but it all counts towards what {payerLabel === 'you' ? 'you still owe' : `${payerLabel} still owes`} in this household.
+                  </div>
+                )
               )}
             </div>
           )}

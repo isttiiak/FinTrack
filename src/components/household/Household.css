@@ -1059,6 +1059,25 @@
   font-size: 12px;
   line-height: 1.4;
 }
+.hh-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+}
+.hh-extra-row {
+  padding: 0 14px 10px;
+}
+.hh-extra-row:empty {
+  display: none;
+}
+.hh-suggest-note {
+  display: block;
+  margin-top: 2px;
+}
 .hh-method-chips {
   display: flex;
   flex-wrap: wrap;

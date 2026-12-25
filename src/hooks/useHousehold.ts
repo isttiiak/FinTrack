@@ -5,7 +5,7 @@ import { useDemoStore } from '@/stores/demoStore'
 import { useUIStore } from '@/stores/uiStore'
 import { useDemoGuard, DemoBlockedError } from '@/hooks/useDemoGuard'
 import { DEMO_MEMBER_ID } from '@/lib/demoHousehold'
-import { computeBalances, isHouseholdAdminRole } from '@/lib/household'
+import { computeBalances, isHouseholdAdminRole, type UnkeptExtra } from '@/lib/household'
 import { normalizeInviteCode } from '@/lib/householdInvite'
 import type {
   EditRequestStatus,
@@ -91,10 +91,10 @@ export function useHouseholdHubSummaries() {
             .order('id')
             .range(f, t),
         ),
-        fetchAllRows<Pick<HouseholdSettlement, 'id' | 'household_id' | 'from_member' | 'to_member' | 'amount' | 'status'>>((f, t) =>
+        fetchAllRows<HouseholdSettlement>((f, t) =>
           supabase
             .from('household_settlements')
-            .select('id, household_id, from_member, to_member, amount, status')
+            .select('*') // naming extra_kept would fail before migration 040 is applied
             .in('household_id', ids)
             .order('id')
             .range(f, t),
@@ -131,7 +131,7 @@ export function useHouseholdHubSummaries() {
           }))
         const hhSettlements = settlementsRes
           .filter((s) => s.household_id === h.id)
-          .map((s) => ({ ...s, amount: Number(s.amount) }))
+          .map((s) => ({ ...s, amount: Number(s.amount), extra_kept: Number(s.extra_kept ?? 0) }))
         const balances = computeBalances(
           members.map((m) => m.id),
           hhExpenses,
@@ -269,7 +269,7 @@ export function useHouseholdDetail(householdId: string | null) {
           amount: Number(e.amount),
           splits: (e.splits ?? []).map((s) => ({ member_id: s.member_id, share: Number(s.share) })),
         })),
-        settlements: settlements.map((s) => ({ ...s, amount: Number(s.amount) })),
+        settlements: settlements.map((s) => ({ ...s, amount: Number(s.amount), extra_kept: Number(s.extra_kept ?? 0) })),
         categories: (categories.data ?? []) as HouseholdCategory[],
         paymentMethods: (paymentMethods.data ?? []) as HouseholdPaymentMethod[],
         paymentRequests: (paymentRequests.data ?? []).map((r) => ({
@@ -770,6 +770,7 @@ export function useSubmitSettlement() {
       note?: string | null
       receipt_path?: string | null
       request_id?: string | null
+      extra_kept?: number
     }) => {
       const { data, error } = await supabase.rpc('submit_settlement', {
         p_household_id: v.household_id,
@@ -782,6 +783,8 @@ export function useSubmitSettlement() {
         p_note: v.note ?? null,
         p_receipt_path: v.receipt_path ?? null,
         p_request_id: v.request_id ?? null,
+        // Sent only when used, so normal payments work before migration 040
+        ...(v.extra_kept ? { p_extra_kept: v.extra_kept } : {}),
       })
       if (error) throw error
       return data as string
@@ -844,12 +847,33 @@ export function useDeleteSettlement() {
 
 export function useVerifySettlement() {
   return useMutationBase(
-    async (v: { id: string; household_id: string }) => {
-      const { error } = await supabase.rpc('verify_settlement', { p_settlement_id: v.id })
+    async (v: { id: string; household_id: string; keep_extra?: boolean }) => {
+      const { error } = await supabase.rpc('verify_settlement', {
+        p_settlement_id: v.id,
+        ...(v.keep_extra === false ? { p_keep_extra: false } : {}),
+      })
       if (error) throw error
     },
     'Payment verified',
-    (v) => useDemoStore.getState().verifySettlement({ id: v.id, householdId: v.household_id }),
+    (v) => useDemoStore.getState().verifySettlement({ id: v.id, householdId: v.household_id, keepExtra: v.keep_extra }),
+  )
+}
+
+// The payer lets the receiver keep an overpayment that was already verified
+export function useKeepSettlementExtra() {
+  return useMutationBase(
+    async (v: { household_id: string; extras: UnkeptExtra[] }) => {
+      for (const x of v.extras) {
+        const { error } = await supabase.rpc('keep_settlement_extra', { p_settlement_id: x.settlementId, p_extra: x.amount })
+        if (error) throw error
+      }
+    },
+    'Extra settled',
+    (v) => {
+      for (const x of v.extras) {
+        useDemoStore.getState().keepSettlementExtra({ id: x.settlementId, householdId: v.household_id, extra: x.amount })
+      }
+    },
   )
 }
 

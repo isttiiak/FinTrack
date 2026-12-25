@@ -1,4 +1,7 @@
-import { formatMoney, type SuggestedTransfer } from '@/lib/household'
+import { formatMoney, type SuggestedTransfer, type UnkeptExtra } from '@/lib/household'
+import { round2 } from '@/lib/utils'
+import { useKeepSettlementExtra } from '@/hooks/useHousehold'
+import { useConfirmStore } from '@/stores/confirmStore'
 import type { Household, HouseholdMember } from '@/types/household.types'
 
 interface BalanceSummaryProps {
@@ -14,6 +17,8 @@ interface BalanceSummaryProps {
   onRequestPayment?: (initial: { fromMember: string; amount: number }) => void
 }
 
+const sumExtras = (extras: UnkeptExtra[]) => round2(extras.reduce((sum, x) => sum + x.amount, 0))
+
 export default function BalanceSummary({
   household,
   members,
@@ -26,8 +31,27 @@ export default function BalanceSummary({
   onPayNow,
   onRequestPayment,
 }: BalanceSummaryProps) {
+  const confirm = useConfirmStore((s) => s.confirm)
+  const { mutateAsync: keepExtra, isPending: keeping } = useKeepSettlementExtra()
   const fmt = (n: number) => formatMoney(n, household.currency)
   const nameOf = (id: string) => (id === meId ? 'You' : members.find((m) => m.id === id)?.name ?? 'Someone')
+
+  async function handleKeepExtra(t: SuggestedTransfer, extras: UnkeptExtra[]) {
+    const receiver = nameOf(t.from)
+    const total = fmt(sumExtras(extras))
+    const ok = await confirm({
+      title: `Let ${receiver} keep the extra?`,
+      description: `${receiver} will no longer owe it back, and it can't be asked for again.`,
+      itemName: total,
+      confirmLabel: 'Let them keep it',
+    })
+    if (!ok) return
+    try {
+      await keepExtra({ household_id: household.id, extras })
+    } catch {
+      // Toast handled by hook
+    }
+  }
 
   const mine = meId ? balances.get(meId) ?? 0 : 0
   const visibleOthers = members.filter((m) => {
@@ -82,12 +106,21 @@ export default function BalanceSummary({
             const fromMember = members.find((m) => m.id === t.from)
             const isMyDebt = meId !== null && t.from === meId
             const isOwedToMe = meId !== null && t.to === meId
+            const toMember = members.find((m) => m.id === t.to)
+            const extras = t.extras ?? []
+            const canKeepExtra = extras.length > 0 && (isOwedToMe || (isAdmin && toMember?.user_id === null))
             const canProxyFrom = !isMyDebt && isAdmin && fromMember?.user_id === null && fromMember.status === 'active'
 
             return (
               <div key={`${t.from}-${t.to}`} className="hh-suggest-row">
                 <span>
                   {nameOf(t.from)} → {nameOf(t.to)} · <strong>{fmt(t.amount)}</strong>
+                  {extras.length > 0 && (
+                    <span className="hh-note hh-suggest-note">
+                      {fmt(sumExtras(extras))} was paid extra by {isOwedToMe ? 'you' : nameOf(t.to)}.
+                      {isMyDebt && ` Pay it back, or ask ${nameOf(t.to)} to let you keep it.`}
+                    </span>
+                  )}
                 </span>
 
                 {!isDisabled && (
@@ -100,6 +133,17 @@ export default function BalanceSummary({
                         onClick={() => onPayNow(t)}
                       >
                         Pay Now
+                      </button>
+                    )}
+                    {canKeepExtra && (
+                      <button
+                        type="button"
+                        className="hh-ghost-btn"
+                        style={{ padding: '6px 11px', fontSize: 12 }}
+                        disabled={keeping}
+                        onClick={() => handleKeepExtra(t, extras)}
+                      >
+                        Let {nameOf(t.from)} keep it
                       </button>
                     )}
                     {isOwedToMe && onRequestPayment && fromMember?.user_id !== null && (

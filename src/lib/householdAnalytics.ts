@@ -1,5 +1,5 @@
 import { CHART_COLORS } from '@/lib/chartTheme'
-import { computeBalances, suggestSettlements } from '@/lib/household'
+import { computeBalances, findUnkeptExtras, suggestSettlements } from '@/lib/household'
 import { formatDate, parseDate, toISODateString } from '@/lib/utils'
 import type {
   HouseholdDetail,
@@ -219,7 +219,7 @@ export function buildHouseholdAnalytics(
     detail.expenses,
     detail.settlements,
   )
-  const suggestions = suggestSettlements(allTimeBalances)
+  const suggestions = suggestSettlements(allTimeBalances, findUnkeptExtras(detail.expenses, detail.settlements))
 
   let outstandingDebtCents = 0
   for (const bal of allTimeBalances.values()) {

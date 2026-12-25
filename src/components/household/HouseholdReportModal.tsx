@@ -531,6 +531,7 @@ export default function HouseholdReportModal({
                                 : s.verified_at
                                   ? `Verified ${formatDate(s.verified_at)}`
                                   : 'Verified'}
+                              {s.extra_kept > 0 ? ` · ${fmt(s.extra_kept)} extra kept with consent` : ''}
                               {s.note ? ` · ${s.note}` : ''}
                             </td>
                             <td className={`hhr-num ${isVoided ? 'hhr-struck' : ''}`}>

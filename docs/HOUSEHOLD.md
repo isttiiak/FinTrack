@@ -24,6 +24,13 @@ Every phase and every SQL/UI change must strictly enforce all invariants below:
    - Only `to_member` (or `owner`/`admin` proxy when `to_member.user_id IS NULL`) can verify or reject a `pending` settlement.
    - `pending` settlements **never** alter balances; only `status = 'verified'` settlements count toward balances.
    - Creditors can only send **Payment Requests** (cannot log payments directly on someone else's behalf).
+   - **Overpayments (`040`).** The payer offers the extra (on by default) and the receiver accepts it when verifying.
+     `extra_kept` holds the agreed part and is left out of balances. The database caps it at what is above the real debt
+     (`private.settlement_owed()`), both when offered and when verified. If either says no, the extra is owed back.
+   - After verification only the payer (or an admin for an offline payer) can still give it up, through
+     `keep_settlement_extra()`. It is logged, and the receiver is told.
+   - "To settle up" returns an open extra to the person who overpaid (`findUnkeptExtras()`), never to a third member.
+     This only decides who pays whom; balances don't depend on it.
 6. **Shared Expense Governance, 7-Minute Grace & Edit Approvals**
    - `who_can_log_for_others IN ('admins_only', 'everyone')` (default `'admins_only'`). Whenever `created_by` differs from `paid_by.user_id`, the UI always renders `"Logged by <Name>"`.
    - On expense creation, `grace_until = created_at + interval '7 minutes'`. Self-edits by the creator during the grace window **do not** extend `grace_until` (preventing infinite-extension abuse).
