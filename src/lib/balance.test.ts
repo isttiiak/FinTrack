@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { balanceStart, buildMovements, computeBalance } from './balance'
+import { balanceStart, buildMovements, computeBalance, computeMethodSplit, methodSets } from './balance'
 import type { MovementSources } from './balance'
-import type { BalanceEntry, HouseholdCash } from '@/types/balance.types'
+import type { BalanceEntry, BalanceMethodEntry, HouseholdCash } from '@/types/balance.types'
 import type { Transaction } from '@/types/expense.types'
 import type { Investment } from '@/types/investment.types'
 import type { PersonWithLedgers } from '@/types/ledger.types'
@@ -140,4 +140,74 @@ describe('buildMovements', () => {
 it('balanceStart is the earliest set date', () => {
   expect(balanceStart([entry('set', 1, '2026-12-10'), entry('set', 1, '2026-11-10'), entry('add', 1, '2026-10-01')])).toBe('2026-11-10')
   expect(balanceStart([entry('add', 1, '2026-10-01')])).toBeNull()
+})
+
+describe('computeMethodSplit', () => {
+  const bkash = { payment_method: 'MFS - bKash', account: 'bKash' }
+  const brac = { payment_method: 'Card', account: 'BRAC Bank' }
+  const set = (amount: number, date: string, from: { payment_method: string; account: string }, time = '09:00'): BalanceMethodEntry => ({
+    id: `m${++n}`, user_id: 'u', kind: 'set', ...from, to_payment_method: null, to_account: null, amount, entry_date: date, note: null, created_at: `${date}T${time}:00Z`,
+  })
+  const move = (amount: number, date: string, from: typeof bkash, to: typeof bkash): BalanceMethodEntry => ({
+    ...set(amount, date, from, '10:00'), kind: 'move', to_payment_method: to.payment_method, to_account: to.account,
+  })
+  const cashPlace = { payment_method: 'Cash', account: 'Cash' }
+  const split = (methodEntries: BalanceMethodEntry[], entries: BalanceEntry[], sources: Partial<MovementSources> = {}) => {
+    const movements = buildMovements({ currency: 'BDT', ...sources }, DEFAULTS)
+    const summary = computeBalance(entries, movements, TODAY, methodEntries)!
+    const r = computeMethodSplit(summary.balance, methodEntries, entries, movements, TODAY)
+    return { total: summary.balance, unassigned: r.unassigned, ...Object.fromEntries(r.methods.map((m) => [m.option.label, m.amount])) }
+  }
+  const start = [entry('set', 10000, '2026-12-10')]
+
+  it('is all unassigned until a method is set', () => {
+    expect(split([], start, { transactions: [txn(100, '2026-12-11', bkash as Partial<Transaction>)] })).toEqual({ total: 9900, unassigned: 9900 })
+  })
+
+  it('an entry lowers the total and its method once each', () => {
+    expect(split([set(3000, '2026-12-10', bkash)], start, {
+      transactions: [txn(200, '2026-12-11', bkash as Partial<Transaction>), txn(50, '2026-12-11', cashPlace as Partial<Transaction>)],
+    })).toEqual({ total: 9750, unassigned: 6950, bKash: 2800 })
+  })
+
+  it('card and transfer are the same bank', () => {
+    expect(split([set(5000, '2026-12-10', brac)], start, {
+      transactions: [txn(200, '2026-12-11', { ...brac, payment_method: 'Bank Transfer' } as Partial<Transaction>)],
+    })).toEqual({ total: 9800, unassigned: 5000, 'BRAC Bank': 4800 })
+  })
+
+  it('ignores what was entered before the method was set', () => {
+    expect(split([set(3000, '2026-12-12', bkash)], start, {
+      transactions: [txn(200, '2026-12-11', bkash as Partial<Transaction>), txn(70, '2026-12-12', { ...bkash, created_at: '2026-12-12T08:00:00Z' } as Partial<Transaction>)],
+    })).toEqual({ total: 9730, unassigned: 6730, bKash: 3000 })
+  })
+
+  it('moving money leaves the total alone', () => {
+    const rows = [set(3000, '2026-12-10', bkash), set(500, '2026-12-10', cashPlace), move(1000, '2026-12-11', bkash, cashPlace)]
+    expect(split(rows, start)).toEqual({ total: 10000, unassigned: 6500, Cash: 1500, bKash: 2000 })
+    const { history } = computeBalance(start, [], TODAY, rows)!
+    expect(history[0]).toMatchObject({ kind: 'move', label: 'bKash to Cash', change: 0, after: 10000 })
+    expect(history).toHaveLength(2)
+  })
+
+  it('moving to a method that is not followed leaves it unassigned', () => {
+    expect(split([set(3000, '2026-12-10', bkash), move(1000, '2026-12-11', bkash, cashPlace)], start)).toEqual({ total: 10000, unassigned: 8000, bKash: 2000 })
+  })
+
+  it('added money goes to its method, and updating the total only changes the unassigned part', () => {
+    expect(split([set(3000, '2026-12-10', bkash)], [...start, { ...entry('add', 400, '2026-12-11'), ...bkash }])).toEqual({ total: 10400, unassigned: 7000, bKash: 3400 })
+    expect(split([set(3000, '2026-12-10', bkash)], [...start, entry('set', 2500, '2026-12-11')])).toEqual({ total: 2500, unassigned: -500, bKash: 3000 })
+  })
+
+  it('matches household names to wallets and banks, and leaves a vague "Bank Transfer" unassigned', () => {
+    const rows = [set(3000, '2026-12-10', bkash), set(4000, '2026-12-10', brac), set(1000, '2026-12-10', cashPlace)]
+    expect(split(rows, start, {
+      household: ['bKash', 'brac bank', 'Cash', 'Bank Transfer', null].map((payment_method, i) => cash(-(i + 1) * 10, { payment_method })),
+    })).toEqual({ total: 9850, unassigned: 1910, Cash: 970, bKash: 2990, 'BRAC Bank': 3980 })
+  })
+
+  it('methodSets finds every update of one method, not its moves', () => {
+    const rows = [set(1, '2026-12-10', bkash), set(2, '2026-12-11', bkash), set(3, '2026-12-11', brac), move(1, '2026-12-11', bkash, cashPlace)]
+    expect(methodSets(rows, 'wallet:mfs - bkash')).toEqual(rows.slice(0, 2))
+  })
 })

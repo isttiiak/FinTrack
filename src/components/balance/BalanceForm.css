@@ -203,3 +203,34 @@
   line-height: 1.45;
   color: var(--text-secondary);
 }
+.balf-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.balf-pair > .balf-field {
+  min-width: 0;
+}
+.balf-pair + .balf-hint,
+.balf-pair + .balf-error {
+  margin-top: 6px;
+}
+.balf-stop {
+  margin-right: auto;
+  padding: 8px 4px;
+  border: none;
+  background: none;
+  font-size: 13px;
+  color: var(--accent-coral);
+  cursor: pointer;
+}
+/* A date and its icon don't fit in half of the smallest phones */
+@media (max-width: 360px) {
+  .balf-pair-date {
+    grid-template-columns: 1fr;
+  }
+}
+select.balf-input option {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}

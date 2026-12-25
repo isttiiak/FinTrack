@@ -70,7 +70,7 @@ Planned on 2026-12-25 from a review of the app and its competitors, grouped into
     - Two switches: **lent and debt, on by default; investments, off by default.** Some people lend or invest from
       savings they don't track here. Each covers the entries and their payments or returns. Changing one recalculates
       from the last "Update balance" (or the start), so show the old and new total before saving.
-  - [ ] **c. Amounts per payment method.** Optional, and always part of the total; the rest shows as "Not assigned". An
+  - [x] **c. Amounts per payment method.** Optional, and always part of the total; the rest shows as "Not assigned". An
         entry lowers the total and its method once each. Moving money between methods (such as a cash out) leaves the
         total alone, except for the fee, which is an expense.
   - [ ] **d. Later: savings goals and a net-worth card.** Goals have a target and a deadline. Net worth must respect the

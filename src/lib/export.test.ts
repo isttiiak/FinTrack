@@ -188,10 +188,13 @@ describe('buildBalanceExportRows', () => {
     const base = { id: 'b', user_id: 'u', created_at: '', entry_date: '2026-12-25' }
     expect(buildBalanceExportRows([
       { ...base, kind: 'set', amount: 1000, note: null },
-      { ...base, kind: 'add', amount: 50, note: '=SUM(1)' },
+      { ...base, kind: 'add', amount: 50, note: '=SUM(1)', payment_method: 'Cash', account: 'Cash' },
+    ], [
+      { ...base, entry_date: '2026-12-24', kind: 'move', amount: 20, note: null, payment_method: 'MFS - Nagad', account: 'Nagad', to_payment_method: 'Card', to_account: '=Bank' },
     ])).toEqual([
-      { Date: '2026-12-25', Type: 'Balance set', Amount: 1000, Note: '' },
-      { Date: '2026-12-25', Type: 'Money added', Amount: 50, Note: "'=SUM(1)" },
+      { Date: '2026-12-24', Type: 'Money moved', Amount: 20, Method: 'Nagad', 'To Method': "'=Bank", Note: '' },
+      { Date: '2026-12-25', Type: 'Balance set', Amount: 1000, Method: '', 'To Method': '', Note: '' },
+      { Date: '2026-12-25', Type: 'Money added', Amount: 50, Method: 'Cash', 'To Method': '', Note: "'=SUM(1)" },
     ])
   })
 })

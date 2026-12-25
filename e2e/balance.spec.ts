@@ -9,6 +9,9 @@ const day = (ago: number) => {
 
 interface Server {
   entries: Record<string, unknown>[] | 'missing'
+  /** Amounts per method; left out = a database without 035 */
+  methods?: Record<string, unknown>[]
+  fees?: Record<string, unknown>[]
   cashFrom?: string
   profilePatch?: Record<string, unknown>
 }
@@ -40,12 +43,25 @@ async function serve(page: Page, server: Server) {
       }
       return reply(server.entries)
     }
+    if (path.endsWith('/rest/v1/balance_method_entries')) {
+      if (!server.methods) {
+        return reply({ code: 'PGRST205', message: "Could not find the table 'public.balance_method_entries' in the schema cache" }, 404)
+      }
+      if (req.method() !== 'POST') return reply(server.methods)
+      const rows = (req.postDataJSON() as object[]).map((r, i) => ({ id: `m${server.methods!.length + i}`, created_at: new Date().toISOString(), ...r }))
+      server.methods.push(...rows)
+      return reply(rows, 201)
+    }
+    if (path.endsWith('/rest/v1/transactions') && req.method() === 'POST') {
+      server.fees = [{ ...txn('fee', 0), ...req.postDataJSON(), created_at: new Date().toISOString() }]
+      return reply({ id: 'fee' }, 201)
+    }
     if (path.endsWith('/rest/v1/rpc/get_my_household_cash')) {
       server.cashFrom = req.postDataJSON().p_from
       return reply([{ id: 'e1', kind: 'expense', household_name: 'Flat', currency: 'BDT', amount: -4000, moved_on: day(1), label: 'Rent', created_at: `${day(1)}T10:00:00Z` }])
     }
     // Groceries, plus the user's own share of that rent, which must not count again
-    if (path.endsWith('/rest/v1/transactions')) return reply([txn('Groceries', 250), txn('My rent share', 1000, { shared_expense_id: 'e1' })])
+    if (path.endsWith('/rest/v1/transactions')) return reply([txn('Groceries', 250), txn('My rent share', 1000, { shared_expense_id: 'e1' }), ...(server.fees ?? [])])
     if (path.endsWith('/rest/v1/persons')) return reply([{ id: 'p1', user_id: user.id, name: 'Rafiq', relationship: null, phone: null, notes: null, created_at: '' }])
     if (path.endsWith('/rest/v1/person_ledger')) {
       return reply([{ id: 'l1', user_id: user.id, person_id: 'p1', ledger_type: 'Lent', total_amount: 500, start_date: day(1), created_at: '' }])
@@ -72,6 +88,8 @@ test('a signed-in user sets a balance that follows their entries and household p
   expect(server.cashFrom).toBe(day(5))
   await expect(page.getByText('Rent (Flat)')).toBeVisible()
   await expect(page.getByText('My rent share')).toBeHidden()
+  // This database has no 035 yet, so only the split is missing
+  await expect(page.getByText('Where it is')).toBeHidden()
 
   await page.getByRole('switch', { name: 'Lent and debt' }).click()
   await expect(page.getByText('Your total changes from ৳5,250 to ৳5,750.')).toBeVisible()
@@ -87,6 +105,41 @@ test('the balance stays out of the way on a database without migration 034', asy
   await expect(page.getByText('Total balance')).toBeHidden()
   await expect(page.getByRole('link', { name: 'Set it up' })).toBeHidden()
   await expect(page.getByRole('button', { name: 'Retry' })).toBeHidden()
+})
+
+test('a total can be split by method, and a cash out only costs its fee', async ({ page }) => {
+  const server: Server = {
+    entries: [{ id: 'b0', user_id: user.id, kind: 'set', amount: 10000, entry_date: day(0), note: null, created_at: `${day(0)}T00:00:00Z` }],
+    methods: [],
+  }
+  await serve(page, server)
+  await page.getByRole('link', { name: 'See history' }).click()
+  const total = page.locator('.bal-hero-value')
+  const row = (name: string) => page.locator('.balm-row', { hasText: name }).locator('.balm-amount')
+
+  for (const [name, amount] of [['bKash', '3000'], ['Cash', '500']]) {
+    await page.getByRole('button', { name: 'Add a method' }).click()
+    await page.getByRole('group', { name: 'Method' }).getByRole('button', { name }).click()
+    await page.getByLabel(/What it has now/).fill(amount)
+    await page.getByRole('button', { name: 'Save amount' }).click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+  }
+  await expect(row('Not assigned')).toHaveText('৳6,500')
+
+  await page.getByRole('button', { name: 'Move money' }).click()
+  await expect(page.getByLabel('From')).toHaveValue('wallet:mfs - bkash')
+  await expect(page.getByLabel('To', { exact: true })).toHaveValue('cash')
+  await page.getByLabel(/^Amount/).fill('1000')
+  await page.getByLabel(/^Fee/).fill('18.5')
+  await page.getByRole('dialog').getByRole('button', { name: 'Move money' }).click()
+  await expect(page.getByText('Money moved, fee saved as an expense')).toBeVisible()
+
+  await expect(row('bKash')).toHaveText('৳1,981.5')
+  await expect(row('Cash')).toHaveText('৳1,500')
+  await expect(row('Not assigned')).toHaveText('৳6,500')
+  await expect(total).toHaveText('৳9,981.5')
+  expect(server.fees).toMatchObject([{ type: 'Expense', amount: 18.5, payment_method: 'MFS - bKash', account: 'bKash', user_id: user.id }])
+  expect(server.methods![2]).toMatchObject({ kind: 'move', amount: 1000, payment_method: 'MFS - bKash', to_payment_method: 'Cash', user_id: user.id })
 })
 
 test('in demo mode, money can be added, corrected and undone', async ({ page }) => {

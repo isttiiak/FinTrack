@@ -19,7 +19,7 @@ import { useExpenses } from '@/hooks/useExpenses'
 import { useEvents } from '@/hooks/useEvents'
 import { useRecurringRules } from '@/hooks/useRecurring'
 import { usePersons } from '@/hooks/useLedger'
-import { useBalanceEntries } from '@/hooks/useBalance'
+import { useBalanceEntries, useBalanceMethodEntries } from '@/hooks/useBalance'
 import { useInvestments } from '@/hooks/useInvestments'
 import { useConfirmStore } from '@/stores/confirmStore'
 import { useUIStore } from '@/stores/uiStore'
@@ -444,7 +444,9 @@ function ExportSection() {
   const { data: recurringRules = [] } = recurringRulesQ
   const balanceEntriesQ = useBalanceEntries()
   const { data: balanceEntries } = balanceEntriesQ
-  const hasError = balanceEntriesQ.isError || transactionsQ.isError || personsQ.isError || investmentsQ.isError || eventsQ.isError || budgetsQ.isError || recurringRulesQ.isError
+  const balanceMethodsQ = useBalanceMethodEntries()
+  const { data: balanceMethods } = balanceMethodsQ
+  const hasError = balanceEntriesQ.isError || balanceMethodsQ.isError || transactionsQ.isError || personsQ.isError || investmentsQ.isError || eventsQ.isError || budgetsQ.isError || recurringRulesQ.isError
   const retryAll = () => {
     transactionsQ.refetch()
     personsQ.refetch()
@@ -453,6 +455,7 @@ function ExportSection() {
     budgetsQ.refetch()
     recurringRulesQ.refetch()
     balanceEntriesQ.refetch()
+    balanceMethodsQ.refetch()
   }
 
   // Reuses the same range useExpenses() already defaults to internally above —
@@ -522,6 +525,7 @@ function ExportSection() {
                 budgets,
                 recurringRules,
                 balanceEntries ?? [],
+                balanceMethods ?? [],
               )}
             >
               Download Full Excel
@@ -1347,6 +1351,7 @@ function DangerSection() {
   const { data: budgets = [] } = useBudgets()
   const { data: recurringRules = [] } = useRecurringRules()
   const { data: balanceEntries } = useBalanceEntries()
+  const { data: balanceMethods } = useBalanceMethodEntries()
   const confirm                     = useConfirmStore((s) => s.confirm)
   const addToast                    = useUIStore((s) => s.addToast)
   const qc                          = useQueryClient()
@@ -1511,6 +1516,7 @@ function DangerSection() {
                   budgets,
                   recurringRules,
                   balanceEntries ?? [],
+                  balanceMethods ?? [],
                 )}
               >
                 <Download size={13} /> Export Full Backup (Excel)

@@ -12,7 +12,7 @@ import type {
   WhoCanLogForOthers,
 } from '@/types/household.types'
 import type { AppNotification } from '@/types/notification.types'
-import type { BalanceEntry, BalanceSettings } from '@/types/balance.types'
+import type { BalanceEntry, BalanceMethodEntry, BalanceSettings } from '@/types/balance.types'
 import {
   DEMO_ARCHIVED_HOUSEHOLD, DEMO_HOUSEHOLD, DEMO_MEMBER_ID, DEMO_NOTIFICATIONS,
   makeDefaultCategories, makeDefaultPaymentMethods,
@@ -38,7 +38,10 @@ interface DemoState {
   households: Record<string, HouseholdDetail>
   notifications: AppNotification[]
   balanceEntries: BalanceEntry[]
+  balanceMethodEntries: BalanceMethodEntry[]
   balanceSettings: BalanceSettings
+  addBalanceMethodEntries: (entries: BalanceMethodEntry[]) => void
+  removeBalanceMethodEntries: (ids: string[]) => void
   addBalanceEntries: (entries: BalanceEntry[]) => void
   removeBalanceEntries: (ids: string[]) => void
   setBalanceSettings: (settings: BalanceSettings) => void
@@ -355,11 +358,18 @@ function buildDemoData() {
 
   const balanceEntries: BalanceEntry[] = [
     { id: 'bal1', user_id: 'demo', kind: 'set', amount: 52000, entry_date: daysAgo(20), note: null, created_at: '' },
-    { id: 'bal2', user_id: 'demo', kind: 'add', amount: 3000, entry_date: daysAgo(6), note: 'Eid savings from the drawer', created_at: '' },
+    { id: 'bal2', user_id: 'demo', kind: 'add', amount: 3000, entry_date: daysAgo(6), note: 'Eid savings from the drawer', payment_method: 'Cash', account: 'Cash', created_at: '' },
+  ]
+  const methodBase = { user_id: 'demo', to_payment_method: null, to_account: null, note: null, created_at: '' }
+  const balanceMethodEntries: BalanceMethodEntry[] = [
+    { ...methodBase, id: 'balm1', kind: 'set', payment_method: 'Cash', account: 'Cash', amount: 6000, entry_date: daysAgo(20) },
+    { ...methodBase, id: 'balm2', kind: 'set', payment_method: 'MFS - bKash', account: 'bKash', amount: 10000, entry_date: daysAgo(20) },
+    { ...methodBase, id: 'balm3', kind: 'set', payment_method: 'Bank Transfer', account: 'BRAC Bank Savings', amount: 30000, entry_date: daysAgo(20) },
+    { ...methodBase, id: 'balm4', kind: 'move', payment_method: 'MFS - bKash', account: 'bKash', to_payment_method: 'Cash', to_account: 'Cash', amount: 2000, entry_date: daysAgo(9) },
   ]
   const balanceSettings: BalanceSettings = { includeLedger: true, includeInvestments: false }
 
-  return { transactions, categories, events, budgets, persons, ledgers, payments, investments, investmentReturns, investmentPayments, recurringRules, households, notifications, balanceEntries, balanceSettings }
+  return { transactions, categories, events, budgets, persons, ledgers, payments, investments, investmentReturns, investmentPayments, recurringRules, households, notifications, balanceEntries, balanceMethodEntries, balanceSettings }
 }
 
 export const useDemoStore = create<DemoState>((set, get) => ({
@@ -378,8 +388,11 @@ export const useDemoStore = create<DemoState>((set, get) => ({
   households: {},
   notifications: [],
   balanceEntries: [],
+  balanceMethodEntries: [],
   balanceSettings: { includeLedger: true, includeInvestments: false },
 
+  addBalanceMethodEntries: (entries) => set((s) => ({ balanceMethodEntries: [...s.balanceMethodEntries, ...entries] })),
+  removeBalanceMethodEntries: (ids) => set((s) => ({ balanceMethodEntries: s.balanceMethodEntries.filter((e) => !ids.includes(e.id)) })),
   addBalanceEntries: (entries) => set((s) => ({ balanceEntries: [...s.balanceEntries, ...entries] })),
   removeBalanceEntries: (ids) => set((s) => ({ balanceEntries: s.balanceEntries.filter((e) => !ids.includes(e.id)) })),
   setBalanceSettings: (balanceSettings) => set({ balanceSettings }),
@@ -416,6 +429,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     households: {},
     notifications: [],
     balanceEntries: [],
+    balanceMethodEntries: [],
   }),
 
   // Demo mode mutations operate strictly in memory — session changes remain

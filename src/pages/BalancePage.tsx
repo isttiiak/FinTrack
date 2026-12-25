@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  ArrowDownLeft, ArrowUpRight, Flag, Home, PiggyBank, Plus, RefreshCw, TrendingUp, Users, Wallet,
+  ArrowDownLeft, ArrowRightLeft, ArrowUpRight, Flag, Home, PiggyBank, Plus, RefreshCw, TrendingUp, Users, Wallet,
 } from 'lucide-react'
 import AnimatedNumber from '@/components/common/AnimatedNumber'
 import BalanceForm, { type BalanceFormMode } from '@/components/balance/BalanceForm'
+import MethodSplitCard from '@/components/balance/MethodSplitCard'
 import DeleteButton from '@/components/common/DeleteButton'
 import EmptyState from '@/components/common/EmptyState'
 import ErrorBanner from '@/components/common/ErrorBanner'
@@ -20,7 +21,7 @@ import './BalancePage.css'
 const PAGE_SIZE = 30
 
 const ICONS: Record<BalanceRow['kind'], typeof Wallet> = {
-  start: Flag, set: RefreshCw, add: PiggyBank, expense: ArrowUpRight, income: ArrowDownLeft,
+  start: Flag, set: RefreshCw, add: PiggyBank, move: ArrowRightLeft, expense: ArrowUpRight, income: ArrowDownLeft,
   household: Home, ledger: Users, investment: TrendingUp,
 }
 
@@ -35,7 +36,7 @@ function signed(amount: number) {
 }
 
 export default function BalancePage() {
-  const { summary, entries, preview, settings, tracking, available, isLoading, isError, refetch } = useBalance({ loadAll: true })
+  const { summary, split, entries, methodEntries, preview, settings, tracking, available, isLoading, isError, refetch } = useBalance({ loadAll: true })
   const { mutate: remove } = useDeleteBalanceEntries()
   const { mutateAsync: saveSettings, isPending: savingSettings } = useSaveBalanceSettings()
   const confirm = useConfirmStore((s) => s.confirm)
@@ -47,7 +48,7 @@ export default function BalancePage() {
   const [pending, setPending] = useState<keyof BalanceSettings | null>(null)
 
   const rows = useMemo(
-    () => (summary?.history ?? []).filter((r) => !ownOnly || r.entry),
+    () => (summary?.history ?? []).filter((r) => !ownOnly || r.entry || r.move),
     [summary, ownOnly],
   )
   const nextSettings = pending ? { ...settings, [pending]: !settings[pending] } : null
@@ -66,11 +67,11 @@ export default function BalancePage() {
   async function stopTracking() {
     const ok = await confirm({
       title: 'Stop tracking your balance?',
-      description: 'This removes your balance, the money you added and your updates. Expenses, income and everything else stay as they are.',
+      description: 'This removes your balance, the money you added, your updates and the amounts per method. Expenses, income and everything else stay as they are.',
       confirmLabel: 'Stop tracking',
       undoable: true,
     })
-    if (ok) remove({ entries, message: 'Balance tracking stopped' })
+    if (ok) remove({ entries, methodEntries, message: 'Balance tracking stopped' })
   }
 
   const setsCount = entries.filter((e) => e.kind === 'set').length
@@ -122,6 +123,8 @@ export default function BalancePage() {
               <button type="button" className="btn-ghost" onClick={() => setForm('set')}><RefreshCw size={14} /> Update balance</button>
             </div>
           </section>
+
+          {split && <MethodSplitCard split={split} methodEntries={methodEntries} />}
 
           <section className="bal-card">
             <h2 className="bal-card-title">What counts</h2>
@@ -195,7 +198,7 @@ export default function BalancePage() {
                     </span>
                     <span className="bal-row-nums">
                       <span className={cn('bal-row-change', r.kind !== 'start' && r.change > 0 && 'bal-positive', r.change < 0 && 'bal-negative')}>
-                        {r.kind === 'start' ? formatCurrency(r.change) : signed(r.change)}
+                        {r.kind === 'start' ? formatCurrency(r.change) : r.move ? formatCurrency(r.move.amount) : signed(r.change)}
                       </span>
                       <span className="bal-row-after">{formatCurrency(r.after)}</span>
                     </span>
@@ -206,6 +209,15 @@ export default function BalancePage() {
                         itemName={`${r.label}, ${formatCurrency(r.entry!.amount)}`}
                         undoable
                         onConfirm={() => remove({ entries: [r.entry!], message: 'Entry removed' })}
+                      />
+                    )}
+                    {r.move && (
+                      <DeleteButton
+                        title="Remove this move?"
+                        description="The money goes back to where it was. If you saved a fee, it stays in your expenses."
+                        itemName={`${r.label}, ${formatCurrency(r.move.amount)}`}
+                        undoable
+                        onConfirm={() => remove({ methodEntries: [r.move!], message: 'Move removed' })}
                       />
                     )}
                   </li>
@@ -227,6 +239,7 @@ export default function BalancePage() {
         <BalanceForm
           mode={form}
           summary={summary}
+          askMethod={!!split && split.methods.length > 0}
           onClose={() => setForm(null)}
           onIncome={() => { setForm(null); setIncomeOpen(true) }}
         />

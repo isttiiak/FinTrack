@@ -5,9 +5,9 @@ import { getMethodGroup } from '@/lib/constants'
 import type { PaymentMethod, Account } from '@/lib/constants'
 import { getMfsProviders, setMfsProviders, getBankAccounts, setBankAccounts } from '@/lib/paymentMethodPrefs'
 import {
-  buildPaymentOptions, getBankMethod, setBankMethod, sourceKey, toPaymentOption,
+  buildPaymentOptions, getBankMethod, setBankMethod, SOURCE_ICONS, sourceKey, toPaymentOption,
 } from '@/lib/paymentSource'
-import type { BankMethod, MoneyDirection, PaymentOption, SourceKind } from '@/lib/paymentSource'
+import type { BankMethod, MoneyDirection, PaymentOption } from '@/lib/paymentSource'
 import { REGION_PRESETS, regionForCurrency, WALLET_PREFIX } from '@/lib/region'
 import { getActiveCurrency } from '@/lib/utils'
 import './PaymentMethodPicker.css'
@@ -19,9 +19,11 @@ interface PaymentMethodPickerProps {
   onAccountChange: (a: string | undefined) => void
   /** 'in' for money the user receives: changes the label and the remembered Card/Transfer choice */
   direction?: MoneyDirection
+  label?: string
+  /** Only asks where the money is: no "None", and no Card or Transfer */
+  placeOnly?: boolean
 }
 
-const ICONS: Record<SourceKind, string> = { cash: '💵', wallet: '📱', bank: '🏦', other: '💳' }
 const BANK_METHODS: { value: BankMethod; label: string }[] = [
   { value: 'Card', label: 'Card' },
   { value: 'Bank Transfer', label: 'Transfer' },
@@ -38,7 +40,7 @@ const reveal = {
 }
 
 export default function PaymentMethodPicker({
-  method, account, onMethodChange, onAccountChange, direction = 'out',
+  method, account, onMethodChange, onAccountChange, direction = 'out', label, placeOnly = false,
 }: PaymentMethodPickerProps) {
   const labelId = useId()
   const preset = REGION_PRESETS[regionForCurrency(getActiveCurrency())]
@@ -100,18 +102,20 @@ export default function PaymentMethodPicker({
   return (
     <div className="pmp-root">
       <div role="group" aria-labelledby={labelId}>
-        <span id={labelId} className="pmp-label">{direction === 'in' ? 'Received in' : 'Paid from'}</span>
+        <span id={labelId} className="pmp-label">{label ?? (direction === 'in' ? 'Received in' : 'Paid from')}</span>
         <div className="pmp-group-row">
-          <button type="button" aria-pressed={!selected}
-            className={`pmp-chip pmp-chip-none ${selected ? '' : 'pmp-chip-none-active'}`}
-            onClick={() => { onMethodChange(undefined); onAccountChange(undefined) }}>
-            None
-          </button>
+          {!placeOnly && (
+            <button type="button" aria-pressed={!selected}
+              className={`pmp-chip pmp-chip-none ${selected ? '' : 'pmp-chip-none-active'}`}
+              onClick={() => { onMethodChange(undefined); onAccountChange(undefined) }}>
+              None
+            </button>
+          )}
           {visible.map((o) => (
             <button key={o.key} type="button" aria-pressed={o.key === selected}
               className={`pmp-chip ${o.key === selected ? 'pmp-chip-active' : ''}`}
               onClick={() => pick(o)}>
-              <span aria-hidden="true">{ICONS[o.kind]}</span>
+              <span aria-hidden="true">{SOURCE_ICONS[o.kind]}</span>
               <span className="pmp-chip-text">{o.label}</span>
             </button>
           ))}
@@ -128,7 +132,7 @@ export default function PaymentMethodPicker({
       </div>
 
       <AnimatePresence initial={false}>
-        {bankMethod && !adding && (
+        {bankMethod && !adding && !placeOnly && (
           <motion.div key="bank-method" {...reveal}>
             <div className="pmp-switch" role="group" aria-label="Card or transfer">
               {BANK_METHODS.map(({ value, label }) => (

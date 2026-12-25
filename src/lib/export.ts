@@ -3,7 +3,8 @@ import type { PersonLedger, LedgerPayment, Person } from '@/types/ledger.types'
 import type { Investment } from '@/types/investment.types'
 import type { FinEvent } from '@/types/event.types'
 import type { RecurringRule } from '@/types/recurring.types'
-import type { BalanceEntry } from '@/types/balance.types'
+import { toPaymentOption } from '@/lib/paymentSource'
+import type { BalanceEntry, BalanceMethodEntry } from '@/types/balance.types'
 import { formatEventDateRange, type EventSummary } from '@/lib/events'
 
 // xlsx (~400 KB) is dynamically imported inside each function that needs it,
@@ -179,12 +180,23 @@ export function exportTransactionsCSV(transactions: Transaction[], filename = 'p
   downloadText(csv, `${filename}.csv`, 'text/csv')
 }
 
-export function buildBalanceExportRows(entries: BalanceEntry[]) {
-  return entries.map((e) => sanitizeRow({
-    Date:   e.entry_date,
-    Type:   e.kind === 'set' ? 'Balance set' : 'Money added',
-    Amount: e.amount,
-    Note:   e.note ?? '',
+const placeLabel = (method?: string | null, account?: string | null) =>
+  toPaymentOption({ method: method ?? undefined, account: account ?? undefined })?.label ?? ''
+
+export function buildBalanceExportRows(entries: BalanceEntry[], methodEntries: BalanceMethodEntry[] = []) {
+  const rows = [
+    ...entries.map((e) => ({ ...e, type: e.kind === 'set' ? 'Balance set' : 'Money added', to: '' })),
+    ...methodEntries.map((e) => ({
+      ...e, type: e.kind === 'set' ? 'Method set' : 'Money moved', to: placeLabel(e.to_payment_method, e.to_account),
+    })),
+  ].sort((a, b) => a.entry_date.localeCompare(b.entry_date))
+  return rows.map((e) => sanitizeRow({
+    Date:        e.entry_date,
+    Type:        e.type,
+    Amount:      e.amount,
+    Method:      placeLabel(e.payment_method, e.account),
+    'To Method': e.to,
+    Note:        e.note ?? '',
   }))
 }
 
@@ -199,6 +211,7 @@ export async function exportFullExcel(
   budgets: BudgetLimit[] = [],
   recurringRules: RecurringRule[] = [],
   balanceEntries: BalanceEntry[] = [],
+  balanceMethodEntries: BalanceMethodEntry[] = [],
 ) {
   const XLSX = await import('xlsx')
   const wb = XLSX.utils.book_new()
@@ -309,7 +322,7 @@ export async function exportFullExcel(
 
   // Sheet 12: Balance, only for people who use it
   if (balanceEntries.length > 0) {
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildBalanceExportRows(balanceEntries)), 'Balance')
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildBalanceExportRows(balanceEntries, balanceMethodEntries)), 'Balance')
   }
 
   XLSX.writeFile(wb, `${filename}.xlsx`)

@@ -3,16 +3,14 @@ import { useForm, Controller } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { motion } from 'framer-motion'
-import { ArrowDownLeft, PiggyBank, X } from 'lucide-react'
-import ModalPortal from '@/components/common/ModalPortal'
+import { ArrowDownLeft, PiggyBank } from 'lucide-react'
+import PaymentMethodPicker from '@/components/common/PaymentMethodPicker'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { useCreateBalanceEntry } from '@/hooks/useBalance'
-import { useModalA11y } from '@/hooks/useModalA11y'
 import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
-import { scaleIn } from '@/lib/animations'
 import { cn, formatCurrency, getActiveCurrencySymbol, round2, toISODateString } from '@/lib/utils'
 import type { BalanceSummary } from '@/lib/balance'
-import './BalanceForm.css'
+import BalanceModal from './BalanceModal'
 
 export type BalanceFormMode = 'start' | 'set' | 'add'
 
@@ -37,15 +35,18 @@ type FormValues = z.infer<ReturnType<typeof buildSchema>>
 interface BalanceFormProps {
   mode: BalanceFormMode
   summary: BalanceSummary | null
+  /** Ask which method added money is in; only useful once the total is split */
+  askMethod?: boolean
   onClose: () => void
   /** Money added turned out to be new income, which belongs in Expenses */
   onIncome: () => void
 }
 
-export default function BalanceForm({ mode, summary, onClose, onIncome }: BalanceFormProps) {
-  useModalA11y(onClose)
+export default function BalanceForm({ mode, summary, askMethod = false, onClose, onIncome }: BalanceFormProps) {
   const isExpensesOnly = useIsExpensesOnly()
   const [asking, setAsking] = useState(mode === 'add' && !isExpensesOnly)
+  const [method, setMethod] = useState<string | undefined>()
+  const [account, setAccount] = useState<string | undefined>()
   const { mutateAsync: create, isPending } = useCreateBalanceEntry()
   const today = toISODateString(new Date())
   const minDate = mode === 'add' ? summary?.setOn ?? null : null
@@ -64,6 +65,8 @@ export default function BalanceForm({ mode, summary, onClose, onIncome }: Balanc
         amount: round2(data.amount),
         entry_date: data.entry_date,
         note: data.note?.trim() || null,
+        // Left out otherwise: databases without 035 don't have these columns
+        ...(mode === 'add' && method ? { payment_method: method, account: account ?? null } : {}),
       })
       onClose()
     } catch {
@@ -72,109 +75,106 @@ export default function BalanceForm({ mode, summary, onClose, onIncome }: Balanc
   }
 
   return (
-    <ModalPortal>
-      <div className="balf-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-        <motion.div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="balf-title"
-          className="balf-panel"
-          variants={scaleIn}
-          initial="initial"
-          animate="animate"
-        >
-          <div className="balf-header">
-            <div>
-              <h2 id="balf-title" className="balf-title">{asking ? 'Is this new income?' : COPY[mode].title}</h2>
-              <p className="balf-sub">{asking ? 'So it is counted once, in the right place.' : COPY[mode].sub}</p>
-            </div>
-            <button type="button" aria-label="Close" className="balf-close" onClick={onClose}><X size={18} /></button>
+    <BalanceModal
+      title={asking ? 'Is this new income?' : COPY[mode].title}
+      sub={asking ? 'So it is counted once, in the right place.' : COPY[mode].sub}
+      onClose={onClose}
+    >
+      {asking ? (
+        <div className="balf-choices">
+          <button type="button" className="balf-choice" onClick={onIncome}>
+            <ArrowDownLeft size={18} />
+            <span>
+              <strong>Yes, new income</strong>
+              <small>Salary, a gift, a sale. Saved as income and added to your balance.</small>
+            </span>
+          </button>
+          <button type="button" className="balf-choice" onClick={() => setAsking(false)}>
+            <PiggyBank size={18} />
+            <span>
+              <strong>No, I already had it</strong>
+              <small>Savings or cash you had not counted yet. Only your balance changes.</small>
+            </span>
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit(onSubmit)} className="balf-form" noValidate>
+          <div className="balf-field">
+            <label className="balf-label" htmlFor="balf-amount">
+              {mode === 'add' ? 'Amount' : 'What you have now'} ({getActiveCurrencySymbol()})
+            </label>
+            <Controller
+              control={control}
+              name="amount"
+              render={({ field }) => (
+                <SmartAmountInput
+                  id="balf-amount"
+                  value={field.value}
+                  onChange={field.onChange}
+                  placeholder="0.00"
+                  className={cn('balf-input balf-amount', errors.amount && 'balf-input-error')}
+                  autoFocus
+                />
+              )}
+            />
+            {errors.amount && <p className="balf-error">{errors.amount.message}</p>}
+            {difference !== null && (
+              <p className="balf-hint">
+                {difference === 0
+                  ? 'Same as the app has. Nothing is missing.'
+                  : `${formatCurrency(Math.abs(difference))} ${difference > 0 ? 'more' : 'less'} than the ${formatCurrency(summary!.balance)} in the app.`}
+              </p>
+            )}
           </div>
 
-          {asking ? (
-            <div className="balf-choices">
-              <button type="button" className="balf-choice" onClick={onIncome}>
-                <ArrowDownLeft size={18} />
-                <span>
-                  <strong>Yes, new income</strong>
-                  <small>Salary, a gift, a sale. Saved as income and added to your balance.</small>
-                </span>
-              </button>
-              <button type="button" className="balf-choice" onClick={() => setAsking(false)}>
-                <PiggyBank size={18} />
-                <span>
-                  <strong>No, I already had it</strong>
-                  <small>Savings or cash you had not counted yet. Only your balance changes.</small>
-                </span>
-              </button>
+          {mode !== 'set' && (
+            <div className="balf-field">
+              <label className="balf-label" htmlFor="balf-date">{mode === 'start' ? 'Count from' : 'Date'}</label>
+              <input
+                id="balf-date"
+                {...register('entry_date')}
+                type="date"
+                max={today}
+                min={minDate ?? undefined}
+                className={cn('balf-input', errors.entry_date && 'balf-input-error')}
+              />
+              {errors.entry_date && <p className="balf-error">{errors.entry_date.message}</p>}
+              {mode === 'start' && <p className="balf-hint">Entries before this date do not change your balance.</p>}
             </div>
-          ) : (
-            <form onSubmit={handleSubmit(onSubmit)} className="balf-form" noValidate>
-              <div className="balf-field">
-                <label className="balf-label" htmlFor="balf-amount">
-                  {mode === 'add' ? 'Amount' : 'What you have now'} ({getActiveCurrencySymbol()})
-                </label>
-                <Controller
-                  control={control}
-                  name="amount"
-                  render={({ field }) => (
-                    <SmartAmountInput
-                      id="balf-amount"
-                      value={field.value}
-                      onChange={field.onChange}
-                      placeholder="0.00"
-                      className={cn('balf-input balf-amount', errors.amount && 'balf-input-error')}
-                      autoFocus
-                    />
-                  )}
-                />
-                {errors.amount && <p className="balf-error">{errors.amount.message}</p>}
-                {difference !== null && (
-                  <p className="balf-hint">
-                    {difference === 0
-                      ? 'Same as the app has. Nothing is missing.'
-                      : `${formatCurrency(Math.abs(difference))} ${difference > 0 ? 'more' : 'less'} than the ${formatCurrency(summary!.balance)} in the app.`}
-                  </p>
-                )}
-              </div>
-
-              {mode !== 'set' && (
-                <div className="balf-field">
-                  <label className="balf-label" htmlFor="balf-date">{mode === 'start' ? 'Count from' : 'Date'}</label>
-                  <input
-                    id="balf-date"
-                    {...register('entry_date')}
-                    type="date"
-                    max={today}
-                    min={minDate ?? undefined}
-                    className={cn('balf-input', errors.entry_date && 'balf-input-error')}
-                  />
-                  {errors.entry_date && <p className="balf-error">{errors.entry_date.message}</p>}
-                  {mode === 'start' && <p className="balf-hint">Entries before this date do not change your balance.</p>}
-                </div>
-              )}
-
-              <div className="balf-field">
-                <label className="balf-label" htmlFor="balf-note">Note <span className="balf-optional">(optional)</span></label>
-                <input
-                  id="balf-note"
-                  {...register('note')}
-                  className={cn('balf-input', errors.note && 'balf-input-error')}
-                  placeholder={mode === 'add' ? 'e.g. Savings from the drawer' : 'e.g. Counted cash and bKash'}
-                />
-                {errors.note && <p className="balf-error">{errors.note.message}</p>}
-              </div>
-
-              <div className="balf-actions">
-                <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
-                <motion.button type="submit" className="btn-primary balf-submit" disabled={isPending} whileTap={{ scale: 0.97 }}>
-                  {isPending ? <span className="balf-spinner" aria-label="Saving" /> : COPY[mode].submit}
-                </motion.button>
-              </div>
-            </form>
           )}
-        </motion.div>
-      </div>
-    </ModalPortal>
+
+          {mode === 'add' && askMethod && (
+            <div className="balf-field">
+              <PaymentMethodPicker
+                label="Where is it?"
+                direction="in"
+                method={method}
+                account={account}
+                onMethodChange={setMethod}
+                onAccountChange={setAccount}
+              />
+            </div>
+          )}
+
+          <div className="balf-field">
+            <label className="balf-label" htmlFor="balf-note">Note <span className="balf-optional">(optional)</span></label>
+            <input
+              id="balf-note"
+              {...register('note')}
+              className={cn('balf-input', errors.note && 'balf-input-error')}
+              placeholder={mode === 'add' ? 'e.g. Savings from the drawer' : 'e.g. Counted cash and bKash'}
+            />
+            {errors.note && <p className="balf-error">{errors.note.message}</p>}
+          </div>
+
+          <div className="balf-actions">
+            <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
+            <motion.button type="submit" className="btn-primary balf-submit" disabled={isPending} whileTap={{ scale: 0.97 }}>
+              {isPending ? <span className="balf-spinner" aria-label="Saving" /> : COPY[mode].submit}
+            </motion.button>
+          </div>
+        </form>
+      )}
+    </BalanceModal>
   )
 }

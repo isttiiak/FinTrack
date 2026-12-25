@@ -13,6 +13,8 @@ export type MoneyDirection = 'out' | 'in'
 export type BankMethod = 'Card' | 'Bank Transfer'
 export type SourceKind = 'cash' | 'wallet' | 'bank' | 'other'
 
+export const SOURCE_ICONS: Record<SourceKind, string> = { cash: '💵', wallet: '📱', bank: '🏦', other: '💳' }
+
 export interface PaymentSource {
   method?: string
   account?: string

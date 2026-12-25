@@ -145,7 +145,7 @@ src/
 └── styles/globals.css   ← CSS variables (design tokens), Tailwind v4 import
 
 supabase/
-├── migrations/          ← 001–034; the next free number is 035
+├── migrations/          ← 001–035; the next free number is 036
 ├── templates/           ← auth emails, pasted into the Supabase dashboard; links go to /reset-password and /confirm
 └── functions/notifications/index.ts   ← Deno Edge Function, driven by pg_cron
 ```
@@ -375,7 +375,17 @@ entry_date   date
 ```
 The total is never stored: `lib/balance.ts` starts at the latest 'set' and applies every later entry. On the same day
 `created_at` decides, so an undo must restore it. Household money comes from `get_my_household_cash()`, not from the
-personal copies (`shared_expense_id`, `settlement_id`).
+personal copies (`shared_expense_id`, `settlement_id`). `payment_method` and `account` (035) say where added money went.
+
+#### `balance_method_entries` (035)
+```sql
+id, user_id, amount, entry_date, note, created_at
+kind                            text   -- 'set' = what one method has now | 'move' = moved to another method
+payment_method, account         text   -- the method, or where the money left
+to_payment_method, to_account   text   -- 'move' only
+```
+These never change the total; a method nobody has 'set' is part of "Not assigned". Kept out of `balance_entries` because
+app versions from before 035 count every row there. A move's fee is a normal expense.
 
 #### `notifications` (024)
 In-app notifications (bell menu). Users can read their own and mark them read; rows are inserted

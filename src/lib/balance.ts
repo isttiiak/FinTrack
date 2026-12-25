@@ -1,6 +1,9 @@
 import { isCurrencyCompatible } from '@/lib/householdBridge'
+import { sourceKey, toPaymentOption } from '@/lib/paymentSource'
+import type { PaymentOption } from '@/lib/paymentSource'
+import { WALLET_PREFIX } from '@/lib/region'
 import { round2 } from '@/lib/utils'
-import type { BalanceEntry, BalanceSettings, HouseholdCash } from '@/types/balance.types'
+import type { BalanceEntry, BalanceMethodEntry, BalanceSettings, HouseholdCash } from '@/types/balance.types'
 import type { Transaction } from '@/types/expense.types'
 import type { Investment } from '@/types/investment.types'
 import type { PersonWithLedgers } from '@/types/ledger.types'
@@ -19,16 +22,19 @@ export interface Movement {
   amount: number      // signed: negative = money out
   source: MovementSource
   label: string
+  /** sourceKey()s this may belong to, best match first. Empty = not known. */
+  methods: string[]
 }
 
 export interface BalanceRow {
   key: string
   date: string
-  kind: 'start' | 'set' | 'add' | MovementSource
+  kind: 'start' | 'set' | 'add' | 'move' | MovementSource
   label: string
   change: number      // for 'set', the difference it corrected
   after: number
   entry?: BalanceEntry
+  move?: BalanceMethodEntry // money moved between methods; the total stays the same
 }
 
 export interface BalanceSummary {
@@ -48,6 +54,23 @@ export interface MovementSources {
   currency: string
 }
 
+type Paid = { payment_method?: string | null; account?: string | null }
+
+function methodsOf({ payment_method, account }: Paid): string[] {
+  const key = sourceKey({ method: payment_method ?? undefined, account: account ?? undefined })
+  return key ? [key] : []
+}
+
+// A household has its own list of plain names ("bKash", "Cash"), so a name can
+// be a wallet or a bank. "Bank Transfer" doesn't say which bank.
+function householdMethods(name: string | null | undefined): string[] {
+  const n = name?.trim().toLowerCase()
+  if (!n) return []
+  if (n === 'cash') return ['cash']
+  const wallet = WALLET_PREFIX.toLowerCase()
+  return [`wallet:${n.startsWith(wallet) ? n : wallet + n}`, `bank:${n}`]
+}
+
 export function buildMovements(sources: MovementSources, settings: BalanceSettings): Movement[] {
   const { transactions = [], persons = [], investments = [], household = [], currency } = sources
   const out: Movement[] = []
@@ -64,6 +87,7 @@ export function buildMovements(sources: MovementSources, settings: BalanceSettin
       amount: income ? t.amount : -t.amount,
       source: income ? 'income' : 'expense',
       label: t.description || t.category?.name || t.event?.name || (income ? 'Income' : 'Expense'),
+      methods: methodsOf(t),
     })
   }
 
@@ -79,6 +103,7 @@ export function buildMovements(sources: MovementSources, settings: BalanceSettin
       amount: h.amount,
       source: 'household',
       label: `${what} (${h.household_name})`,
+      methods: householdMethods(h.payment_method),
     })
   }
 
@@ -93,6 +118,7 @@ export function buildMovements(sources: MovementSources, settings: BalanceSettin
           amount: lent ? -l.total_amount : l.total_amount,
           source: 'ledger',
           label: lent ? `Lent to ${p.name}` : `Borrowed from ${p.name}`,
+          methods: methodsOf(l),
         })
       }
       for (const pay of p.payments) {
@@ -104,6 +130,7 @@ export function buildMovements(sources: MovementSources, settings: BalanceSettin
           amount: lent ? pay.amount : -pay.amount,
           source: 'ledger',
           label: lent ? `${p.name} paid you back` : `Paid back ${p.name}`,
+          methods: methodsOf(pay),
         })
       }
     }
@@ -120,6 +147,7 @@ export function buildMovements(sources: MovementSources, settings: BalanceSettin
           amount: -pay.amount,
           source: 'investment',
           label: `Invested in ${inv.name}`,
+          methods: methodsOf(pay),
         })
       }
       // Same stand-in as investmentCashflows(): with no installments logged,
@@ -132,6 +160,7 @@ export function buildMovements(sources: MovementSources, settings: BalanceSettin
           amount: -inv.committed_amount,
           source: 'investment',
           label: `Invested in ${inv.name}`,
+          methods: [],
         })
       }
       for (const r of inv.returns ?? []) {
@@ -142,6 +171,7 @@ export function buildMovements(sources: MovementSources, settings: BalanceSettin
           amount: r.amount,
           source: 'investment',
           label: `${r.return_type ?? 'Return'} from ${inv.name}`,
+          methods: methodsOf(r),
         })
       }
     }
@@ -150,13 +180,29 @@ export function buildMovements(sources: MovementSources, settings: BalanceSettin
   return out
 }
 
-type TimelineItem =
-  | { date: string; at: number; entry: BalanceEntry }
-  | { date: string; at: number; movement: Movement }
+interface TimelineItem {
+  date: string
+  at: number
+  entry?: BalanceEntry
+  movement?: Movement
+  method?: BalanceMethodEntry
+}
 
 const timeOf = (iso: string) => {
   const ms = Date.parse(iso)
   return Number.isNaN(ms) ? 0 : ms
+}
+
+// The user's own entries always count, whatever the date says: someone who
+// travels west can be a day "behind" an entry they just made
+function buildTimeline(entries: BalanceEntry[], movements: Movement[], methodEntries: BalanceMethodEntry[], today: string): TimelineItem[] {
+  return [
+    ...entries.map((entry): TimelineItem => ({ date: entry.entry_date, at: timeOf(entry.created_at), entry })),
+    ...methodEntries.map((method): TimelineItem => ({ date: method.entry_date, at: timeOf(method.created_at), method })),
+    ...movements
+      .filter((m) => m.date <= today)
+      .map((movement): TimelineItem => ({ date: movement.date, at: timeOf(movement.createdAt), movement })),
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at)
 }
 
 /**
@@ -169,14 +215,10 @@ const timeOf = (iso: string) => {
  *
  * Returns null until the user has set a balance.
  */
-export function computeBalance(entries: BalanceEntry[], movements: Movement[], today: string): BalanceSummary | null {
-  const timeline = ([
-    ...entries.map((entry) => ({ date: entry.entry_date, at: timeOf(entry.created_at), entry })),
-    ...movements
-      .filter((m) => m.date <= today)
-      .map((movement) => ({ date: movement.date, at: timeOf(movement.createdAt), movement })),
-  ] as TimelineItem[])
-    .sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at)
+export function computeBalance(
+  entries: BalanceEntry[], movements: Movement[], today: string, methodEntries: BalanceMethodEntry[] = [],
+): BalanceSummary | null {
+  const timeline = buildTimeline(entries, movements, methodEntries.filter((m) => m.kind === 'move'), today)
 
   let balance = 0
   let startedOn: string | null = null
@@ -185,8 +227,7 @@ export function computeBalance(entries: BalanceEntry[], movements: Movement[], t
   let moneyOut = 0
   const history: BalanceRow[] = []
 
-  for (const item of timeline) {
-    const entry = 'entry' in item ? item.entry : null
+  for (const { date, entry, movement, method } of timeline) {
     if (entry?.kind === 'set') {
       const first = startedOn === null
       const change = first ? entry.amount : round2(entry.amount - balance)
@@ -196,25 +237,27 @@ export function computeBalance(entries: BalanceEntry[], movements: Movement[], t
       moneyIn = 0
       moneyOut = 0
       history.push({
-        key: `set-${entry.id}`, date: item.date, kind: first ? 'start' : 'set', change, after: balance, entry,
+        key: `set-${entry.id}`, date, kind: first ? 'start' : 'set', change, after: balance, entry,
         label: entry.note || (first ? 'Starting balance' : 'Balance updated'),
       })
       continue
     }
     if (startedOn === null) continue
 
-    const change = entry ? entry.amount : (item as { movement: Movement }).movement.amount
+    if (method) {
+      history.push({ key: `move-${method.id}`, date, kind: 'move', label: moveLabel(method), change: 0, after: balance, move: method })
+      continue
+    }
+
+    const change = entry?.amount ?? movement!.amount
     balance = round2(balance + change)
     if (change >= 0) moneyIn = round2(moneyIn + change)
     else moneyOut = round2(moneyOut - change)
 
     if (entry) {
-      history.push({
-        key: `add-${entry.id}`, date: item.date, kind: 'add', label: entry.note || 'Money added', change, after: balance, entry,
-      })
+      history.push({ key: `add-${entry.id}`, date, kind: 'add', label: entry.note || 'Money added', change, after: balance, entry })
     } else {
-      const { key, source, label } = (item as { movement: Movement }).movement
-      history.push({ key, date: item.date, kind: source, label, change, after: balance })
+      history.push({ key: movement!.key, date, kind: movement!.source, label: movement!.label, change, after: balance })
     }
   }
 
@@ -226,4 +269,69 @@ export function computeBalance(entries: BalanceEntry[], movements: Movement[], t
 export function balanceStart(entries: BalanceEntry[]): string | null {
   const sets = entries.filter((e) => e.kind === 'set').map((e) => e.entry_date)
   return sets.length > 0 ? sets.sort()[0] : null
+}
+
+// ── Amounts per method ────────────────────────────────────────────────────
+
+const fromOf = (e: BalanceMethodEntry) => toPaymentOption({ method: e.payment_method, account: e.account ?? undefined })!
+const toOf = (e: BalanceMethodEntry) => toPaymentOption({ method: e.to_payment_method ?? undefined, account: e.to_account ?? undefined })
+
+export function moveLabel(e: BalanceMethodEntry): string {
+  return e.note || `${fromOf(e).label} to ${toOf(e)?.label ?? 'another method'}`
+}
+
+export interface MethodAmount {
+  option: PaymentOption
+  amount: number
+  setOn: string       // when the user last said what it has
+}
+
+export interface MethodSplit {
+  methods: MethodAmount[]
+  /** The part of the total no method accounts for. Below zero when the methods add up to more than the total. */
+  unassigned: number
+}
+
+/**
+ * What each method the user follows has now. Works like the total: the latest
+ * 'set' for a method, then every later entry paid from or received in it.
+ * Entries for a method that isn't followed only change the unassigned part.
+ */
+export function computeMethodSplit(
+  total: number, methodEntries: BalanceMethodEntry[], entries: BalanceEntry[], movements: Movement[], today: string,
+): MethodSplit {
+  const followed = new Set(methodEntries.filter((e) => e.kind === 'set').map((e) => fromOf(e).key))
+  const state = new Map<string, MethodAmount>()
+
+  // Nothing before its first 'set' counts for a method
+  const apply = (keys: string[], amount: number) => {
+    const method = state.get(keys.find((k) => followed.has(k)) ?? '')
+    if (method) method.amount = round2(method.amount + amount)
+  }
+
+  for (const { date, entry, movement, method } of buildTimeline(entries, movements, methodEntries, today)) {
+    if (method?.kind === 'set') {
+      const option = fromOf(method)
+      state.set(option.key, { option, amount: method.amount, setOn: date })
+    } else if (method) {
+      apply([fromOf(method).key], -method.amount)
+      const to = toOf(method)
+      if (to) apply([to.key], method.amount)
+    } else if (movement) {
+      apply(movement.methods, movement.amount)
+    } else if (entry?.kind === 'add') {
+      apply(methodsOf(entry), entry.amount)
+    }
+  }
+
+  const order = { cash: 0, wallet: 1, bank: 2, other: 3 }
+  const methods = [...state.values()].sort(
+    (a, b) => order[a.option.kind] - order[b.option.kind] || a.option.label.localeCompare(b.option.label),
+  )
+  return { methods, unassigned: round2(total - methods.reduce((s, m) => s + m.amount, 0)) }
+}
+
+/** The rows that make the app follow one method: removing them returns its money to the unassigned part. */
+export function methodSets(methodEntries: BalanceMethodEntry[], key: string): BalanceMethodEntry[] {
+  return methodEntries.filter((e) => e.kind === 'set' && fromOf(e).key === key)
 }
