@@ -9,7 +9,10 @@ import ToastContainer from '@/components/common/ToastContainer'
 import { useDemoStore } from '@/stores/demoStore'
 import { useConfirmStore } from '@/stores/confirmStore'
 import { useUIStore } from '@/stores/uiStore'
+import { useAuthStore } from '@/stores/authStore'
 import { setActiveCurrency } from '@/lib/utils'
+import type { UserProfile } from '@/types/database.types'
+import type { Transaction } from '@/types/expense.types'
 
 const mockNavigate = vi.fn()
 let mockEventId = 'ev1'
@@ -33,6 +36,22 @@ function renderPage(eventId: string) {
   )
 }
 
+type User = ReturnType<typeof userEvent.setup>
+
+async function openTab(user: User, name: RegExp) {
+  await user.click(await screen.findByRole('tab', { name }))
+}
+
+async function pickSetting(user: User, name: string) {
+  await user.click(await screen.findByRole('button', { name: 'Event settings' }))
+  await user.click(await screen.findByRole('menuitem', { name }))
+}
+
+function addTxn(fields: Partial<Transaction>) {
+  const base = useDemoStore.getState().transactions.find((t) => t.id === 't12')!
+  useDemoStore.setState((s) => ({ transactions: [...s.transactions, { ...base, ...fields } as typeof base] }))
+}
+
 describe('EventDetailPage', () => {
   beforeEach(() => {
     mockNavigate.mockReset()
@@ -43,6 +62,7 @@ describe('EventDetailPage', () => {
   })
 
   afterEach(() => {
+    useAuthStore.setState({ profile: null })
     useDemoStore.getState().exitDemo()
     useUIStore.setState({ toasts: [] })
     useConfirmStore.setState({ open: false, step: 1, config: null, _resolve: null })
@@ -54,12 +74,12 @@ describe('EventDetailPage', () => {
     expect(screen.queryByText(/Couldn't load this event/i)).not.toBeInTheDocument()
   })
 
-  it('displays Completed instead of Ongoing in the Timeline KPI for a completed open-ended event', async () => {
+  it('shows Completed instead of a day count for a past event without an end date', async () => {
     useDemoStore.getState().updateEvent('ev1', { status: 'completed', end_date: null })
     renderPage('ev1')
 
     expect(await screen.findByText("Cox's Bazar Trip")).toBeInTheDocument()
-    expect(screen.getByText('Completed')).toBeInTheDocument()
+    expect(await screen.findByText('Completed')).toBeInTheDocument()
     expect(screen.queryByText('Ongoing')).not.toBeInTheDocument()
   })
 
@@ -68,6 +88,7 @@ describe('EventDetailPage', () => {
     renderPage('ev1')
 
     expect(await screen.findByText("Cox's Bazar Trip")).toBeInTheDocument()
+    await pickSetting(user, 'Manage categories')
     await user.click(await screen.findByRole('button', { name: 'Delete Hotel' }))
 
     expect(await screen.findByText('Delete event category?')).toBeInTheDocument()
@@ -110,13 +131,14 @@ describe('EventDetailPage', () => {
     renderPage('ev1')
     expect(await screen.findByText("Cox's Bazar Trip")).toBeInTheDocument()
 
+    await pickSetting(user, 'Manage categories')
     // Promoting a duplicate name shows an error and leaves the category event-scoped
-    await user.click(await screen.findByRole('button', { name: 'Promote food to main categories' }))
+    await user.click(await screen.findByRole('button', { name: 'Move food to main categories' }))
     expect(await screen.findByText('Main category "food" already exists')).toBeInTheDocument()
     expect(useDemoStore.getState().categories.find((c) => c.id === 'evc-dup')?.event_id).toBe('ev1')
 
     // Promoting an Income event category places it in main_group 'Income'
-    await user.click(screen.getByRole('button', { name: 'Promote Trip Refund to main categories' }))
+    await user.click(screen.getByRole('button', { name: 'Move Trip Refund to main categories' }))
     await waitFor(() => {
       const promoted = useDemoStore.getState().categories.find((c) => c.id === 'evc-inc')
       expect(promoted?.event_id).toBeNull()
@@ -124,10 +146,10 @@ describe('EventDetailPage', () => {
     })
   })
 
-  it('shows budget threshold warning banner at 80%+ and exceeded banner over 100%', async () => {
+  it('warns at 80% of the budget and says by how much it is exceeded', async () => {
     useDemoStore.getState().updateEvent('ev1', { budget: 9000 })
     const { unmount } = renderPage('ev1')
-    expect(await screen.findByText(/Approaching budget/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Close to the budget/i)).toBeInTheDocument()
     unmount()
 
     useDemoStore.getState().updateEvent('ev1', { budget: 5000 })
@@ -140,7 +162,7 @@ describe('EventDetailPage', () => {
     renderPage('ev1')
 
     expect(await screen.findByText("Cox's Bazar Trip")).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Mark Past' }))
+    await pickSetting(user, 'Mark as past')
 
     const dialog = await screen.findByRole('dialog', { name: 'Mark event as past' })
     expect(dialog).toBeInTheDocument()
@@ -159,18 +181,17 @@ describe('EventDetailPage', () => {
     })
   })
 
-  it('filters event transactions by search query and category chips', async () => {
+  it('opens a category from the overview and searches the transactions', async () => {
     const user = userEvent.setup()
     renderPage('ev1')
 
-    expect(await screen.findByText('Sea view hotel room')).toBeInTheDocument()
-    expect(screen.getByText('Seafood dinner by beach')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Hotel' }))
+    await user.click(await screen.findByTitle('See Hotel transactions'))
+    expect(screen.getByRole('tab', { name: /Transactions/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('1 of 3 transactions · ৳4,200 spent')).toBeInTheDocument()
     expect(screen.getByText('Sea view hotel room')).toBeInTheDocument()
     expect(screen.queryByText('Seafood dinner by beach')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'All categories' }))
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
     await user.click(screen.getByRole('button', { name: /Search/i }))
     await user.type(await screen.findByPlaceholderText('Search transactions…'), 'snacks')
     expect(screen.getByText('Beach snacks & water')).toBeInTheDocument()
@@ -182,6 +203,7 @@ describe('EventDetailPage', () => {
     renderPage('ev1')
 
     expect(await screen.findByText("Cox's Bazar Trip")).toBeInTheDocument()
+    await openTab(user, /Transactions/)
     await user.click(screen.getByRole('button', { name: /Link existing/i }))
     const linkDialog = await screen.findByRole('dialog', { name: 'Link existing transactions' })
     expect(linkDialog).toBeInTheDocument()
@@ -196,12 +218,67 @@ describe('EventDetailPage', () => {
     })
 
     // Duplicate event copies its event-scoped categories
-    await user.click(screen.getByRole('button', { name: 'Duplicate' }))
+    await pickSetting(user, 'Duplicate')
     await waitFor(() => {
       const copy = useDemoStore.getState().events.find((e) => e.name === "Cox's Bazar Trip (Copy)")
       expect(copy).toBeDefined()
       const copyCats = useDemoStore.getState().categories.filter((c) => c.event_id === copy!.id)
       expect(copyCats.map((c) => c.name).sort()).toEqual(['Boat & Sightseeing', 'Hotel'])
     })
+  })
+
+  it('takes contributions off the cost, not off the budget', async () => {
+    const user = userEvent.setup()
+    addTxn({ id: 'in1', type: 'Income', amount: 2500, category_id: null, category: null, description: 'Rahim paid their share' })
+    renderPage('ev1')
+
+    expect(await screen.findByText('Your cost is ৳5,000')).toBeInTheDocument()
+    expect(screen.getByText('50% used')).toBeInTheDocument()
+
+    await openTab(user, /Contributions/)
+    expect(screen.getByText('Rahim paid their share')).toBeInTheDocument()
+    expect(screen.getByText('Your cost')).toBeInTheDocument()
+    expect(screen.queryByText('Sea view hotel room')).not.toBeInTheDocument()
+  })
+
+  it('hides contributions when only expenses are tracked, unless there are some', async () => {
+    useAuthStore.setState({ profile: { transaction_mode: 'expenses_only' } as UserProfile })
+    const { unmount } = renderPage('ev1')
+    expect(await screen.findByRole('tab', { name: /Insights/ })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Contributions/ })).not.toBeInTheDocument()
+    unmount()
+
+    addTxn({ id: 'in1', type: 'Income', amount: 2500, category_id: null, category: null })
+    renderPage('ev1')
+    expect(await screen.findByRole('tab', { name: /Contributions/ })).toBeInTheDocument()
+  })
+
+  it('points out an event that has ended but is still ongoing, and closes it', async () => {
+    const user = userEvent.setup()
+    useDemoStore.getState().updateEvent('ev1', { start_date: '2026-01-10', end_date: '2026-01-12' })
+    renderPage('ev1')
+
+    expect(await screen.findByText(/still marked as ongoing/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Mark as past' }))
+    await waitFor(() => {
+      expect(useDemoStore.getState().events.find((e) => e.id === 'ev1')).toMatchObject({
+        status: 'completed', end_date: '2026-01-12',
+      })
+    })
+  })
+
+  it('keeps the event when deleting is cancelled, and leaves the page once it is deleted', async () => {
+    const user = userEvent.setup()
+    renderPage('ev1')
+    await pickSetting(user, 'Delete event')
+    expect(await screen.findByText('Delete event?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Cancel/i }))
+    expect(useDemoStore.getState().events.some((e) => e.id === 'ev1')).toBe(true)
+
+    await pickSetting(user, 'Delete event')
+    await user.click(await screen.findByRole('button', { name: /Delete →/i }))
+    await user.click(await screen.findByRole('button', { name: /Yes, permanently delete/i }))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/events' }))
+    expect(useDemoStore.getState().transactions.find((t) => t.id === 't11')?.event_id).toBeNull()
   })
 })

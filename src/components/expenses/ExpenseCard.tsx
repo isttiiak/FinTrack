@@ -18,6 +18,8 @@ interface ExpenseCardProps {
   onRepeat?: (txn: Transaction) => void
   /** Set while choosing several entries: the card toggles instead of showing actions */
   selection?: { selected: boolean; onToggle: (id: string) => void }
+  /** On the event's own page, where naming the event again says nothing */
+  insideEvent?: boolean
 }
 
 const CATEGORY_ICON_MAP: Record<string, string> = {
@@ -29,7 +31,7 @@ const CATEGORY_ICON_MAP: Record<string, string> = {
   Salary: '💰', Savings: '🏦', Business: '💼', 'Gift Received': '🎀',
 }
 
-export default function ExpenseCard({ txn, onEdit, activeEvents, onRepeat, selection }: ExpenseCardProps) {
+export default function ExpenseCard({ txn, onEdit, activeEvents, onRepeat, selection, insideEvent = false }: ExpenseCardProps) {
   const navigate = useNavigate()
   const [showActions, setShowActions] = useState(false)
   const [eventMenuOpen, setEventMenuOpen] = useState(false)
@@ -38,7 +40,8 @@ export default function ExpenseCard({ txn, onEdit, activeEvents, onRepeat, selec
   const { mutate: updateExpense, isPending: assigningEvent } = useUpdateExpense()
 
   const isQuickEventTxn = !txn.category && Boolean(txn.event)
-  const catName = txn.category?.name ?? txn.event?.name ?? 'Uncategorised'
+  const catName = txn.category?.name
+    ?? (insideEvent ? (txn.type === 'Income' ? 'Contribution' : 'General') : txn.event?.name ?? 'Uncategorised')
   const icon = CATEGORY_ICON_MAP[catName] ?? '📌'
   const isIncome = txn.type === 'Income'
   const canAssignEvent = !txn.event_id && Boolean(activeEvents && activeEvents.length > 0)
@@ -107,12 +110,12 @@ export default function ExpenseCard({ txn, onEdit, activeEvents, onRepeat, selec
         {txn.description && (
           <div className="expense-card-desc">{txn.description}</div>
         )}
-        {(txn.payment_method || txn.event || txn.receipt_path) && (
+        {(txn.payment_method || (txn.event && !insideEvent) || txn.receipt_path) && (
           <div className="expense-card-chips">
             {txn.payment_method && (
               <span className="expense-card-method-chip">{formatPaymentMethod(txn.payment_method)}</span>
             )}
-            {txn.event && (
+            {txn.event && !insideEvent && (
               <button
                 type="button"
                 className="expense-card-event-chip"

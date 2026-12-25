@@ -64,7 +64,7 @@ test('demo-mode end-to-end smoke suite', async ({ page }) => {
   await page.locator('.ongoing-event-link', { hasText: "Cox's Bazar Trip" }).click()
   await expect(page).toHaveURL(/\/events\/ev1$/)
   await expect(page.getByRole('heading', { name: "Cox's Bazar Trip" })).toBeVisible()
-  await expect(page.locator('.edp-kpi-label', { hasText: 'Total Spent' })).toBeVisible()
+  await expect(page.locator('.edp-label', { hasText: 'Total spent' })).toBeVisible()
 
   await page.getByRole('button', { name: /Add expense/i }).click()
   const eventTxnDialog = page.getByRole('dialog', { name: 'Add transaction' })
@@ -74,7 +74,16 @@ test('demo-mode end-to-end smoke suite', async ({ page }) => {
   await eventTxnDialog.getByRole('button', { name: 'Save' }).click()
   await expect(eventTxnDialog).toBeHidden()
 
+  await page.getByRole('tab', { name: /Transactions/ }).click()
   await expect(page.locator('.expense-card', { hasText: 'E2E Beach Kayaking' })).toBeVisible()
+
+  // The settings menu hands the focus to the dialog it opens
+  await page.getByRole('button', { name: 'Event settings' }).click()
+  await page.getByRole('menuitem', { name: 'Edit details' }).click()
+  const editDialog = page.getByRole('dialog', { name: 'Edit event' })
+  await expect(editDialog.getByPlaceholder('e.g. Beach trip, wedding')).toBeFocused()
+  await editDialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(editDialog).toBeHidden()
 
   // 5. Household shared expense
   await mainNav.getByRole('link', { name: 'Household' }).click()

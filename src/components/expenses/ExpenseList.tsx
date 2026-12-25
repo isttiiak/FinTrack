@@ -17,10 +17,11 @@ interface ExpenseListProps {
   /** Ids chosen for a bulk edit; null when not selecting */
   selectedIds?: ReadonlySet<string> | null
   onToggleSelect?: (id: string) => void
+  insideEvent?: boolean
 }
 
 export default function ExpenseList({
-  transactions, onEdit, sort = 'newest', activeEvents, onRepeat, selectedIds, onToggleSelect,
+  transactions, onEdit, sort = 'newest', activeEvents, onRepeat, selectedIds, onToggleSelect, insideEvent,
 }: ExpenseListProps) {
   const renderCard = (txn: Transaction) => (
     <ExpenseCard
@@ -29,6 +30,7 @@ export default function ExpenseList({
       onEdit={onEdit}
       activeEvents={activeEvents}
       onRepeat={onRepeat}
+      insideEvent={insideEvent}
       selection={selectedIds && onToggleSelect ? { selected: selectedIds.has(txn.id), onToggle: onToggleSelect } : undefined}
     />
   )
