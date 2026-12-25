@@ -110,7 +110,7 @@ export default function GoalsCard({ goals, free }: GoalsCardProps) {
                 <button
                   type="button"
                   className="btn-ghost"
-                  aria-label={`Add or take out, ${g.goal.name}`}
+                  aria-label={`${g.saved > 0 ? 'Add or take out' : 'Set money aside'}, ${g.goal.name}`}
                   onClick={() => setDialog({ kind: 'amount', id: g.goal.id })}
                 >
                   {g.saved > 0 ? 'Add or take out' : 'Set money aside'}
@@ -166,7 +166,7 @@ export default function GoalsCard({ goals, free }: GoalsCardProps) {
       {dialog?.kind === 'finish' && current && (
         <BalanceModal
           title={`Finish ${current.goal.name}?`}
-          sub={current.saved > 0 ? `The ${formatCurrency(current.saved)} is no longer set aside.` : 'Nothing is set aside for it.'}
+          sub={current.saved > 0 ? `The ${formatCurrency(current.saved)} will no longer be set aside.` : 'Nothing is set aside for it.'}
           onClose={close}
         >
           <div className="balf-choices">

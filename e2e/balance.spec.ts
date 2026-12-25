@@ -184,7 +184,7 @@ test('a goal sets money aside without changing the total, until it is bought', a
   await expect(page.getByText('৳4,000 to go')).toBeVisible()
   expect(server.goals).toMatchObject([{ name: 'Phone', target_amount: 4000, deadline: null, user_id: user.id }])
 
-  await page.getByRole('button', { name: 'Add or take out, Phone' }).click()
+  await page.getByRole('button', { name: 'Set money aside, Phone' }).click()
   await page.getByLabel(/^Amount/).fill('4000')
   await expect(page.getByText('Free to spend after this: ৳6,000.')).toBeVisible()
   await page.getByRole('button', { name: 'Set aside', exact: true }).click()
@@ -198,6 +198,7 @@ test('a goal sets money aside without changing the total, until it is bought', a
   await page.getByLabel(/^Amount/).fill('4000.01')
   await page.locator('.balf-submit').click()
   await expect(page.getByText('This goal holds ৳4,000')).toBeVisible()
+  await expect(page.getByText('Free to spend after this')).toBeHidden()
   await page.getByRole('button', { name: 'Cancel' }).click()
 
   await page.getByRole('button', { name: 'Finish' }).click()

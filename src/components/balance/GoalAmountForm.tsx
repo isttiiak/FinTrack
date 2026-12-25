@@ -23,7 +23,7 @@ export default function GoalAmountForm({ progress, free, onClose }: GoalAmountFo
   const [error, setError] = useState<string>()
   const { mutateAsync: add, isPending } = useAddToGoal()
 
-  const freeAfter = free === null || !amount || amount < 0 ? null : round2(free + (out ? amount : -amount))
+  const freeAfter = free === null || !amount || amount < 0 || (out && amount > saved) ? null : round2(free + (out ? amount : -amount))
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
