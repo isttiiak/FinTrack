@@ -136,7 +136,8 @@ export function computeEventSummary(event: FinEvent, transactions: Transaction[]
 
   const budgetNum = event.budget != null ? Number(event.budget) : null
   const hasBudget = budgetNum != null && Number.isFinite(budgetNum) && budgetNum > 0
-  const budgetUsedPct = hasBudget ? (totalSpent / budgetNum) * 100 : null
+  // Rounded so 80% and 100% are met exactly, not missed by a float error
+  const budgetUsedPct = hasBudget ? Math.round((totalSpent / budgetNum) * 1e6) / 1e4 : null
   const budgetRemaining = hasBudget ? round2(budgetNum - totalSpent) : null
   const isOverBudget = hasBudget && totalSpent > budgetNum
 
@@ -230,14 +231,36 @@ export interface EventMethodSlice {
   pct: number
 }
 
+/** upcoming = not started, overdue = the end date has passed but it is still marked ongoing */
+export type EventPhase = 'upcoming' | 'running' | 'overdue' | 'finished'
+
 export interface EventBurnMetrics {
+  phase: EventPhase
   dailyPoints: EventDailyPoint[]
   methodBreakdown: EventMethodSlice[]
+  /** Days of the event so far; 0 before it starts */
   elapsedDays: number
+  /** Paid before the start date, such as tickets and hotel bookings */
+  spentBefore: number
+  spentDuring: number
+  /** Dated after the event ended, or later than today while it is running */
+  spentAfter: number
+  /** Spending on event days only, so an early booking doesn't inflate it */
   avgPerDay: number
+  /** Event days left after today, or the whole event if it hasn't started */
   remainingDays: number | null
   projectedTotal: number | null
   safeDailyBudget: number | null
+}
+
+export function getEventPhase(
+  event: Pick<FinEvent, 'start_date' | 'end_date' | 'status'>,
+  todayIso: string,
+): EventPhase {
+  if (event.status === 'completed') return 'finished'
+  if (todayIso < event.start_date) return 'upcoming'
+  if (event.end_date && todayIso > event.end_date) return 'overdue'
+  return 'running'
 }
 
 export function computeEventBurnMetrics(
@@ -277,53 +300,160 @@ export function computeEventBurnMetrics(
     }))
     .sort((a, b) => b.amount - a.amount)
 
-  let elapsedDays: number
-  if (event.status === 'completed' && event.end_date && event.end_date >= event.start_date) {
-    elapsedDays = utcDayNumber(event.end_date) - utcDayNumber(event.start_date) + 1
-  } else if (todayIso < event.start_date) {
-    elapsedDays = Math.max(1, dailyPoints.length)
+  const phase = getEventPhase(event, todayIso)
+  const start = event.start_date
+  const end = event.end_date && event.end_date >= start ? event.end_date : null
+  const lastSpendDate = dailyPoints.at(-1)?.date ?? null
+
+  // The last event day that counts so far
+  let windowEnd: string | null
+  if (phase === 'upcoming') {
+    windowEnd = null
+  } else if (phase === 'running') {
+    windowEnd = todayIso
+  } else if (end) {
+    // An event closed early stops at today, not at its planned end
+    windowEnd = todayIso >= start && todayIso < end ? todayIso : end
   } else {
-    const capDate = event.end_date && todayIso > event.end_date ? event.end_date : todayIso
-    elapsedDays = Math.max(1, utcDayNumber(capDate) - utcDayNumber(event.start_date) + 1)
+    // Closed without an end date: stop at the last expense, or the average would keep falling every day
+    windowEnd = lastSpendDate && lastSpendDate > start ? lastSpendDate : start
   }
 
-  const avgPerDay = totalSpent > 0 ? round2(totalSpent / elapsedDays) : 0
+  let spentBefore = 0
+  let spentDuring = 0
+  let spentAfter = 0
+  for (const p of dailyPoints) {
+    if (p.date < start) spentBefore = round2(spentBefore + p.amount)
+    else if (windowEnd && p.date <= windowEnd) spentDuring = round2(spentDuring + p.amount)
+    else spentAfter = round2(spentAfter + p.amount)
+  }
 
-  const remainingDays =
-    event.status === 'active' && event.end_date && event.end_date >= todayIso
-      ? Math.max(0, utcDayNumber(event.end_date) - utcDayNumber(todayIso))
-      : null
+  const elapsedDays = windowEnd ? utcDayNumber(windowEnd) - utcDayNumber(start) + 1 : 0
+  const avgPerDay = elapsedDays > 0 ? round2(spentDuring / elapsedDays) : 0
 
+  let remainingDays: number | null = null
+  if (end && phase === 'upcoming') remainingDays = utcDayNumber(end) - utcDayNumber(start) + 1
+  else if (end && phase === 'running') remainingDays = utcDayNumber(end) - utcDayNumber(todayIso)
+
+  // What is already spent, plus today's pace for the days left. Expenses already
+  // entered for those days are part of that pace, not on top of it.
   const projectedTotal =
-    event.status === 'active' &&
-    event.end_date &&
-    event.end_date >= event.start_date &&
-    totalSpent > 0
-      ? round2(avgPerDay * (utcDayNumber(event.end_date) - utcDayNumber(event.start_date) + 1))
+    phase === 'running' && remainingDays != null && remainingDays > 0 && spentDuring > 0
+      ? round2(spentBefore + spentDuring + Math.max(spentAfter, (spentDuring / elapsedDays) * remainingDays))
       : null
 
   const budgetNum = event.budget != null ? Number(event.budget) : null
   const hasBudget = budgetNum != null && Number.isFinite(budgetNum) && budgetNum > 0
   const budgetRemaining = hasBudget ? round2(budgetNum - totalSpent) : null
   const safeDailyBudget =
-    event.status === 'active' &&
-    hasBudget &&
-    budgetRemaining != null &&
-    budgetRemaining > 0 &&
-    remainingDays != null &&
-    remainingDays > 0
+    budgetRemaining != null && budgetRemaining > 0 && remainingDays != null && remainingDays > 0
       ? round2(budgetRemaining / remainingDays)
       : null
 
   return {
+    phase,
     dailyPoints,
     methodBreakdown,
     elapsedDays,
+    spentBefore,
+    spentDuring,
+    spentAfter,
     avgPerDay,
     remainingDays,
     projectedTotal,
     safeDailyBudget,
   }
+}
+
+export interface EventTimelineText {
+  value: string
+  detail: string
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** Where the event is in time, in words: "Day 3 of 5", "In 4 days", "Completed" */
+export function describeEventTimeline(
+  event: Pick<FinEvent, 'start_date' | 'end_date' | 'status'>,
+  todayIso: string,
+): EventTimelineText {
+  const start = utcDayNumber(event.start_date)
+  const end = event.end_date && event.end_date >= event.start_date ? utcDayNumber(event.end_date) : null
+  const today = utcDayNumber(todayIso)
+  const length = end != null ? end - start + 1 : null
+
+  switch (getEventPhase(event, todayIso)) {
+    case 'upcoming':
+      return {
+        value: start - today === 1 ? 'Tomorrow' : `In ${start - today} days`,
+        detail: length != null ? `Lasts ${plural(length, 'day')}` : 'No end date set',
+      }
+    case 'running': {
+      const day = today - start + 1
+      if (end == null || length == null) return { value: `Day ${day}`, detail: 'No end date set' }
+      return {
+        value: `Day ${day} of ${length}`,
+        detail: end === today ? 'Last day' : `${plural(end - today, 'day')} left after today`,
+      }
+    }
+    case 'overdue':
+      return { value: plural(length ?? 1, 'day'), detail: `Ended ${plural(today - (end ?? today), 'day')} ago` }
+    case 'finished':
+      return length != null
+        ? { value: plural(length, 'day'), detail: 'Finished' }
+        : { value: 'Completed', detail: 'No end date set' }
+  }
+}
+
+export interface EventSpendSeries {
+  unit: 'day' | 'week' | 'month'
+  points: EventDailyPoint[]
+}
+
+/**
+ * Spending over time with the empty days, weeks or months kept in, so a gap
+ * looks like a gap. Longer events are grouped so the bars stay readable.
+ */
+export function buildEventSpendSeries(dailyPoints: EventDailyPoint[]): EventSpendSeries {
+  if (dailyPoints.length === 0) return { unit: 'day', points: [] }
+  const first = utcDayNumber(dailyPoints[0].date)
+  const last = utcDayNumber(dailyPoints[dailyPoints.length - 1].date)
+  const span = last - first + 1
+
+  if (span > 182) {
+    const totals = new Map<string, number>()
+    for (const p of dailyPoints) {
+      const key = p.date.slice(0, 7)
+      totals.set(key, round2((totals.get(key) ?? 0) + p.amount))
+    }
+    const points: EventDailyPoint[] = []
+    let [y, m] = dailyPoints[0].date.split('-').map(Number)
+    const lastKey = dailyPoints[dailyPoints.length - 1].date.slice(0, 7)
+    for (;;) {
+      const key = `${y}-${String(m).padStart(2, '0')}`
+      points.push({
+        date: `${key}-01`,
+        label: `${formatDateShort(`${key}-01`).slice(3)} ${String(y).slice(2)}`,
+        amount: totals.get(key) ?? 0,
+      })
+      if (key >= lastKey) break
+      m += 1
+      if (m > 12) { m = 1; y += 1 }
+    }
+    return { unit: 'month', points }
+  }
+
+  const step = span > 31 ? 7 : 1
+  const totals = new Map<number, number>()
+  for (const p of dailyPoints) {
+    const slot = Math.floor((utcDayNumber(p.date) - first) / step)
+    totals.set(slot, round2((totals.get(slot) ?? 0) + p.amount))
+  }
+  const points = Array.from({ length: Math.ceil(span / step) }, (_, slot) => {
+    const date = new Date((first + slot * step) * 86400000).toISOString().slice(0, 10)
+    return { date, label: formatDateShort(date), amount: totals.get(slot) ?? 0 }
+  })
+  return { unit: step === 7 ? 'week' : 'day', points }
 }
 
 export type EventSort = 'newest' | 'highest_spend' | 'budget_pct'
@@ -367,4 +497,10 @@ export function getEventBudgetAlertLevel(
   if (summary.isOverBudget || summary.budgetUsedPct >= 100) return 'exceeded'
   if (summary.budgetUsedPct >= 80) return 'warning'
   return 'ok'
+}
+
+/** Never shows 100% before the budget is used up, or while it is overspent */
+export function formatBudgetPct(summary: Pick<EventSummary, 'budgetUsedPct' | 'isOverBudget'>): string {
+  const pct = summary.budgetUsedPct ?? 0
+  return `${summary.isOverBudget ? Math.ceil(pct) : Math.floor(pct)}%`
 }

@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { FinEvent } from '@/types/event.types'
 import type { Category, Transaction } from '@/types/expense.types'
 import {
+  buildEventSpendSeries,
   computeEventBurnMetrics,
   computeEventSummary,
   defaultEventTxnDate,
+  describeEventTimeline,
   EVENT_COLORS,
+  formatBudgetPct,
   formatEventDateRange,
   getEventBudgetAlertLevel,
   pickNextEventCategoryColor,
@@ -304,5 +307,118 @@ describe('sortEventList / getEventBudgetAlertLevel', () => {
     expect(getEventBudgetAlertLevel({ budgetUsedPct: 80, isOverBudget: false })).toBe('warning')
     expect(getEventBudgetAlertLevel({ budgetUsedPct: 100, isOverBudget: false })).toBe('exceeded')
     expect(getEventBudgetAlertLevel({ budgetUsedPct: 120, isOverBudget: true })).toBe('exceeded')
+  })
+})
+
+describe('computeEventBurnMetrics around the event dates', () => {
+  const trip: FinEvent = {
+    ...baseEvent, start_date: '2026-12-10', end_date: '2026-12-14', budget: 20000, status: 'active',
+  }
+  const spend = (txn_date: string, amount: number) =>
+    makeTxn({ id: `${txn_date}-${amount}`, event_id: trip.id, txn_date, amount })
+
+  it('counts an early booking once instead of repeating it every day', () => {
+    const burn = computeEventBurnMetrics(trip, [spend('2026-11-20', 10000), spend('2026-12-10', 1000)], '2026-12-10')
+    expect(burn.spentBefore).toBe(10000)
+    expect(burn.avgPerDay).toBe(1000)
+    // 10,000 booked + 1,000 a day for 5 days
+    expect(burn.projectedTotal).toBe(15000)
+  })
+
+  it('has no pace before the event starts, and spreads the budget over the event days only', () => {
+    const burn = computeEventBurnMetrics(trip, [spend('2026-11-20', 10000)], '2026-12-01')
+    expect(burn).toMatchObject({
+      phase: 'upcoming', elapsedDays: 0, avgPerDay: 0, projectedTotal: null, remainingDays: 5, safeDailyBudget: 2000,
+    })
+  })
+
+  it('does not count an expense dated later twice in the projection', () => {
+    const txns = [spend('2026-12-10', 1000), spend('2026-12-14', 500)]
+    const burn = computeEventBurnMetrics(trip, txns, '2026-12-10')
+    expect(burn.spentAfter).toBe(500)
+    expect(burn.projectedTotal).toBe(5000)
+    const bigLater = computeEventBurnMetrics(trip, [spend('2026-12-10', 1000), spend('2026-12-14', 9000)], '2026-12-10')
+    expect(bigLater.projectedTotal).toBe(10000)
+  })
+
+  it('keeps the average of a finished event the same as time passes', () => {
+    const open: FinEvent = { ...trip, end_date: null, status: 'completed' }
+    const txns = [spend('2026-12-10', 1000), spend('2026-12-13', 3000)]
+    const soon = computeEventBurnMetrics(open, txns, '2026-12-14')
+    const later = computeEventBurnMetrics(open, txns, '2027-06-01')
+    expect(soon.avgPerDay).toBe(1000)
+    expect(later).toEqual(soon)
+  })
+
+  it('separates bills paid after the event ended', () => {
+    const burn = computeEventBurnMetrics(
+      { ...trip, status: 'completed' }, [spend('2026-12-11', 5000), spend('2026-12-20', 700)], '2026-12-26',
+    )
+    expect(burn).toMatchObject({ elapsedDays: 5, avgPerDay: 1000, spentAfter: 700, projectedTotal: null, safeDailyBudget: null })
+  })
+
+  it('stops the pace at the end date when an event is still marked ongoing', () => {
+    const burn = computeEventBurnMetrics(trip, [spend('2026-12-11', 5000)], '2026-12-26')
+    expect(burn).toMatchObject({ phase: 'overdue', elapsedDays: 5, remainingDays: null, projectedTotal: null })
+  })
+})
+
+describe('describeEventTimeline', () => {
+  const dates = { start_date: '2026-12-10', end_date: '2026-12-14', status: 'active' as const }
+
+  it.each([
+    [dates, '2026-12-01', 'In 9 days', 'Lasts 5 days'],
+    [dates, '2026-12-09', 'Tomorrow', 'Lasts 5 days'],
+    [dates, '2026-12-12', 'Day 3 of 5', '2 days left after today'],
+    [dates, '2026-12-14', 'Day 5 of 5', 'Last day'],
+    [dates, '2026-12-15', '5 days', 'Ended 1 day ago'],
+    [{ ...dates, end_date: null }, '2026-12-12', 'Day 3', 'No end date set'],
+    [{ ...dates, status: 'completed' as const }, '2026-12-26', '5 days', 'Finished'],
+    [{ ...dates, end_date: null, status: 'completed' as const }, '2026-12-26', 'Completed', 'No end date set'],
+  ])('describes %o on %s', (event, today, value, detail) => {
+    expect(describeEventTimeline(event, today)).toEqual({ value, detail })
+  })
+})
+
+describe('buildEventSpendSeries', () => {
+  const point = (date: string, amount: number) => ({ date, label: '', amount })
+  const total = (points: Array<{ amount: number }>) => points.reduce((sum, p) => sum + p.amount, 0)
+
+  it('keeps days without spending', () => {
+    const series = buildEventSpendSeries([point('2026-11-29', 100), point('2026-12-02', 50)])
+    expect(series.unit).toBe('day')
+    expect(series.points.map((p) => [p.date, p.amount])).toEqual([
+      ['2026-11-29', 100], ['2026-11-30', 0], ['2026-12-01', 0], ['2026-12-02', 50],
+    ])
+  })
+
+  it('groups longer events by week, then by month, without losing money', () => {
+    const weeks = buildEventSpendSeries([point('2026-10-01', 100), point('2026-10-07', 20), point('2026-11-15', 50)])
+    expect(weeks.unit).toBe('week')
+    expect(weeks.points[0].amount).toBe(120)
+    expect(total(weeks.points)).toBe(170)
+
+    const months = buildEventSpendSeries([point('2026-11-15', 100), point('2027-07-01', 50)])
+    expect(months.unit).toBe('month')
+    expect(months.points).toHaveLength(9)
+    expect(months.points[0].label).toBe('Nov 26')
+    expect(total(months.points)).toBe(150)
+  })
+
+  it('returns nothing for an event without expenses', () => {
+    expect(buildEventSpendSeries([]).points).toEqual([])
+  })
+})
+
+describe('formatBudgetPct', () => {
+  it('never says 100% unless the budget is exactly used', () => {
+    expect(formatBudgetPct({ budgetUsedPct: 99.7, isOverBudget: false })).toBe('99%')
+    expect(formatBudgetPct({ budgetUsedPct: 100, isOverBudget: false })).toBe('100%')
+    expect(formatBudgetPct({ budgetUsedPct: 100.2, isOverBudget: true })).toBe('101%')
+  })
+
+  it('reaches the 80% warning without float error', () => {
+    const summary = computeEventSummary({ ...baseEvent, budget: 3 }, [makeTxn({ event_id: 'ev-1', amount: 2.4 })])
+    expect(getEventBudgetAlertLevel(summary)).toBe('warning')
   })
 })

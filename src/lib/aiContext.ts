@@ -5,7 +5,7 @@ import {
   maturitySchedule,
   returnSummary,
 } from './investmentAnalytics'
-import { computeEventBurnMetrics, computeEventSummary, formatEventDateRange } from './events'
+import { computeEventBurnMetrics, computeEventSummary, formatBudgetPct, formatEventDateRange } from './events'
 import { detectRecurringCandidates } from './recurring'
 import { formatMoney } from './household'
 import { maskEntityName } from './aiPrivacy'
@@ -385,7 +385,7 @@ export function buildEventsContext(events: FinEvent[], allTxns: Transaction[]): 
       const s = computeEventSummary(ev, allTxns)
       const budgetPart =
         ev.budget != null && ev.budget > 0
-          ? `of ${formatCurrency(ev.budget)} budget (${Math.round(s.budgetUsedPct ?? 0)}%)`
+          ? `of ${formatCurrency(ev.budget)} budget (${formatBudgetPct(s)})`
           : '(no budget set)'
       const contribPart =
         s.totalIncome > 0
@@ -429,11 +429,13 @@ export function buildEventDeepContext(
     }
     if (ev.budget != null && ev.budget > 0 && s.budgetUsedPct !== null && s.budgetRemaining !== null) {
       lines.push(
-        `  Budget (gross): ${formatCurrency(ev.budget)} (${Math.round(s.budgetUsedPct)}% used, ${s.budgetRemaining >= 0 ? `${formatCurrency(s.budgetRemaining)} remaining` : `${formatCurrency(Math.abs(s.budgetRemaining))} over`})`,
+        `  Budget (gross): ${formatCurrency(ev.budget)} (${formatBudgetPct(s)} used, ${s.budgetRemaining >= 0 ? `${formatCurrency(s.budgetRemaining)} remaining` : `${formatCurrency(Math.abs(s.budgetRemaining))} over`})`,
       )
     } else {
       lines.push('  Budget: none set')
     }
+    if (burn.phase === 'upcoming') lines.push('  Not started yet: everything spent so far was paid in advance')
+    else if (burn.spentBefore > 0) lines.push(`  Paid before the event started (not in the daily pace): ${formatCurrency(burn.spentBefore)}`)
     if (burn.avgPerDay > 0) {
       const paceParts = [`${formatCurrency(burn.avgPerDay)}/day over ${burn.elapsedDays}d`]
       if (burn.remainingDays !== null) paceParts.push(`${burn.remainingDays}d left`)
