@@ -1,6 +1,6 @@
-export const AI_CONSENT_KEY = 'fintrack_ai_consent_v1'
-export const AI_CONSENT_AT_KEY = 'fintrack_ai_consent_at'
-export const AI_MASK_CONTACTS_KEY = 'fintrack_ai_mask_contacts'
+export const AI_CONSENT_KEY = 'pencekeep_ai_consent_v1'
+export const AI_CONSENT_AT_KEY = 'pencekeep_ai_consent_at'
+export const AI_MASK_CONTACTS_KEY = 'pencekeep_ai_mask_contacts'
 
 export interface ProfileRedactionTokens {
   fullName?: string | null

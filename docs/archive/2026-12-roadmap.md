@@ -1,6 +1,6 @@
-# FinTrack — Product Roadmap & Execution Plan
+# Pencekeep — Product Roadmap & Execution Plan
 
-> **Purpose:** Phased implementation backlog for FinTrack (`v1.10.0+`), picking up where `AUDIT_TODO.md` ended. Phase 1 (`3B`) is completed on `feat/events-integration-v1.10.0`; Phases 2–7 cover the Section 4 product & quality enhancements, scoped for a solo developer.  
+> **Purpose:** Phased implementation backlog for Pencekeep (`v1.10.0+`), picking up where `AUDIT_TODO.md` ended. Phase 1 (`3B`) is completed on `feat/events-integration-v1.10.0`; Phases 2–7 cover the Section 4 product & quality enhancements, scoped for a solo developer.  
 > **Deferred Heavy Items:** Accounts/Running Balances, Savings Goals, Account-to-Account Transfers, Investment Valuation History, Debt ↔ Investment Links, Bulk Expense Actions, Web Push, and Resend Domain Verification remain deferred in `FUTURE_UPDATES.md`.  
 > **How to use this file in a new session:** Reference a specific phase (e.g. _"Execute Phase 2 of `@[ROADMAP_TODO.md]`"_) and check off `- [x]` items as they are completed and verified.
 
@@ -179,9 +179,9 @@
       - Add `groqChatStream(system, user, onDelta, opts)` sending `stream: true` and parsing SSE lines (`data: {...}` / `data: [DONE]`), preserving the 30s timeout, 429/503 retry, and retired-model fallback logic.
     - In `src/components/ai/AIHub.tsx`:
       - Stream Natural Language Chat replies token-by-token so answers appear immediately.
-      - Persist `msgs` in `sessionStorage` keyed by `fintrack_ai_chat_${selectedMonth}` so navigating tabs/pages preserves the conversation, and add a `"Clear chat"` button.
+      - Persist `msgs` in `sessionStorage` keyed by `pencekeep_ai_chat_${selectedMonth}` so navigating tabs/pages preserves the conversation, and add a `"Clear chat"` button.
     - In `src/lib/utils.ts`:
-      - Clear `fintrack_ai_chat_*` keys inside `clearLocalUserData()` on sign-out / account deletion.
+      - Clear `pencekeep_ai_chat_*` keys inside `clearLocalUserData()` on sign-out / account deletion.
 
 - [x] **4.3 Natural-Language Quick-Add in `ExpenseForm`**
   - **Files:** `src/lib/aiParseTransaction.ts` *(new)*, `src/lib/aiParseTransaction.test.ts` *(new)*, `src/components/expenses/ExpenseForm.tsx`, `src/components/expenses/ExpenseForm.css`

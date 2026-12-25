@@ -281,7 +281,7 @@ function RecurringRuleForm({
   )
 }
 
-const DISMISSED_KEY = 'fintrack_dismissed_recurring_candidates'
+const DISMISSED_KEY = 'pencekeep_dismissed_recurring_candidates'
 
 function readDismissedCandidates(): string[] {
   try {

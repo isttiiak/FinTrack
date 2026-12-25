@@ -47,7 +47,7 @@ describe('AI key sync', () => {
 
   it('keeps the local key when the account cannot be reached', async () => {
     localStorage.setItem('groq_api_key', 'gsk_account')
-    localStorage.setItem('fintrack_ai_key_synced', 'true')
+    localStorage.setItem('pencekeep_ai_key_synced', 'true')
     reply(null, { message: 'offline' })
     await loadAISettings('u1')
     expect(getGroqKey()).toBe('gsk_account')
@@ -70,7 +70,7 @@ describe('AI key sync', () => {
   })
 
   it('sends consent and masking changes without resending the key', async () => {
-    localStorage.setItem('fintrack_ai_key_synced', 'true')
+    localStorage.setItem('pencekeep_ai_key_synced', 'true')
     grantAIConsent({ maskContacts: true })
     reply(null)
     await pushAIPreferences()

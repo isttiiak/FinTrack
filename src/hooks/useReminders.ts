@@ -5,8 +5,8 @@ import { useRecurringRules } from '@/hooks/useRecurring'
 import { buildReminders } from '@/lib/reminders'
 import { toISODateString, parseDate } from '@/lib/utils'
 
-// The fintrack_ prefix is what clears it when another account signs in
-const LS_SEEN = 'fintrack_seen_reminders'
+// The pencekeep_ prefix is what clears it when another account signs in
+const LS_SEEN = 'pencekeep_seen_reminders'
 
 function readSeen(): string[] {
   try {

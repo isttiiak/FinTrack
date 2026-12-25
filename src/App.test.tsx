@@ -213,7 +213,7 @@ describe('App auth routing', () => {
 
   it('redirects signed-in user opening / with pending household invite to /household', async () => {
     currentSessionResult = mockSession
-    localStorage.setItem('fintrack_pending_invite', 'roommates-123')
+    localStorage.setItem('pencekeep_pending_invite', 'roommates-123')
 
     await renderAppAt('/')
 

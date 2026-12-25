@@ -1,4 +1,4 @@
-# FinTrack — Future Updates (deferred)
+# Pencekeep — Future Updates (deferred)
 
 > Features moved out of `TODO.md`'s active backlog on 2026-09-04 at the user's request —
 > not needed right now, kept here so the detail isn't lost. Move an item back into
@@ -17,7 +17,7 @@ do I actually have right now?", which is the first question anyone asks a financ
 - [ ] Running balance per account, derived from transactions
 - [ ] Net-worth card: accounts + investments (at market value) − outstanding debt
 - [ ] `savings_goals`: name, target, deadline, linked account; progress ring on the dashboard
-- [ ] Reconciliation: _"bKash says ৳4,200, FinTrack says ৳4,350 — add an adjustment?"_
+- [ ] Reconciliation: _"bKash says ৳4,200, Pencekeep says ৳4,350 — add an adjustment?"_
 
 ## Debt ↔ Investment link
 

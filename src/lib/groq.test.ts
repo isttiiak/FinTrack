@@ -276,11 +276,11 @@ describe('AI config helpers & testGroqConnection', () => {
     grantAIConsent()
     expect(isAIReady()).toBe(true)
 
-    localStorage.setItem('fintrack_ai_enabled', 'false')
+    localStorage.setItem('pencekeep_ai_enabled', 'false')
     expect(isAIEnabled()).toBe(false)
     expect(isAIReady()).toBe(false)
 
-    localStorage.setItem('fintrack_ai_enabled', 'true')
+    localStorage.setItem('pencekeep_ai_enabled', 'true')
     expect(isAIReady()).toBe(true)
 
     revokeAIConsent()

@@ -1,6 +1,6 @@
-# FinTrack — Project History
+# Pencekeep — Project History
 
-> Archive of everything FinTrack has shipped, why, and the long-form product spec.
+> Archive of everything Pencekeep has shipped, why, and the long-form product spec.
 > Split out of `CLAUDE.md` on 2026-09-03 so it is read **on demand** rather than loaded
 > into every session (it was ~23k tokens of always-on context).
 >
@@ -233,7 +233,7 @@ pass, ahead of tagging v1.0.0:
   no `dangerouslySetInnerHTML`/`eval`/`new Function` usage
 
 ### Phase 6 — UI RETHEME (EMERALD & GOLD) + SHIELD LOGO + DEMO-MODE RELIABILITY PASS — COMPLETE (2026-07-08)
-User-supplied `RAWDATA/FINTRACK_UI_REDESIGN.md` (plus 4 SVGs) specified a full visual retheme —
+A user-supplied redesign document (plus 4 SVGs) specified a full visual retheme —
 the indigo/violet accent (`#6C63FF`/`#A855F7`) was explicitly disliked; replaced with a muted,
 desaturated **Emerald & Gold** palette and a new shield-and-trendline logo. Scoped as styling/logo/
 animation only (no schema or business-logic changes) — see the new `## UI Design System` section
@@ -269,7 +269,7 @@ a much larger, previously-invisible demo-mode reliability gap.
   `public/brand/` as source-of-truth originals. `README.md`'s header uses a new
   `public/brand/readme-header.svg` — a copy of `logo-lockup.svg` with a dark rounded-rect background
   baked in (same technique as `favicon.svg`) — not the raw lockup file as-is, because the lockup's
-  near-white "FinTrack" text has no background of its own and would be nearly illegible on GitHub's
+  near-white wordmark has no background of its own and would be nearly illegible on GitHub's
   light theme. A raw SVG file (not the React `Logo` component) either way, since GitHub can't render
   React in a README
 - [x] **Sidebar tagline updated to match the new logo's intended branding** — `logo-lockup.svg` bakes
@@ -280,7 +280,7 @@ a much larger, previously-invisible demo-mode reliability gap.
   shipped logo asset — found and fixed after the user asked where the lockup's tagline was actually
   used, since the initial pass had only reused the *mark*, not this text
 - [x] **Mobile nav-bar regression found and fixed during verification**: `<Logo withWordmark>`'s
-  wordmark text (`fontSize: size*0.9`) is meaningfully larger than the old fixed 17px "FinTrack"
+  wordmark text (`fontSize: size*0.9`) is meaningfully larger than the old fixed 17px text
   label it replaced in `LandingPage.tsx`'s nav — at ≤420px it wrapped onto 2 lines and overlapped the
   GitHub/Sign-in/Get-started-free nav-right group. Fixed with a `.logo-wordmark` class + a
   `@media (max-width:420px)` rule hiding the wordmark (icon-only) on narrow phones, rather than
@@ -375,7 +375,7 @@ Playwright sweep above):**
   real session
 
 ### Phase 7 — PWA SUPPORT + DEPENDENCY SECURITY HARDENING — COMPLETE (2026-07-23)
-User asked to make FinTrack installable on mobile ("Add to Home Screen") plus a routine
+User asked to make Pencekeep installable on mobile ("Add to Home Screen") plus a routine
 vulnerability check.
 - [x] Added `vite-plugin-pwa` (devDependency) — `generateSW` mode, `registerType: 'autoUpdate'`.
   Manifest (`name`, `short_name`, `theme_color`/`background_color` matching the Emerald & Gold
@@ -652,7 +652,7 @@ Sheet 6: Ledger Payments
 | 2026-07-02 | `PersonManagementPanel` (People) and `DataSettingsPage` (Data Preferences) converted from slide-over panels to full pages (`/ledger/people`, `/settings/data`) | Both were cramped at scale (15+ people; several category groups) and duplicated KPIs already shown elsewhere. Full pages give room for tabs/filters without a fixed-width overlay constraint |
 | 2026-07-02 | Multi-currency reverted (see Phase 4 bullet) — `006_remove_currency_conversion.sql` drops `original_amount`/`original_currency` again | After shipping it, a live test showed a small (~0.06%) gap between our free daily-rate source and another site's rate. The gap itself was traced and confirmed *not* a bug — the conversion math was correct, free daily-rate APIs just aren't millisecond-fresh — but decided the added complexity (rate fetching, caching, a second currency field on every form) wasn't worth carrying for a free/open-source app. `CURRENCIES` (the profile display-currency list) stays; only the conversion machinery was removed |
 | 2026-07-02 | Card and Bank Transfer's account lists merged into one shared list (`BANK_ACCOUNTS` / `lib/paymentMethodPrefs.ts`), and every payment-method/account entry (built-in or custom) became reorderable/renameable/removable, not just custom ones | Found on inspection that `Card.accounts` and `'Bank Transfer'.accounts` were the literal same array duplicated in `constants.ts` — no reason to make a user maintain "BRAC Bank Savings" as two separate entries. Kept `payment_method` itself ('Card' vs 'Bank Transfer') distinct — that's a different, already-used field (filters, historical data) unaffected by merging the account list underneath it. Built-ins were previously a protected, unremovable subset in Data Preferences even though users may not want e.g. every listed bank — removed that restriction |
-| 2026-07-02 | `CRON_SECRET` for the notification cron jobs is stored in Supabase Vault (`vault.create_secret`), referenced by name from `cron.schedule()`, never written as plaintext into a committed migration | FinTrack is a public open-source repo — a secret literal in `005_schedule_notification_crons.sql` would leak to anyone cloning it. The one-time `vault.create_secret(...)` call with the real value is a manual step (documented in that migration's header comment), intentionally kept out of any file |
+| 2026-07-02 | `CRON_SECRET` for the notification cron jobs is stored in Supabase Vault (`vault.create_secret`), referenced by name from `cron.schedule()`, never written as plaintext into a committed migration | Pencekeep is a public open-source repo — a secret literal in `005_schedule_notification_crons.sql` would leak to anyone cloning it. The one-time `vault.create_secret(...)` call with the real value is a manual step (documented in that migration's header comment), intentionally kept out of any file |
 | 2026-07-06 | Inline expression evaluation (Phase 5) hand-rolled in `lib/calculator.ts` rather than adding a math-expression-parsing dependency (mathjs, expr-eval, etc.) | The grammar needed (`+ - * / ( ) %`, standard precedence) is small enough that a ~150-line tokenizer + recursive-descent parser is simpler to audit than vetting a new dependency, and it deliberately avoids `eval()`/`new Function()` in a financial app |
 | 2026-07-06 | Inline expression entry (Phase 5) shipped on `ExpenseForm.tsx`'s Amount field only, not all 6+ amount inputs app-wide | Scoped down with the user up front — `SmartAmountInput` is built as a standalone component specifically so the other forms (ledger, investment) can adopt it later without rework, but this pass stays focused on the one field that prompted the request |
 | 2026-07-06 | `uiStore.ts`'s `sidebarOpen` default changed from `true` to `false` (Phase 5, found during browser-testing the new calculator FAB) | Pre-existing, unrelated to the calculator: the flag only gates the mobile drawer transform (confirmed via CSS that desktop ignores it entirely), so it defaulting `true` meant the mobile sidebar rendered open-over-content on every fresh page load until a nav link was tapped — which incidentally also hid the new FAB behind it. Fixed at the root since it was a one-line, fully-understood change with no desktop impact |
@@ -683,12 +683,14 @@ Sheet 6: Ledger Payments
 | 2026-12-25 | Amounts per payment method are parts of the total, in their own table (035) | Setting a method never changes the total, so splitting is optional and the rest shows as "Not assigned". App versions from before 035 count every row in `balance_entries`, so method rows there would have shown wrong totals until a reload. Card and transfer are one bank. A household's "Bank Transfer" does not say which bank, so it stays unassigned |
 | 2026-12-25 | Savings goals set money aside inside the total, in their own tables (036); only "Free to spend" changes | Saving is not spending, so a goal must not lower the total or show up as an expense. Finishing a goal releases its money and offers the purchase as an expense, otherwise it would be taken off twice. Setting aside too much is a notice, not a block, because an entry can be late |
 | 2026-12-25 | Net worth counts lending and investments even when their balance switch is off | Off means that money comes from savings outside the total, so it was never in it and can't count twice. Investments are off by default, so leaving them out would hide most people's. It is worked out from existing entries; no history, because past market values aren't kept |
+| 2026-12-25 | Settings saved on a device moved from the old name's prefix to `pencekeep_`, carried over once by `lib/legacyStorage.ts` | The old name should not appear anywhere. Renaming the keys alone would have lost everyone's saved preferences, so the old ones are moved before anything reads them |
+| 2026-12-25 | Not building expenses in another currency, money sent home, bill reminders by email, or linking a debt to an investment | The owner judged them not worth the added weight. Email has a limit of 100 a day, so it is kept for what is necessary |
 
 ---
 
 ## Open Questions (resolve before building)
 
-- [ ] **App name:** "FinTrack" is a placeholder — check GitHub for name conflicts
+- [x] **App name:** the first name was a placeholder. The app became Pencekeep in v2.0.0
 - [x] **BDT only or multi-currency from day 1?** Resolved in Phase 4 — tried lightweight multi-currency, reverted the same day after a live-accuracy check (see Decisions Log, 2026-07-02). App is BDT-only (with the pre-existing `profile.currency` display preference) until/unless multi-currency is revisited
 - [ ] **Recurring transactions?** (e.g. YouTube Premium ৳85/month) — common in your data, consider for Phase 5
 - [x] **Notification emails?** Resolved in Phase 4 — budget/weekly/monthly emails via Resend + a Supabase Edge Function on `pg_cron` (see Decisions Log, 2026-07-02)

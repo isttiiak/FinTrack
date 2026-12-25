@@ -57,8 +57,8 @@ describe('remembered choices', () => {
   })
 
   it('drops a mismatched account left by older versions', () => {
-    localStorage.setItem('fintrack_last_method', 'Card')
-    localStorage.setItem('fintrack_last_account', 'bKash')
+    localStorage.setItem('pencekeep_last_method', 'Card')
+    localStorage.setItem('pencekeep_last_account', 'bKash')
     expect(getLastPaymentSource()).toEqual({ method: 'Card', account: '' })
   })
 
@@ -67,7 +67,7 @@ describe('remembered choices', () => {
     setBankMethod('out', 'Bank Transfer')
     setBankMethod('in', 'Card')
     expect([getBankMethod('out'), getBankMethod('in')]).toEqual(['Bank Transfer', 'Card'])
-    localStorage.setItem('fintrack_bank_method', 'not json')
+    localStorage.setItem('pencekeep_bank_method', 'not json')
     expect(getBankMethod('out')).toBe('Card')
   })
 })

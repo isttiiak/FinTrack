@@ -12,7 +12,7 @@ import { useUIStore } from '@/stores/uiStore'
 // localStorage; this file copies between the two.
 // Consent and name masking travel with the key: a second device must not send
 // names the user chose to mask on the first.
-const SYNC_FLAG = 'fintrack_ai_key_synced'
+const SYNC_FLAG = 'pencekeep_ai_key_synced'
 
 interface RemoteAISettings {
   api_key: string
@@ -63,7 +63,7 @@ export async function loadAISettings(userId: string): Promise<void> {
     localStorage.setItem('groq_api_key', remote.api_key)
     localStorage.setItem(SYNC_FLAG, 'true')
     if (remote.model) setGroqModel(remote.model)
-    localStorage.setItem('fintrack_ai_enabled', String(remote.enabled))
+    localStorage.setItem('pencekeep_ai_enabled', String(remote.enabled))
     setMaskContacts(remote.mask_contacts)
     if (remote.consent_at) {
       localStorage.setItem(AI_CONSENT_KEY, 'true')

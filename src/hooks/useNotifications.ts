@@ -84,7 +84,7 @@ export function useNotificationsRealtime() {
     }
 
     const channel = supabase
-      .channel(`fintrack-live-${userId}`)
+      .channel(`pencekeep-live-${userId}`)
       .on(
         'postgres_changes',
         {

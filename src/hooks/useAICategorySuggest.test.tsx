@@ -51,8 +51,8 @@ describe('useAICategorySuggest', () => {
     localStorage.clear()
   })
 
-  it('does not call groqChat when fintrack_ai_enabled is false or consent is missing', async () => {
-    localStorage.setItem('fintrack_ai_enabled', 'false')
+  it('does not call groqChat when pencekeep_ai_enabled is false or consent is missing', async () => {
+    localStorage.setItem('pencekeep_ai_enabled', 'false')
     const { result, unmount } = renderHook(() => useAICategorySuggest('Starbucks latte', categories, ''))
     await act(async () => {
       vi.advanceTimersByTime(1000)
@@ -62,7 +62,7 @@ describe('useAICategorySuggest', () => {
     expect(result.current.loading).toBe(false)
     unmount()
 
-    localStorage.setItem('fintrack_ai_enabled', 'true')
+    localStorage.setItem('pencekeep_ai_enabled', 'true')
     revokeAIConsent()
     renderHook(() => useAICategorySuggest('Starbucks latte', categories, ''))
     await act(async () => {

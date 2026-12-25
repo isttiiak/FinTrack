@@ -161,7 +161,7 @@ pnpm install
 ### 2. Set up Supabase
 
 1. Create a new Supabase project
-2. Go to **SQL Editor** and run **all** migrations in `supabase/migrations/` in numeric order (`001_initial_schema.sql` through `036_savings_goals.sql`)
+2. Go to **SQL Editor** and run **all** migrations in `supabase/migrations/` in numeric order (`001_initial_schema.sql` through `037_household_message_wording.sql`)
 3. Copy your project URL and anon key from **Settings → API**
 4. Optional, for email notifications: deploy the `notifications` Edge Function with its secrets, then **after** running every migration, store your project URL and cron secret as shown at the top of `029_recurring_and_notification_jobs.sql`
 

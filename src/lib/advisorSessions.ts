@@ -1,8 +1,9 @@
+import './legacyStorage'
 import type { AdvisorScope } from './aiAdvisorContext'
 import type { GroqMessage } from './groq'
 
-export const ADVISOR_SESSIONS_KEY = 'fintrack_ai_advisor_sessions_v1'
-export const LEGACY_ADVISOR_SESSION_KEY = 'fintrack_ai_advisor_chat'
+export const ADVISOR_SESSIONS_KEY = 'pencekeep_ai_advisor_sessions_v1'
+export const LEGACY_ADVISOR_SESSION_KEY = 'pencekeep_ai_advisor_chat'
 export const MAX_ADVISOR_SESSIONS = 25
 export const MAX_MESSAGES_PER_SESSION = 80
 

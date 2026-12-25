@@ -26,9 +26,9 @@ export interface PaymentOption extends PaymentSource {
   label: string
 }
 
-const LS_METHOD = 'fintrack_last_method'
-const LS_ACCOUNT = 'fintrack_last_account'
-const LS_BANK_METHOD = 'fintrack_bank_method' // { out: BankMethod, in: BankMethod }
+const LS_METHOD = 'pencekeep_last_method'
+const LS_ACCOUNT = 'pencekeep_last_account'
+const LS_BANK_METHOD = 'pencekeep_bank_method' // { out: BankMethod, in: BankMethod }
 
 const norm = (v: string | undefined) => (v ?? '').trim().toLowerCase()
 

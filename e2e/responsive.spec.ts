@@ -12,8 +12,8 @@ async function openAdvisor(page: Page) {
   await page.addInitScript((text) => {
     const now = new Date().toISOString()
     localStorage.setItem('groq_api_key', 'gsk_test_not_real')
-    localStorage.setItem('fintrack_ai_consent_v1', 'true')
-    localStorage.setItem('fintrack_ai_advisor_sessions_v1', JSON.stringify([{
+    localStorage.setItem('pencekeep_ai_consent_v1', 'true')
+    localStorage.setItem('pencekeep_ai_advisor_sessions_v1', JSON.stringify([{
       id: 's1', title: 'Three month comparison', createdAt: now, updatedAt: now, scope: 'all_time', focus: 'general',
       messages: [
         { id: 'u1', role: 'user', text: 'Compare the last three months', createdAt: now },

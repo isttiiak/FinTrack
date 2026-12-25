@@ -1,5 +1,5 @@
 -- ============================================================
--- FinTrack — Guest test-account seed data
+-- Pencekeep — Guest test-account seed data
 --
 -- Populates ONE real, persistent Supabase account with realistic pseudo
 -- data (same shape as the in-memory "Try Demo" seed in src/stores/
@@ -12,7 +12,7 @@
 --   1. Sign up a normal account through the app itself — Settings →
 --      Signup, or /signup — with an email/password you control. Any
 --      email works (it does not need to be deliverable); suggested:
---      guest@fintrack.local
+--      guest@pencekeep.local
 --   2. Come back here and set the email below to match, then run this
 --      whole script in the Supabase SQL Editor.
 --
@@ -25,7 +25,7 @@
 
 DO $$
 DECLARE
-  v_email    text := 'guest@fintrack.local';  -- ← change if you signed up with a different address
+  v_email    text := 'guest@pencekeep.local';  -- ← change if you signed up with a different address
   v_user_id  uuid;
   v_cat_food uuid; v_cat_coffee uuid; v_cat_ricksha uuid; v_cat_salary uuid;
   v_cat_shopping uuid; v_cat_medical uuid; v_cat_uber uuid; v_cat_phone uuid;

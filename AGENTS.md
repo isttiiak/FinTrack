@@ -28,14 +28,14 @@
 part of the **Bustandeen** suite (https://bustandeen.com, alongside Foldline). Anyone can fork it,
 self-host it on their own Supabase + Vercel instance, or use the live hosted version.
 
-**Live URL:** https://pencekeep.bustandeen.com (the old `fin-track-eight-blue.vercel.app` 308-redirects here)
-**GitHub Repo:** https://github.com/isttiiak/pencekeep (renamed from `FinTrack`)
+**Live URL:** https://pencekeep.bustandeen.com (the old Vercel address 308-redirects here)
+**GitHub Repo:** https://github.com/isttiiak/pencekeep
 **Owner:** [isttiiak](https://github.com/isttiiak)
 
-**The rename has deliberate leftovers — do not "fix" them.** Existing `fintrack_*` localStorage /
-sessionStorage keys, `EMPTY_VALUE_SENTINEL = '__FINTRACK_EMPTY__'`, the `fintrack-live-${userId}`
-Realtime channel, old migrations and the seed file keep the old name. Renaming a storage key
-silently loses users' saved settings.
+**The app was renamed in v2.0.0.** `lib/legacyStorage.ts` moves settings saved on a device under the old
+name's prefix to `pencekeep_`. Keep it, or people who haven't opened the app since lose those settings.
+A module that reads storage while loading must import it first. Released migrations keep the old name in
+their comments, because they are never edited.
 
 ### Core philosophy
 - Mobile-first, responsive on all devices
@@ -145,7 +145,7 @@ src/
 └── styles/globals.css   ← CSS variables (design tokens), Tailwind v4 import
 
 supabase/
-├── migrations/          ← 001–036; the next free number is 037
+├── migrations/          ← 001–037; the next free number is 038
 ├── templates/           ← auth emails, pasted into the Supabase dashboard; links go to /reset-password and /confirm
 └── functions/notifications/index.ts   ← Deno Edge Function, driven by pg_cron
 ```
@@ -299,7 +299,7 @@ doc_link         text
 receipt_path     text                     -- 023
 notes            text
 created_at       timestamptz DEFAULT now()
--- NOTE: a debt ↔ investment link (person_ledger.investment_id FK) is not built (see docs/ROADMAP.md)
+-- NOTE: a debt ↔ investment link (person_ledger.investment_id FK) was considered and dropped (Decisions Log, 2026-12-25)
 ```
 
 #### `investment_returns`

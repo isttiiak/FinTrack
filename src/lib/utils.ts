@@ -18,18 +18,18 @@ function clearMatchingStorageKeys(storage: Storage | undefined, prefix: string):
 }
 
 // Clears device-local data that could otherwise leak between accounts on a
-// shared browser — the billable Groq key, every fintrack_-prefixed
+// shared browser — the billable Groq key, every pencekeep_-prefixed
 // preference (last-used payment method/account, custom account lists, etc),
 // and session-persisted AI chat transcripts.
 export function clearLocalUserData(): void {
   if (typeof localStorage !== 'undefined') {
     localStorage.removeItem('groq_api_key')
     localStorage.removeItem('groq_model')
-    clearMatchingStorageKeys(localStorage, 'fintrack_')
+    clearMatchingStorageKeys(localStorage, 'pencekeep_')
   }
   if (typeof sessionStorage !== 'undefined') {
-    clearMatchingStorageKeys(sessionStorage, 'fintrack_ai_chat_')
-    sessionStorage.removeItem('fintrack_ai_advisor_chat')
+    clearMatchingStorageKeys(sessionStorage, 'pencekeep_ai_chat_')
+    sessionStorage.removeItem('pencekeep_ai_advisor_chat')
   }
 }
 

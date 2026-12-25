@@ -3,7 +3,7 @@
 // sessionStorage — email-confirmation signups come back in a new tab) and
 // picked up again once they land on the Household page.
 
-const LS_PENDING = 'fintrack_pending_invite'
+const LS_PENDING = 'pencekeep_pending_invite'
 
 // For codes being chosen now. Older 6 and 7 character codes still work for
 // joining, so never validate a code someone was given with this.

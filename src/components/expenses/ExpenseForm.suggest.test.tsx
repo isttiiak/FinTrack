@@ -33,7 +33,7 @@ describe('ExpenseForm category suggestions', () => {
 
   it('asks Groq once per description, not again on every render', async () => {
     localStorage.setItem('groq_api_key', 'gsk_test')
-    localStorage.setItem('fintrack_ai_enabled', 'true')
+    localStorage.setItem('pencekeep_ai_enabled', 'true')
     grantAIConsent()
     renderForm()
     await userEvent.type(screen.getByPlaceholderText('e.g. Lunch at office'), 'zzqx')

@@ -123,7 +123,7 @@ describe('ExpenseForm', () => {
 
   it('hides Quick Fill when AI is disabled and clears Make recurring when Quick Fill selects an event', async () => {
     localStorage.setItem('groq_api_key', 'gsk_test')
-    localStorage.setItem('fintrack_ai_enabled', 'false')
+    localStorage.setItem('pencekeep_ai_enabled', 'false')
 
     const { unmount } = renderForm()
     expect(
@@ -131,7 +131,7 @@ describe('ExpenseForm', () => {
     ).not.toBeInTheDocument()
     unmount()
 
-    localStorage.setItem('fintrack_ai_enabled', 'true')
+    localStorage.setItem('pencekeep_ai_enabled', 'true')
     grantAIConsent()
     vi.mocked(parseNaturalLanguageTxn).mockResolvedValueOnce({
       type: 'Expense',

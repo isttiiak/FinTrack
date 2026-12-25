@@ -3,7 +3,7 @@ import { Check, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import './SelectDropdown.css'
 
-const EMPTY_VALUE_SENTINEL = '__FINTRACK_EMPTY__'
+const EMPTY_VALUE_SENTINEL = '__EMPTY__'
 
 export interface SelectDropdownOption {
   value: string

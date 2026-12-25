@@ -9,8 +9,8 @@ import { REGION_PRESETS, regionForCurrency } from './region'
 // is display order. Built-in defaults are just the initial value, not a
 // protected subset, so users can reorder, rename, or hide any entry
 // (including built-ins) and add their own.
-const LS_METHOD_LIST  = 'fintrack_method_list'   // { MFS: string[] }
-const LS_ACCOUNT_LIST = 'fintrack_account_list'  // { BankAccounts: string[] }
+const LS_METHOD_LIST  = 'pencekeep_method_list'   // { MFS: string[] }
+const LS_ACCOUNT_LIST = 'pencekeep_account_list'  // { BankAccounts: string[] }
 
 function readMap(key: string): Record<string, string[]> {
   try { return JSON.parse(localStorage.getItem(key) ?? '{}') } catch { return {} }

@@ -25,7 +25,7 @@ export function isGroqConfigured(): boolean {
 
 export function isAIEnabled(): boolean {
   if (typeof localStorage === 'undefined') return true
-  return localStorage.getItem('fintrack_ai_enabled') !== 'false'
+  return localStorage.getItem('pencekeep_ai_enabled') !== 'false'
 }
 
 export function isAIReady(): boolean {

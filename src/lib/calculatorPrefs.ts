@@ -1,7 +1,7 @@
 // Persisted screen position of the floating calculator panel, so it reopens
 // wherever the user last dragged it to. Follows the same localStorage helper
 // shape as paymentMethodPrefs.ts.
-const LS_CALC_POSITION = 'fintrack_calc_position'
+const LS_CALC_POSITION = 'pencekeep_calc_position'
 
 export interface CalcPosition {
   x: number

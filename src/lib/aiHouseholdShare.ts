@@ -23,7 +23,7 @@ export interface HouseholdShareData {
 
 export type AITransaction = Transaction & { householdName?: string }
 
-const INCLUDE_KEY = 'fintrack_ai_include_household'
+const INCLUDE_KEY = 'pencekeep_ai_include_household'
 
 export function getIncludeHousehold(): boolean {
   if (typeof localStorage === 'undefined') return true

@@ -27,8 +27,8 @@ Also open:
       so every main button is covered.
 - [x] **1.9 Unstyled page titles.** Events and Household lost their title styles when opened first, for example from an
       invite link.
-- [ ] **1.10 Settings styles depend on visit order.** `.demo-notice` and `.pf-input` are defined in more than one page's
-      CSS, so their margin and background shift slightly after visiting other pages.
+- [x] **1.10 Settings styles depend on visit order.** `.demo-notice` and `.pf-input` were defined in more than one page's
+      CSS, so their margin and background shifted slightly after visiting other pages.
 
 ## 2. Release
 
@@ -86,27 +86,28 @@ Planned on 2026-12-25 from a review of the app and its competitors, grouped into
     - Left out for now: automatic saving, shared household goals, and net worth over time (past investment values aren't
       kept).
 
-### 2.6: reach
+### To discuss next
 
-- [ ] **3.9 Bengali language** ([issue 6](https://github.com/isttiiak/pencekeep/issues/6)): the full interface and the
-      default categories.
+- [ ] **3.15 Weekly, monthly and year-end emails.** Weekly and monthly digests exist; agree what each should contain, and
+      add a year-end one. Only necessary email: the free limit is 100 a day for all users together.
+- [ ] **3.16 A second AI provider that reads images**, for tasks such as receipts. Tried and reverted on 2026-09-04 because
+      the models weren't free; confirm "free, no card" first.
 
 ### Later
 
-- [ ] **3.10 Expenses in another currency.** Keep `amount` in the user's currency; store the original currency, amount and
-      rate beside it. Design in `archive/2026-12-roadmap.md`, Phase 6.
-- [ ] **3.11 Money sent home.** Remittance and family support across currencies. Needs 3.10.
-- [ ] **3.12 Offline entry.** Queue expense changes while offline and sync later. Design in the same Phase 6.
-- [ ] **3.13 Zakat calculator.** Needs the balances from 3.8.
-- [ ] **3.14 Bill reminders by email.** Extends 3.7 to when the app is closed. Mind the 100 emails a day limit.
+- [ ] **3.12 Offline entry.** Queue expense changes while offline and sync later. Design in `archive/2026-12-roadmap.md`,
+      Phase 6.
+- [ ] **3.13 Zakat calculator.** Uses the balances from 3.8.
+- [ ] **3.9 Bengali language** ([issue 6](https://github.com/isttiiak/pencekeep/issues/6)): the full interface and the
+      default categories. Postponed by the owner.
+
+Dropped on 2026-12-25 (see the Decisions Log): 3.10 other currencies, 3.11 money sent home, 3.14 bill reminders by email.
 
 ## 4. Ideas, not scoped
 
 - User-written category rules ("if the description contains X, use Y"), if 3.1 turns out not to be enough
-- Receipt scanning, and a second AI provider. Both were built and reverted on 2026-09-04 because the models weren't
-  free; confirm "free, no card" first
-- Web push notifications
-- Link a debt to the investment it funds
+- Receipt scanning. Needs 3.16
+- Browser notifications
 - Envelope budgeting as an optional mode
 - Shareable monthly PDF statement for personal finances
 - In-app backup reminder

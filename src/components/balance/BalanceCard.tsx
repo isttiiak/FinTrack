@@ -8,7 +8,7 @@ import { useGoals } from '@/hooks/useGoals'
 import type { useBalance } from '@/hooks/useBalance'
 import './BalanceCard.css'
 
-const DISMISSED_KEY = 'fintrack_balance_prompt_dismissed'
+const DISMISSED_KEY = 'pencekeep_balance_prompt_dismissed'
 
 function wasDismissed() {
   try {

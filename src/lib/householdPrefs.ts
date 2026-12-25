@@ -1,4 +1,4 @@
-const LS_HH_PAYMENT_METHODS = 'fintrack_hh_payment_methods'
+const LS_HH_PAYMENT_METHODS = 'pencekeep_hh_payment_methods'
 
 function readMap(): Record<string, string> {
   if (typeof localStorage === 'undefined') return {}
