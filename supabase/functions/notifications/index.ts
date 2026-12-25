@@ -7,7 +7,11 @@
 // this code runs. The function checks CRON_SECRET itself (see the handler).
 // Two daily pg_cron jobs call it: ?type=budget (005) and ?type=summaries (039,
 // which must be applied before this version is deployed). What is due today is
-// worked out in summary.ts, and who gets it in run.ts. Runs on Deno, so it
+// worked out in summary.ts, and who gets it in run.ts. To email one account its
+// latest summary now, marked as a test, run this in the SQL editor. It accepts
+// weekly, monthly or yearly; &date=YYYY-MM-DD picks an earlier one:
+//   select private.send_notification_job('test&kind=weekly&user=<profile id>');
+// The answer is in net._http_response. Runs on Deno, so it
 // can't import from src/; budget and bill rules are repeated here and a test
 // compares the bill dates with the app's.
 //
@@ -20,8 +24,8 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { escapeHtml, formatMoney } from './format.ts'
 import { renderHtml, renderText } from './render.ts'
-import { runSummaries, type SummaryUser } from './run.ts'
-import type { Bill, Budget } from './summary.ts'
+import { runSummaries, sendTestSummary, type SummaryDeps, type SummaryUser } from './run.ts'
+import type { Bill, Budget, SummaryKind } from './summary.ts'
 
 // Provided by Supabase's runtime
 declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void }
@@ -252,15 +256,15 @@ async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data
   }
 }
 
-function sendSummaries(supabase: SupabaseClient) {
+function summaryDeps(supabase: SupabaseClient, today = todayISO()): SummaryDeps {
   const started = Date.now()
   const rpc = async (name: string, args: Record<string, unknown>) => {
     const { data, error } = await supabase.rpc(name, args)
     if (error) throw error
     return data
   }
-  return runSummaries({
-    today: todayISO(),
+  return {
+    today,
     // The function is stopped after 150 seconds; the rest goes out tomorrow
     outOfTime: () => Date.now() - started > 100_000,
     users: () => allRows<SummaryUser>((from, to) => supabase
@@ -302,7 +306,29 @@ function sendSummaries(supabase: SupabaseClient) {
       // Resend takes only a few emails per second
       await new Promise((resolve) => setTimeout(resolve, 500))
     },
-  })
+  }
+}
+
+const sendSummaries = (supabase: SupabaseClient) => runSummaries(summaryDeps(supabase))
+
+async function testSummary(params: URLSearchParams): Promise<Response> {
+  const user = params.get('user') ?? ''
+  const kind = params.get('kind') ?? ''
+  const date = params.get('date') ?? todayISO()
+  if (!/^[0-9a-f-]{36}$/i.test(user) || !['weekly', 'monthly', 'yearly'].includes(kind)
+    || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
+    return Response.json({ error: 'test needs user (a profile id) and kind (weekly, monthly or yearly)' }, { status: 400 })
+  }
+  const work = sendTestSummary(summaryDeps(createClient(SUPABASE_URL, SERVICE_ROLE_KEY), date), user, kind as SummaryKind)
+    .catch((err) => {
+      console.error('test summary failed:', err)
+      return { sent: false, reason: 'failed, see the function logs' }
+    })
+  // One email is quick enough to wait for; this finishes it if the caller hangs up
+  EdgeRuntime.waitUntil(work)
+  const result = await work
+  console.log('test', JSON.stringify(result))
+  return Response.json({ type: 'test', kind, ...result })
 }
 
 Deno.serve(async (req) => {
@@ -315,13 +341,15 @@ Deno.serve(async (req) => {
     return new Response('Unauthorized', { status: 401 })
   }
 
-  const type = new URL(req.url).searchParams.get('type') ?? ''
+  const params = new URL(req.url).searchParams
+  const type = params.get('type') ?? ''
+  if (type === 'test') return testSummary(params)
   // 'weekly' and 'monthly' are the job names from before 039. Safe to mix: the
   // log keeps anyone from getting the same summary twice.
   const job = type === 'budget' ? runBudgetAlerts
     : ['summaries', 'weekly', 'monthly'].includes(type) ? sendSummaries
     : null
-  if (!job) return Response.json({ error: 'type must be budget or summaries' }, { status: 400 })
+  if (!job) return Response.json({ error: 'type must be budget, summaries or test' }, { status: 400 })
 
   // pg_net hangs up after 5 seconds, so answer at once and finish in the
   // background. The result is in the function's logs.

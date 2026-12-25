@@ -1,7 +1,7 @@
 // Decides who gets which summary today and sends it. The database and email
 // calls come in through SummaryDeps, so tests/summary-email.test.ts can run it.
 import {
-  addDays, biggerSummariesNear, billDates, budgetUse, buildSummary, duePeriods, hasEnough, monthPeriod, previousPeriod,
+  addDays, biggerSummariesNear, billDates, budgetUse, buildSummary, duePeriods, hasEnough, lastPeriod, monthPeriod, previousPeriod,
   type Bill, type Budget, type MoneyStats, type Period, type Profile, type Stats, type Summary, type SummaryInput, type SummaryKind,
 } from './summary.ts'
 
@@ -87,6 +87,18 @@ export async function runSummaries(deps: SummaryDeps) {
     }
   }
   return result
+}
+
+/** Sends one account its latest summary now, marked as a test. Skips the send
+ *  log and the email switches, so the real one still arrives on its day. */
+export async function sendTestSummary(deps: SummaryDeps, userId: string, kind: SummaryKind) {
+  const user = (await deps.users()).find((u) => u.id === userId)
+  if (!user) return { sent: false, reason: 'no such account' }
+  const period = lastPeriod(kind, deps.today)
+  if (!hasEnough(kind, await deps.stats(user.id, period), user)) return { sent: false, reason: 'not enough entries', ...period }
+  const summary = buildSummary(await load(deps, user, kind, period))
+  await deps.send(user, { ...summary, subject: `Test: ${summary.subject}` }, `test-${crypto.randomUUID()}`)
+  return { sent: true, ...period }
 }
 
 async function load(deps: SummaryDeps, user: SummaryUser, kind: SummaryKind, period: Period): Promise<SummaryInput> {

@@ -4,7 +4,7 @@ import {
   type Stats, type SummaryInput,
 } from '../supabase/functions/notifications/summary.ts'
 import { renderHtml, renderText } from '../supabase/functions/notifications/render.ts'
-import { DAILY_LIMIT, runSummaries, type SummaryDeps, type SummaryUser } from '../supabase/functions/notifications/run.ts'
+import { DAILY_LIMIT, runSummaries, sendTestSummary, type SummaryDeps, type SummaryUser } from '../supabase/functions/notifications/run.ts'
 import { generateOccurrences } from '../src/lib/recurring'
 import { parseDate } from '../src/lib/utils'
 
@@ -167,7 +167,7 @@ describe('sending', () => {
   function world(users: SummaryUser[], over: Partial<SummaryDeps> = {}) {
     const log = new Map<string, { status: string; attempts: number; day: string }>()
     const sent: string[] = []
-    const run = (today: string) => runSummaries({
+    const deps = (today: string): SummaryDeps => ({
       today, outOfTime: () => false,
       users: async () => users,
       finished: async () => new Set([...log].filter(([, r]) => r.status !== 'failed').map(([k]) => k)),
@@ -186,7 +186,7 @@ describe('sending', () => {
       send: async (u, summary) => { sent.push(`${today} ${u.id} ${summary.subject}`) },
       ...over,
     })
-    return { run, sent, log }
+    return { run: (today: string) => runSummaries(deps(today)), deps, sent, log }
   }
   const days = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `2027-01-${String(from + i).padStart(2, '0')}`)
 
@@ -201,6 +201,21 @@ describe('sending', () => {
       '2027-01-11 noyear Your week: 4 to 10 January',
       '2027-01-11 none Your week: 4 to 10 January',
     ])
+  })
+  it('a test goes to one account only, and leaves the real one to come', async () => {
+    const w = world([user('a'), user('b', { notify_weekly_digest: false })])
+    const day = '2026-12-26'
+    expect(await sendTestSummary(w.deps(day), 'b', 'weekly')).toEqual({ sent: true, from: '2026-12-14', to: '2026-12-20' })
+    expect(await sendTestSummary(w.deps(day), 'b', 'monthly')).toMatchObject({ from: '2026-11-01', to: '2026-11-30' })
+    expect(await sendTestSummary(w.deps(day), 'b', 'yearly')).toMatchObject({ from: '2025-01-01', to: '2025-12-31' })
+    expect(await sendTestSummary(w.deps(day), 'nobody', 'weekly')).toMatchObject({ sent: false })
+    expect(w.sent).toHaveLength(3)
+    expect(w.sent[0]).toBe(`${day} b Test: Your week: 14 to 20 December`)
+    expect(w.log.size).toBe(0)
+
+    const quiet = world([user('a')], { stats: async () => stats({ expense_entries: 1, spend_days: 1 }) })
+    expect(await sendTestSummary(quiet.deps(day), 'a', 'weekly')).toMatchObject({ sent: false, reason: 'not enough entries' })
+    expect(quiet.sent).toEqual([])
   })
   it('stops at the daily limit and carries on the next day', async () => {
     const w = world(Array.from({ length: DAILY_LIMIT + 5 }, (_, i) => user(`u${i}`)))

@@ -80,6 +80,14 @@ export function duePeriods(today: string): { kind: SummaryKind; period: Period }
   return due
 }
 
+/** The last full week, month or year before a date. */
+export function lastPeriod(kind: SummaryKind, date: string): Period {
+  if (kind === 'yearly') return yearPeriod(Number(date.slice(0, 4)) - 1)
+  if (kind === 'monthly') return previousPeriod('monthly', monthPeriod(date.slice(0, 7)))
+  const monday = addDays(date, -((utc(date).getUTCDay() + 6) % 7))
+  return { from: addDays(monday, -7), to: addDays(monday, -1) }
+}
+
 /** Bigger summaries due close to a week's Monday. Whoever gets one of them
  *  does not get that week's email: 3 days before, or the 2 days after. */
 export function biggerSummariesNear(week: Period): { kind: 'monthly' | 'yearly'; period: Period }[] {
