@@ -1,0 +1,205 @@
+/* Styles for BalanceForm.tsx */
+.balf-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.balf-panel {
+  width: 100%;
+  max-width: 420px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  max-height: 92vh;
+  overflow-y: auto;
+}
+@media (max-width: 640px) {
+  .balf-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .balf-panel {
+    border-radius: 20px 20px 0 0 !important;
+    max-height: min(92dvh, calc(100dvh - var(--safe-top) - 12px));
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 480px) {
+  .balf-panel {
+    padding: 18px 16px max(20px, env(safe-area-inset-bottom));
+  }
+}
+.balf-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  gap: 12px;
+}
+.balf-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 3px;
+}
+.balf-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0;
+}
+.balf-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.balf-close:hover {
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+.balf-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.balf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.balf-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.balf-optional {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.balf-input {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text-primary);
+  font-size: 14px;
+  padding: 10px 14px;
+  width: 100%;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.balf-input::placeholder {
+  color: var(--text-muted);
+}
+.balf-input:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(79, 169, 129, 0.15);
+}
+.balf-input-error {
+  border-color: var(--accent-red) !important;
+}
+.balf-amount {
+  font-size: 22px;
+  font-weight: 700;
+  padding: 12px 14px;
+}
+.balf-error {
+  font-size: 12px;
+  color: var(--accent-coral);
+  margin: 0;
+}
+.balf-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+.balf-actions .btn-ghost {
+  background: var(--bg-card);
+}
+.balf-submit {
+  min-width: 120px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.balf-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: balf-spin 0.7s linear infinite;
+}
+@keyframes balf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.balf-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0;
+}
+.balf-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.balf-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  text-align: left;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--accent-primary);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.balf-choice:hover,
+.balf-choice:focus-visible {
+  border-color: var(--border-focus);
+  background: var(--bg-hover);
+}
+.balf-choice svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.balf-choice span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.balf-choice strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.balf-choice small {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}

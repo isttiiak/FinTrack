@@ -247,6 +247,7 @@ export function useDeleteExpense() {
           const { error } = await supabase.from('transactions').insert({
             id: prev.id,
             user_id: userId!,
+            created_at: prev.created_at, // the total balance depends on it (lib/balance.ts)
             type: prev.type,
             amount: prev.amount,
             category_id: prev.category_id,

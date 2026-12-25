@@ -44,13 +44,13 @@ function enrichPerson(
 }
 
 // ── usePersons ───────────────────────────────────────────────────────────
-export function usePersons() {
+export function usePersons(options?: { enabled?: boolean }) {
   const userId = useAuthStore((s) => s.user?.id)
   const isDemo = useDemoStore((s) => s.isDemo)
 
   return useQuery({
     queryKey: ['persons', userId],
-    enabled: isDemo || !!userId,
+    enabled: (isDemo || !!userId) && (options?.enabled ?? true),
     queryFn: async (): Promise<PersonWithLedgers[]> => {
       if (isDemo) {
         const { persons, ledgers, payments } = useDemoStore.getState()

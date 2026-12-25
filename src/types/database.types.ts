@@ -14,6 +14,10 @@ export interface UserProfile {
   notify_weekly_digest: boolean
   notify_monthly_digest: boolean
   transaction_mode: 'expenses_only' | 'both'
+  // What the total balance counts besides everyday and household money (034);
+  // absent on databases that haven't run it
+  balance_include_ledger?: boolean
+  balance_include_investments?: boolean
   // null = new account not yet onboarded (016_onboarding_region.sql); absent
   // on databases that haven't run 016, which the app treats as onboarded
   onboarded_at?: string | null

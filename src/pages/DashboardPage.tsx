@@ -11,6 +11,7 @@ import { formatCurrency, toISODateString } from '@/lib/utils'
 import { useExpenses } from '@/hooks/useExpenses'
 import { useEvents } from '@/hooks/useEvents'
 import { usePersons } from '@/hooks/useLedger'
+import { useBalance } from '@/hooks/useBalance'
 import { useNoSpendStreak } from '@/hooks/useNoSpendStreak'
 import { useRecurringRules } from '@/hooks/useRecurring'
 import {
@@ -24,6 +25,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
 import MonthPicker from '@/components/common/MonthPicker'
 import ErrorBanner from '@/components/common/ErrorBanner'
+import BalanceCard from '@/components/balance/BalanceCard'
 import './DashboardPage.css'
 
 function getMonthRange(year: number, month0: number, offset = 0) {
@@ -65,6 +67,7 @@ export default function DashboardPage() {
   const personsQ = usePersons()
   const recurringRulesQ = useRecurringRules()
   const eventsQ = useEvents()
+  const balance = useBalance()
 
   const { data: allTxns = [] } = allTxnsQ
   const { data: eventTxns = [] } = eventTxnsQ
@@ -79,8 +82,11 @@ export default function DashboardPage() {
   // otherwise — this dashboard alone fires concurrent queries, so it's the
   // page most exposed to a single transient failure looking like missing data.
   const queries = [allTxnsQ, eventTxnsQ, thisTxnsQ, lastTxnsQ, yearTxnsQ, personsQ, recurringRulesQ, eventsQ]
-  const hasError = queries.some((q) => q.isError)
-  const retryAll = () => queries.forEach((q) => q.refetch())
+  const hasError = balance.isError || queries.some((q) => q.isError)
+  const retryAll = () => {
+    queries.forEach((q) => q.refetch())
+    balance.refetch()
+  }
 
   const streak = useNoSpendStreak(allTxns)
 
@@ -167,6 +173,8 @@ export default function DashboardPage() {
 
       {/* KPI grid */}
       <motion.div className="dash-kpi-grid" variants={staggerContainer}>
+
+        <BalanceCard balance={balance} />
 
         {/* Spent this month */}
         <motion.div className="dash-kpi dash-kpi-coral" variants={staggerItem} whileHover={{ scale: 1.02 }}>

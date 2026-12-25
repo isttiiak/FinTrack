@@ -679,6 +679,7 @@ Sheet 6: Ledger Payments
 | 2026-12-25 | Bill and due-date reminders are worked out in the client and shown under the bell | No server job or email quota needed. They only show while the app is open; email is roadmap 3.14 |
 | 2026-12-25 | Ledger payments clear the earliest `due_date` first, for labels and reminders only | Payments belong to the person, not one entry (Phase 3.6), so "is this entry overdue" needs a rule. Nothing is stored |
 | 2026-12-25 | One "Paid from" list replaces the method and account steps, but entries still store both fields (`lib/paymentSource.ts`) | For cash and wallets the account only repeated the method; it mattered for banks alone. Keeping both columns means no migration, and old entries, filters and exports are untouched. Card or Transfer is remembered separately for money in and money out |
+| 2026-12-25 | The total balance is worked out from the last "Update balance", never stored (`lib/balance.ts`, 034) | A stored number drifts after edits, deletes and undo. An update is a checkpoint, so a forgotten older entry cannot change a total the user has already checked; on the same day, only what was entered after it counts, which is why undo keeps `created_at`. Household money comes from `get_my_household_cash()`, because the row policies hide a household after leaving it and the money spent there would reappear |
 
 ---
 

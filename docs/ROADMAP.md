@@ -57,7 +57,7 @@ Planned on 2026-12-25 from a review of the app and its competitors, grouped into
   - [x] **a. One-step payment picker.** One "Paid from" list (Cash, bKash, each bank) instead of method, then account.
         Choosing a bank shows a small Card/Transfer switch that remembers the last choice. Keep saving both
         `payment_method` and `account`, so old entries, filters and exports still work.
-  - [ ] **b. Total balance and history.**
+  - [x] **b. Total balance and history.**
     - Optional. It starts from what the user has today; entries dated before the start don't count.
     - Work it out from entries, never store a running number, so edits, deletes and undo correct it.
     - Expenses lower it and income raises it. "Add money" asks "Is this new income?" and saves a normal income entry
@@ -69,7 +69,7 @@ Planned on 2026-12-25 from a review of the app and its competitors, grouped into
       together with the total.
     - Two switches: **lent and debt, on by default; investments, off by default.** Some people lend or invest from
       savings they don't track here. Each covers the entries and their payments or returns. Changing one recalculates
-      from the start date, so show the old and new total before saving.
+      from the last "Update balance" (or the start), so show the old and new total before saving.
   - [ ] **c. Amounts per payment method.** Optional, and always part of the total; the rest shows as "Not assigned". An
         entry lowers the total and its method once each. Moving money between methods (such as a cash out) leaves the
         total alone, except for the fee, which is an expense.

@@ -145,7 +145,7 @@ src/
 └── styles/globals.css   ← CSS variables (design tokens), Tailwind v4 import
 
 supabase/
-├── migrations/          ← 001–033; the next free number is 034
+├── migrations/          ← 001–034; the next free number is 035
 ├── templates/           ← auth emails, pasted into the Supabase dashboard; links go to /reset-password and /confirm
 └── functions/notifications/index.ts   ← Deno Edge Function, driven by pg_cron
 ```
@@ -185,6 +185,8 @@ notify_weekly_digest   boolean NOT NULL DEFAULT true   -- added in 004_currency_
 notify_monthly_digest  boolean NOT NULL DEFAULT true   -- added in 004_currency_and_notifications.sql (Phase 4)
 transaction_mode       text NOT NULL DEFAULT 'both'    -- 'expenses_only' | 'both' — added in 010_add_transaction_mode.sql (applied live)
 onboarded_at           timestamptz                     -- 016; set by the complete_onboarding() RPC
+balance_include_ledger       boolean NOT NULL DEFAULT true    -- 034; what the total balance counts
+balance_include_investments  boolean NOT NULL DEFAULT false   -- 034
 ```
 
 #### `categories`
@@ -363,6 +365,17 @@ is_active               boolean DEFAULT true
 last_materialized_date  date             -- due occurrences are created when the app is opened, only via the
                                          -- materialize_recurring_rules() RPC (029), which advances this date in the same step
 ```
+
+#### `balance_entries` (034)
+```sql
+id, user_id, note, created_at
+kind         text             -- 'set' = what the user has now | 'add' = money put in that isn't income
+amount       numeric(12,2)    -- 'set' >= 0, 'add' > 0
+entry_date   date
+```
+The total is never stored: `lib/balance.ts` starts at the latest 'set' and applies every later entry. On the same day
+`created_at` decides, so an undo must restore it. Household money comes from `get_my_household_cash()`, not from the
+personal copies (`shared_expense_id`, `settlement_id`).
 
 #### `notifications` (024)
 In-app notifications (bell menu). Users can read their own and mark them read; rows are inserted

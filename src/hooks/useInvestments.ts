@@ -28,13 +28,13 @@ function enrich(inv: Investment & { investment_returns?: InvestmentReturn[]; inv
   }
 }
 
-export function useInvestments() {
+export function useInvestments(options?: { enabled?: boolean }) {
   const userId = useAuthStore((s) => s.user?.id)
   const isDemo = useDemoStore((s) => s.isDemo)
 
   return useQuery({
     queryKey: ['investments', userId],
-    enabled: isDemo || !!userId,
+    enabled: (isDemo || !!userId) && (options?.enabled ?? true),
     queryFn: async (): Promise<Investment[]> => {
       if (isDemo) {
         const { investments, investmentReturns, investmentPayments } = useDemoStore.getState()

@@ -3,6 +3,7 @@ import type { PersonLedger, LedgerPayment, Person } from '@/types/ledger.types'
 import type { Investment } from '@/types/investment.types'
 import type { FinEvent } from '@/types/event.types'
 import type { RecurringRule } from '@/types/recurring.types'
+import type { BalanceEntry } from '@/types/balance.types'
 import { formatEventDateRange, type EventSummary } from '@/lib/events'
 
 // xlsx (~400 KB) is dynamically imported inside each function that needs it,
@@ -178,6 +179,15 @@ export function exportTransactionsCSV(transactions: Transaction[], filename = 'p
   downloadText(csv, `${filename}.csv`, 'text/csv')
 }
 
+export function buildBalanceExportRows(entries: BalanceEntry[]) {
+  return entries.map((e) => sanitizeRow({
+    Date:   e.entry_date,
+    Type:   e.kind === 'set' ? 'Balance set' : 'Money added',
+    Amount: e.amount,
+    Note:   e.note ?? '',
+  }))
+}
+
 export async function exportFullExcel(
   transactions: Transaction[],
   persons: Person[],
@@ -188,6 +198,7 @@ export async function exportFullExcel(
   events: FinEvent[] = [],
   budgets: BudgetLimit[] = [],
   recurringRules: RecurringRule[] = [],
+  balanceEntries: BalanceEntry[] = [],
 ) {
   const XLSX = await import('xlsx')
   const wb = XLSX.utils.book_new()
@@ -295,6 +306,11 @@ export async function exportFullExcel(
 
   // Sheet 11: Recurring Rules
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildRecurringExportRows(recurringRules)), 'Recurring Rules')
+
+  // Sheet 12: Balance, only for people who use it
+  if (balanceEntries.length > 0) {
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildBalanceExportRows(balanceEntries)), 'Balance')
+  }
 
   XLSX.writeFile(wb, `${filename}.xlsx`)
 }

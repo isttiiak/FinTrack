@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Search, Plus, Calculator, LayoutDashboard, Receipt, CalendarDays, Users, TrendingUp, BarChart3, Repeat,
+  Search, Plus, Calculator, LayoutDashboard, Landmark, Receipt, CalendarDays, Users, TrendingUp, BarChart3, Repeat,
   Database, Settings, User, ArrowUpRight, ArrowDownLeft, Home, Sparkles,
 } from 'lucide-react'
 import { useUIStore } from '@/stores/uiStore'
@@ -17,7 +17,7 @@ import { formatCurrency, formatDate, toISODateString } from '@/lib/utils'
 import './CommandPalette.css'
 
 type StaticRoute =
-  | '/dashboard' | '/expenses' | '/events' | '/ledger' | '/ledger/people' | '/investments' | '/analytics' | '/advisor' | '/household'
+  | '/dashboard' | '/expenses' | '/balance' | '/events' | '/ledger' | '/ledger/people' | '/investments' | '/analytics' | '/advisor' | '/household'
   | '/settings/recurring' | '/settings/data' | '/settings' | '/profile'
 
 interface PaletteItem {
@@ -88,6 +88,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
         run: () => { setCalculatorOpen(true); onClose() } },
       { id: 'g-dash', group: 'Actions', label: 'Go to Dashboard', icon: <LayoutDashboard size={15} />, run: go('/dashboard') },
       { id: 'g-exp', group: 'Actions', label: 'Go to Expenses', icon: <Receipt size={15} />, run: go('/expenses') },
+      { id: 'g-balance', group: 'Actions', label: 'Go to Balance', icon: <Landmark size={15} />, run: go('/balance') },
       { id: 'g-events', group: 'Actions', label: 'Go to Events', icon: <CalendarDays size={15} />, run: go('/events') },
       { id: 'g-ledger', group: 'Actions', label: 'Go to Lent & Debt', icon: <Users size={15} />, run: go('/ledger') },
       { id: 'g-people', group: 'Actions', label: 'Go to People', icon: <Users size={15} />, run: go('/ledger/people') },

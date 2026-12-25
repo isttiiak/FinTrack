@@ -19,6 +19,7 @@ import { useExpenses } from '@/hooks/useExpenses'
 import { useEvents } from '@/hooks/useEvents'
 import { useRecurringRules } from '@/hooks/useRecurring'
 import { usePersons } from '@/hooks/useLedger'
+import { useBalanceEntries } from '@/hooks/useBalance'
 import { useInvestments } from '@/hooks/useInvestments'
 import { useConfirmStore } from '@/stores/confirmStore'
 import { useUIStore } from '@/stores/uiStore'
@@ -441,7 +442,9 @@ function ExportSection() {
   const { data: budgets = [] } = budgetsQ
   const recurringRulesQ = useRecurringRules()
   const { data: recurringRules = [] } = recurringRulesQ
-  const hasError = transactionsQ.isError || personsQ.isError || investmentsQ.isError || eventsQ.isError || budgetsQ.isError || recurringRulesQ.isError
+  const balanceEntriesQ = useBalanceEntries()
+  const { data: balanceEntries } = balanceEntriesQ
+  const hasError = balanceEntriesQ.isError || transactionsQ.isError || personsQ.isError || investmentsQ.isError || eventsQ.isError || budgetsQ.isError || recurringRulesQ.isError
   const retryAll = () => {
     transactionsQ.refetch()
     personsQ.refetch()
@@ -449,6 +452,7 @@ function ExportSection() {
     eventsQ.refetch()
     budgetsQ.refetch()
     recurringRulesQ.refetch()
+    balanceEntriesQ.refetch()
   }
 
   // Reuses the same range useExpenses() already defaults to internally above —
@@ -503,7 +507,7 @@ function ExportSection() {
 
         <div className="export-card export-card-full">
           <div className="export-card-title">Full export</div>
-          <div className="export-card-sub">Transactions, Events, Budgets, Recurring Rules, Ledger, Persons, and Investments (all sheets in one Excel file)</div>
+          <div className="export-card-sub">Transactions, Events, Budgets, Recurring Rules, Ledger, Persons, Investments, and Balance (all sheets in one Excel file)</div>
           <div className="export-card-actions">
             <button
               className="export-btn"
@@ -517,6 +521,7 @@ function ExportSection() {
                 events,
                 budgets,
                 recurringRules,
+                balanceEntries ?? [],
               )}
             >
               Download Full Excel
@@ -1341,6 +1346,7 @@ function DangerSection() {
   const { data: events = [] } = useEvents()
   const { data: budgets = [] } = useBudgets()
   const { data: recurringRules = [] } = useRecurringRules()
+  const { data: balanceEntries } = useBalanceEntries()
   const confirm                     = useConfirmStore((s) => s.confirm)
   const addToast                    = useUIStore((s) => s.addToast)
   const qc                          = useQueryClient()
@@ -1504,6 +1510,7 @@ function DangerSection() {
                   events,
                   budgets,
                   recurringRules,
+                  balanceEntries ?? [],
                 )}
               >
                 <Download size={13} /> Export Full Backup (Excel)

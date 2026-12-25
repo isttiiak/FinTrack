@@ -12,6 +12,7 @@ import type {
   WhoCanLogForOthers,
 } from '@/types/household.types'
 import type { AppNotification } from '@/types/notification.types'
+import type { BalanceEntry, BalanceSettings } from '@/types/balance.types'
 import {
   DEMO_ARCHIVED_HOUSEHOLD, DEMO_HOUSEHOLD, DEMO_MEMBER_ID, DEMO_NOTIFICATIONS,
   makeDefaultCategories, makeDefaultPaymentMethods,
@@ -36,6 +37,11 @@ interface DemoState {
   recurringRules: RecurringRule[]
   households: Record<string, HouseholdDetail>
   notifications: AppNotification[]
+  balanceEntries: BalanceEntry[]
+  balanceSettings: BalanceSettings
+  addBalanceEntries: (entries: BalanceEntry[]) => void
+  removeBalanceEntries: (ids: string[]) => void
+  setBalanceSettings: (settings: BalanceSettings) => void
   markNotificationsRead: (ids?: string[] | null) => void
   enterDemo: () => void
   exitDemo: () => void
@@ -347,7 +353,13 @@ function buildDemoData() {
 
   const notifications: AppNotification[] = structuredClone(DEMO_NOTIFICATIONS)
 
-  return { transactions, categories, events, budgets, persons, ledgers, payments, investments, investmentReturns, investmentPayments, recurringRules, households, notifications }
+  const balanceEntries: BalanceEntry[] = [
+    { id: 'bal1', user_id: 'demo', kind: 'set', amount: 52000, entry_date: daysAgo(20), note: null, created_at: '' },
+    { id: 'bal2', user_id: 'demo', kind: 'add', amount: 3000, entry_date: daysAgo(6), note: 'Eid savings from the drawer', created_at: '' },
+  ]
+  const balanceSettings: BalanceSettings = { includeLedger: true, includeInvestments: false }
+
+  return { transactions, categories, events, budgets, persons, ledgers, payments, investments, investmentReturns, investmentPayments, recurringRules, households, notifications, balanceEntries, balanceSettings }
 }
 
 export const useDemoStore = create<DemoState>((set, get) => ({
@@ -365,6 +377,12 @@ export const useDemoStore = create<DemoState>((set, get) => ({
   recurringRules: [],
   households: {},
   notifications: [],
+  balanceEntries: [],
+  balanceSettings: { includeLedger: true, includeInvestments: false },
+
+  addBalanceEntries: (entries) => set((s) => ({ balanceEntries: [...s.balanceEntries, ...entries] })),
+  removeBalanceEntries: (ids) => set((s) => ({ balanceEntries: s.balanceEntries.filter((e) => !ids.includes(e.id)) })),
+  setBalanceSettings: (balanceSettings) => set({ balanceSettings }),
 
   markNotificationsRead: (ids) => set((s) => {
     const now = new Date().toISOString()
@@ -397,6 +415,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     recurringRules: [],
     households: {},
     notifications: [],
+    balanceEntries: [],
   }),
 
   // Demo mode mutations operate strictly in memory — session changes remain

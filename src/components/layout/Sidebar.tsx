@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard,
+  Landmark,
   Receipt,
   CalendarDays,
   Users,
@@ -30,6 +31,7 @@ import './Sidebar.css'
 const NAV_ITEMS = [
   { to: '/dashboard',   label: 'Dashboard',   icon: LayoutDashboard },
   { to: '/expenses',    label: 'Expenses',    icon: Receipt },
+  { to: '/balance',     label: 'Balance',     icon: Landmark },
   { to: '/events',      label: 'Events',      icon: CalendarDays },
   { to: '/ledger',      label: 'Lent & Debt', icon: Users },
   { to: '/investments', label: 'Investments', icon: TrendingUp },

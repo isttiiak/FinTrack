@@ -1,0 +1,46 @@
+.balc-card {
+  position: relative;
+}
+.balc-link {
+  text-decoration: none;
+}
+.balc-link::after {
+  /* The whole card opens the balance page */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+.balc-prompt {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-card);
+  color: var(--accent-primary);
+}
+.balc-prompt p {
+  flex: 1 1 180px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.balc-prompt-link {
+  padding: 6px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-primary);
+  text-decoration: none;
+}
+.balc-prompt button {
+  display: flex;
+  padding: 8px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}

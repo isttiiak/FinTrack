@@ -5,6 +5,7 @@ import {
   buildTransactionCsvText,
   buildEventExportRows,
   buildBudgetExportRows,
+  buildBalanceExportRows,
   buildRecurringExportRows,
   slugifyFilename,
   buildEventSummarySheetRows,
@@ -179,6 +180,19 @@ describe('buildEventExportRows / buildBudgetExportRows / buildRecurringExportRow
       Account: 'bKash',
       Description: "'-Monthly bill",
     })
+  })
+})
+
+describe('buildBalanceExportRows', () => {
+  it('names each kind of entry and sanitizes the note', () => {
+    const base = { id: 'b', user_id: 'u', created_at: '', entry_date: '2026-12-25' }
+    expect(buildBalanceExportRows([
+      { ...base, kind: 'set', amount: 1000, note: null },
+      { ...base, kind: 'add', amount: 50, note: '=SUM(1)' },
+    ])).toEqual([
+      { Date: '2026-12-25', Type: 'Balance set', Amount: 1000, Note: '' },
+      { Date: '2026-12-25', Type: 'Money added', Amount: 50, Note: "'=SUM(1)" },
+    ])
   })
 })
 
