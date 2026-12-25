@@ -218,7 +218,7 @@ export default function EventForm({ editing, onClose, onCreated }: EventFormProp
                       <button
                         key={val}
                         type="button"
-                        className={cn('evf-status-btn', field.value === val && 'evf-status-btn-active')}
+                        aria-pressed={field.value === val} className={cn('evf-status-btn', field.value === val && 'evf-status-btn-active')}
                         onClick={() => field.onChange(val)}
                       >
                         {label}

@@ -56,7 +56,7 @@
   top: 12px;
   right: 12px;
   background: none;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 8px;
   width: 36px;
   height: 36px;
@@ -141,7 +141,7 @@
   width: 100%;
   padding: 6px 10px 6px 28px;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: var(--bg-card);
   color: var(--text-primary);
   font-size: 12px;
@@ -150,6 +150,7 @@
 .fac-rail-search-input:focus {
   outline: none;
   border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 
 .fac-rail-list {
@@ -183,9 +184,10 @@
   background: var(--bg-hover);
 }
 
-.fac-session-item-active {
-  background: rgba(79, 169, 129, 0.1);
-  border-color: rgba(79, 169, 129, 0.28);
+.fac-session-item-active,
+.fac-session-item-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
 }
 
 .fac-session-select {
@@ -412,7 +414,7 @@
   border-radius: 7px;
   border: none;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--text-control);
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
@@ -425,9 +427,12 @@
   color: var(--text-primary);
 }
 
-.fac-scope-pill-active {
-  background: rgba(79, 169, 129, 0.18);
-  color: var(--accent-teal);
+.fac-scope-pill-active,
+.fac-scope-pill-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 
 .fac-focuses {
@@ -439,9 +444,9 @@
 .fac-focus-pill {
   padding: 4px 9px;
   border-radius: 20px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text-control);
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
@@ -456,10 +461,12 @@
   border-color: rgba(194, 162, 78, 0.4);
 }
 
-.fac-focus-pill-active {
-  background: rgba(194, 162, 78, 0.14);
-  border-color: rgba(194, 162, 78, 0.45);
-  color: var(--accent-gold);
+.fac-focus-pill-active,
+.fac-focus-pill-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 
 .fac-inspect-btn {
@@ -469,19 +476,21 @@
   gap: 5px;
   padding: 5px 10px;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: none;
-  color: var(--text-muted);
+  color: var(--text-control);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .fac-inspect-btn:hover,
-.fac-inspect-btn-active {
-  color: var(--accent-teal);
-  border-color: rgba(79, 169, 129, 0.35);
-  background: rgba(79, 169, 129, 0.08);
+.fac-inspect-btn-active,
+.fac-inspect-btn-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 
 .fac-inspector {
@@ -520,7 +529,7 @@
   padding: 10px 12px;
   border-radius: 10px;
   background: #0d120f;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-secondary);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
@@ -626,7 +635,7 @@
   text-align: left;
   padding: 11px 13px;
   border-radius: 11px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: var(--bg-elevated);
   color: var(--text-primary);
   cursor: pointer;
@@ -748,7 +757,7 @@
 .fac-followup-chip {
   padding: 5px 11px;
   border-radius: 20px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: var(--bg-elevated);
   color: var(--text-secondary);
   font-size: 11.5px;
@@ -798,6 +807,7 @@
 }
 .fac-composer-row:focus-within {
   border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 .fac-composer-row .aih-chat-send {
   border-radius: 50%;

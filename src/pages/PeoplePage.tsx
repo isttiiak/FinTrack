@@ -201,7 +201,7 @@ export default function PeoplePage() {
           {([['all', 'All people'], ['lent', '💸 Lent'], ['debt', '🏦 Debt']] as [PeopleTab, string][]).map(([t, label]) => (
             <button
               key={t}
-              className={`pmp-tab ${tab === t ? 'pmp-tab-active' : ''}`}
+              aria-pressed={tab === t} className={`pmp-tab ${tab === t ? 'pmp-tab-active' : ''}`}
               onClick={() => setTab(t)}
             >
               {label}

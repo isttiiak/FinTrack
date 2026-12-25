@@ -167,7 +167,7 @@
   font-weight: 500;
   cursor: pointer;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-muted);
   transition: all 0.15s;
   white-space: nowrap;
@@ -176,10 +176,12 @@
   color: var(--text-primary);
   background: var(--bg-hover);
 }
-.ledger-sort-active {
-  color: var(--accent-primary) !important;
-  border-color: rgba(79, 169, 129, 0.35) !important;
-  background: rgba(79, 169, 129, 0.08) !important;
+.ledger-sort-active,
+.ledger-sort-active:hover {
+  background: var(--selected-bg) !important;
+  border-color: var(--selected-border) !important;
+  color: var(--selected-text) !important;
+  font-weight: 600;
 }
 @media (max-width: 480px) {
   .ledgerpage-ledger-tab {
@@ -194,7 +196,7 @@
   font-weight: 500;
   cursor: pointer;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-secondary);
   transition:
     background 0.15s,
@@ -205,10 +207,12 @@
   background: var(--bg-hover);
   color: var(--text-primary);
 }
-.ledger-tab-active {
-  background: linear-gradient(135deg, #3e9b72, #4fa981 60%, #c2a24e);
-  border-color: transparent;
-  color: #fff;
+.ledger-tab-active,
+.ledger-tab-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 
 .ledger-list {

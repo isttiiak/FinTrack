@@ -564,7 +564,7 @@ export default function DataSettingsPage() {
 
       <div className="dsp-tabs">
         {TABS.map((t) => (
-          <button key={t.id} className={`dsp-tab ${tab === t.id ? 'dsp-tab-active' : ''}`}
+          <button key={t.id} aria-pressed={tab === t.id} className={`dsp-tab ${tab === t.id ? 'dsp-tab-active' : ''}`}
             onClick={() => setTab(t.id)}>{t.label}</button>
         ))}
       </div>

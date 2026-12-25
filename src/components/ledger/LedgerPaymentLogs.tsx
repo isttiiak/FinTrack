@@ -88,7 +88,7 @@ export default function LedgerPaymentLogs({ persons }: { persons: PersonWithLedg
         <div className="lpl-filters">
           <Filter size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
           <button
-            className={`lpl-pill ${filterPerson === null ? 'lpl-pill-active' : ''}`}
+            aria-pressed={filterPerson === null} className={`lpl-pill ${filterPerson === null ? 'lpl-pill-active' : ''}`}
             onClick={() => setFilterPerson(null)}
           >
             All people

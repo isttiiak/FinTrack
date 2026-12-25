@@ -22,8 +22,8 @@
   font-weight: 500;
   cursor: pointer;
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
+  border: 1px solid var(--border-control);
+  color: var(--text-control);
   transition: background 0.12s;
   display: flex;
   align-items: center;
@@ -33,10 +33,12 @@
   background: var(--bg-hover);
   color: var(--text-primary);
 }
-.itl-pill-active {
-  background: linear-gradient(135deg, #c2a24e, #c9736e);
-  border-color: transparent;
-  color: #fff;
+.itl-pill-active,
+.itl-pill-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 .itl-pill-count {
   background: var(--bg-elevated);
@@ -308,6 +310,6 @@
     width: 30px;
     height: 30px;
     background: var(--bg-elevated);
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-control);
   }
 }

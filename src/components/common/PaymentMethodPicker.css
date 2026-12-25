@@ -28,12 +28,12 @@
   font-weight: 500;
   cursor: pointer;
   background: var(--bg-elevated);
-  border: 2px solid var(--border);
-  color: var(--text-secondary);
+  border: 2px solid var(--border-control);
+  color: var(--text-control);
   transition: all 0.12s;
 }
 .pmp-chip:hover {
-  border-color: rgba(79, 169, 129, 0.3);
+  border-color: rgba(79, 169, 129, 0.6);
   color: var(--text-primary);
 }
 .pmp-chip-text {
@@ -43,9 +43,9 @@
 }
 .pmp-chip-active,
 .pmp-chip-active:hover {
-  background: rgba(79, 169, 129, 0.12);
-  border-color: rgba(79, 169, 129, 0.5);
-  color: var(--accent-primary);
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
   font-weight: 600;
 }
 .pmp-chip-none {
@@ -96,8 +96,9 @@
 }
 .pmp-switch-active,
 .pmp-switch-active:hover {
-  background: rgba(79, 169, 129, 0.15);
-  color: var(--accent-primary);
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
   font-weight: 600;
 }
 
@@ -122,6 +123,8 @@
 }
 .pmp-add-input:focus {
   outline: none;
+  border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 .pmp-add-save {
   display: flex;
@@ -154,7 +157,7 @@
   border-radius: 8px;
   cursor: pointer;
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-muted);
 }
 .pmp-add-cancel:hover {

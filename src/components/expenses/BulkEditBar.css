@@ -45,7 +45,7 @@
   padding: 0 10px;
   border-radius: 9px;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-primary);
   font-size: 13px;
 }
@@ -70,7 +70,7 @@
 }
 .bulkbar-close {
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-secondary);
 }
 .bulkbar-select:disabled,

@@ -85,7 +85,7 @@
   height: 36px;
   border-radius: 8px;
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-secondary);
   cursor: pointer;
   display: flex;
@@ -108,7 +108,7 @@
   height: 36px;
   border-radius: 8px;
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-secondary);
   cursor: pointer;
   display: flex;

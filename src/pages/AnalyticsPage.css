@@ -24,9 +24,9 @@
   align-items: center;
   gap: 6px;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 10px;
-  color: var(--text-secondary);
+  color: var(--text-control);
   font-size: 13px;
   font-weight: 500;
   padding: 8px 12px;
@@ -40,18 +40,16 @@
   background: var(--bg-hover);
   color: var(--text-primary);
 }
-.analytics-event-toggle-active {
-  background: rgba(79, 169, 129, 0.14);
-  border-color: rgba(79, 169, 129, 0.45);
-  color: var(--accent-teal);
-}
+.analytics-event-toggle-active,
 .analytics-event-toggle-active:hover {
-  background: rgba(79, 169, 129, 0.2);
-  color: var(--accent-teal);
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 .analytics-month-picker {
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 10px;
   color: var(--text-primary);
   font-size: 13px;
@@ -61,6 +59,7 @@
 .analytics-month-picker:focus {
   outline: none;
   border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 
 /* KPIs */
@@ -117,8 +116,8 @@
   font-weight: 500;
   cursor: pointer;
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
+  border: 1px solid var(--border-control);
+  color: var(--text-control);
   transition:
     background 0.15s,
     color 0.15s;
@@ -127,10 +126,12 @@
   background: var(--bg-hover);
   color: var(--text-primary);
 }
-.analytics-tab-active {
-  background: linear-gradient(135deg, #3e9b72, #4fa981 60%, #c2a24e);
-  border-color: transparent;
-  color: #fff;
+.analytics-tab-active,
+.analytics-tab-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 
 /* Grid */

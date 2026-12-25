@@ -973,7 +973,7 @@ export default function EventDetailPage() {
                     <button
                       key={val}
                       type="button"
-                      className={`edp-sort-chip ${sort === val ? 'edp-sort-chip-active' : ''}`}
+                      aria-pressed={sort === val} className={`edp-sort-chip ${sort === val ? 'edp-sort-chip-active' : ''}`}
                       onClick={() => setSort(val)}
                     >
                       {label}
@@ -997,7 +997,7 @@ export default function EventDetailPage() {
                   <button
                     key={val}
                     type="button"
-                    className={`edp-sort-chip ${txnTypeFilter === val ? 'edp-sort-chip-active' : ''}`}
+                    aria-pressed={txnTypeFilter === val} className={`edp-sort-chip ${txnTypeFilter === val ? 'edp-sort-chip-active' : ''}`}
                     onClick={() => setTxnTypeFilter(val)}
                   >
                     {label}
@@ -1018,7 +1018,7 @@ export default function EventDetailPage() {
                   <button
                     key={cat}
                     type="button"
-                    className={`edp-sort-chip ${txnCatFilter === cat ? 'edp-sort-chip-active' : ''}`}
+                    aria-pressed={txnCatFilter === cat} className={`edp-sort-chip ${txnCatFilter === cat ? 'edp-sort-chip-active' : ''}`}
                     onClick={() => setTxnCatFilter(cat)}
                   >
                     {cat}

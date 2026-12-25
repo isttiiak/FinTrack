@@ -631,7 +631,7 @@ export default function SharedExpenseForm({
                   <button
                     key={m}
                     type="button"
-                    className={`hh-method-chip ${active ? 'hh-method-chip-active' : ''}`}
+                    aria-pressed={active} className={`hh-method-chip ${active ? 'hh-method-chip-active' : ''}`}
                     onClick={() => setPaymentMethod(active ? '' : m)}
                   >
                     {m}

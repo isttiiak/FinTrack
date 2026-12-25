@@ -9,6 +9,16 @@
   --border: #212a24;
   --border-focus: #4fa981;
 
+  /* One look per state, everywhere. A "selected" class uses the three
+     --selected tokens, and anything that can be pressed or typed in uses
+     --border-control. The brand gradient is only for a page's main action. */
+  --border-control: #3d4c42;
+  --text-control: #aab5ac;
+  --selected-bg: rgba(79, 169, 129, 0.2);
+  --selected-border: #4fa981;
+  --selected-text: #8ed0b1;
+  --focus-ring: 0 0 0 3px rgba(79, 169, 129, 0.35);
+
   --accent-primary: #4fa981;
   --accent-secondary: #3e9b72;
   --accent-gold: #c2a24e;
@@ -246,6 +256,14 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover {
   outline-offset: 2px;
 }
 
+button:disabled {
+  cursor: not-allowed;
+}
+/* :where keeps this weaker than any class with its own disabled look */
+:where(button:disabled) {
+  opacity: 0.5;
+}
+
 /* ── Selection ──────────────────────────────────── */
 ::selection {
   background: rgba(79, 169, 129, 0.3);
@@ -332,7 +350,7 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover {
 /* ── Input base ─────────────────────────────────── */
 .input-base {
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
   color: var(--text-primary);
   padding: 10px 14px;
@@ -348,7 +366,7 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover {
 .input-base:focus {
   outline: none;
   border-color: var(--border-focus);
-  box-shadow: 0 0 0 3px rgba(79, 169, 129, 0.15);
+  box-shadow: var(--focus-ring);
 }
 
 /* ── Button base ─────────────────────────────────── */
@@ -410,7 +428,7 @@ svg[style*="vertical-align"] {
 .btn-ghost {
   background: transparent;
   color: var(--text-secondary);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
   padding: 10px 20px;
   font-size: 14px;
@@ -690,7 +708,7 @@ h3 {
 /* ── MonthPicker (components/common/MonthPicker.tsx) ─────────────── */
 .month-input {
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 8px;
   color: var(--text-primary);
   font-size: 13px;
@@ -700,6 +718,7 @@ h3 {
 .month-input:focus {
   outline: none;
   border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 
 /* ── ExpenseList (components/expenses/ExpenseList.tsx) ────────────── */
@@ -818,7 +837,7 @@ h3 {
   border-radius: 10px;
   font-size: 10px;
   font-weight: 600;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   cursor: pointer;
   transition: opacity 0.12s;
 }
@@ -884,7 +903,7 @@ h3 {
   align-items: center;
   font-size: 12px;
   font-weight: 600;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   cursor: pointer;
   white-space: nowrap;
   transition:
@@ -953,8 +972,10 @@ h3 {
   background: var(--bg-elevated);
 }
 
-.expense-card-selected {
-  border-color: var(--accent-primary);
+.expense-card-selected,
+.expense-card-selected:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
 }
 .expense-card-check {
   display: flex;
@@ -1102,22 +1123,25 @@ h3 {
     gap: 6px;
   }
 }
-.mobile-nav-item-active {
-  color: var(--accent-primary);
-}
-.mobile-nav-menu-btn {
-  color: var(--text-muted);
-}
 .mobile-nav-menu-btn:hover {
   color: var(--text-primary);
+}
+
+.mobile-nav-item-active,
+.mobile-nav-item-active:hover {
+  color: var(--selected-text);
+  font-weight: 600;
+}
+.mobile-nav-item-active svg {
+  color: var(--accent-primary);
 }
 
 .mobile-nav-indicator {
   position: absolute;
   top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 24px;
+  /* Not centred with a transform: Framer Motion animates that */
+  left: calc(50% - 16px);
+  width: 32px;
   height: 3px;
   border-radius: 0 0 3px 3px;
   background: var(--accent-primary);

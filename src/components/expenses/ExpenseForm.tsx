@@ -456,7 +456,7 @@ export default function ExpenseForm({ editing, repeatOf, defaultType = 'Expense'
                   render={({ field }) => (
                     <button
                       type="button"
-                      className={cn('ef-type-btn', field.value === t && 'ef-type-btn-active')}
+                      aria-pressed={field.value === t} className={cn('ef-type-btn', field.value === t && 'ef-type-btn-active')}
                       onClick={() => field.onChange(t)}
                       style={field.value === t ? {
                         background: t === 'Expense'
@@ -623,7 +623,7 @@ export default function ExpenseForm({ editing, repeatOf, defaultType = 'Expense'
                 <div className="ef-event-chips">
                   <button
                     type="button"
-                    className={cn('ef-event-chip', !field.value && 'ef-event-chip-active')}
+                    aria-pressed={!field.value} className={cn('ef-event-chip', !field.value && 'ef-event-chip-active')}
                     onClick={() => field.onChange(null)}
                   >
                     None
@@ -635,7 +635,7 @@ export default function ExpenseForm({ editing, repeatOf, defaultType = 'Expense'
                       <button
                         key={ev.id}
                         type="button"
-                        className={cn('ef-event-chip', active && 'ef-event-chip-active')}
+                        aria-pressed={active} className={cn('ef-event-chip', active && 'ef-event-chip-active')}
                         style={
                           active
                             ? {
@@ -683,7 +683,7 @@ export default function ExpenseForm({ editing, repeatOf, defaultType = 'Expense'
             <div className="ef-field">
               <button
                 type="button"
-                className={cn('ef-recur-toggle', makeRecurring && 'ef-recur-toggle-active')}
+                aria-pressed={Boolean(makeRecurring)} className={cn('ef-recur-toggle', makeRecurring && 'ef-recur-toggle-active')}
                 onClick={() => setMakeRecurring((v) => !v)}
               >
                 <Repeat size={14} /> Make this recurring
@@ -701,7 +701,7 @@ export default function ExpenseForm({ editing, repeatOf, defaultType = 'Expense'
                       <button
                         key={c}
                         type="button"
-                        className={cn('ef-recur-cadence-btn', recurringCadence === c && 'ef-recur-cadence-btn-active')}
+                        aria-pressed={recurringCadence === c} className={cn('ef-recur-cadence-btn', recurringCadence === c && 'ef-recur-cadence-btn-active')}
                         onClick={() => setRecurringCadence(c)}
                       >
                         {c}

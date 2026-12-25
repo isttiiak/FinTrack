@@ -103,7 +103,7 @@ export default function LedgerSummaryTab({ persons }: { persons: PersonWithLedge
   function SortBtn({ field, label }: { field: SortField; label: string }) {
     const active = sortField === field
     return (
-      <button className={`lst-sort-btn ${active ? 'lst-sort-active' : ''}`} onClick={() => toggleSort(field)}>
+      <button aria-pressed={active} className={`lst-sort-btn ${active ? 'lst-sort-active' : ''}`} onClick={() => toggleSort(field)}>
         {label} {active ? (sortDir === 'asc' ? '↑' : '↓') : ''}
       </button>
     )

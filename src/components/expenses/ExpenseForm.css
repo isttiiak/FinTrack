@@ -54,7 +54,7 @@
   height: 30px;
   border-radius: 8px;
   background: var(--bg-hover);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-secondary);
   cursor: pointer;
   display: flex;
@@ -84,7 +84,7 @@
   font-weight: 600;
   cursor: pointer;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-secondary);
   transition:
     background 0.15s,
@@ -121,7 +121,7 @@
 
 .ef-input {
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 10px;
   color: var(--text-primary);
   font-size: 14px;
@@ -137,7 +137,7 @@
 .ef-input:focus {
   outline: none;
   border-color: var(--border-focus);
-  box-shadow: 0 0 0 3px rgba(79, 169, 129, 0.15);
+  box-shadow: var(--focus-ring);
 }
 .ef-input-error {
   border-color: var(--accent-red) !important;
@@ -162,7 +162,7 @@
   -moz-appearance: none;
   appearance: none;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 10px;
   color: var(--text-primary);
   font-size: 14px;
@@ -175,7 +175,7 @@
 .ef-select:focus {
   outline: none;
   border-color: var(--border-focus);
-  box-shadow: 0 0 0 3px rgba(79, 169, 129, 0.15);
+  box-shadow: var(--focus-ring);
 }
 .ef-select option,
 .ef-select optgroup {
@@ -282,9 +282,9 @@
   gap: 7px;
   align-self: flex-start;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 10px;
-  color: var(--text-secondary);
+  color: var(--text-control);
   font-size: 13px;
   font-weight: 500;
   padding: 8px 14px;
@@ -298,10 +298,12 @@
   background: var(--bg-hover);
   color: var(--text-primary);
 }
-.ef-recur-toggle-active {
-  background: rgba(79, 169, 129, 0.14);
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
+.ef-recur-toggle-active,
+.ef-recur-toggle-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 .ef-recur-cadence-row {
   display: flex;
@@ -317,8 +319,8 @@
   font-weight: 600;
   cursor: pointer;
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
+  border: 1px solid var(--border-control);
+  color: var(--text-control);
   transition:
     background 0.15s,
     color 0.15s,
@@ -328,10 +330,12 @@
   background: var(--bg-hover);
   color: var(--text-primary);
 }
-.ef-recur-cadence-btn-active {
-  background: rgba(79, 169, 129, 0.14);
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
+.ef-recur-cadence-btn-active,
+.ef-recur-cadence-btn-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 
 /* Event chips */
@@ -351,8 +355,8 @@
   font-weight: 500;
   cursor: pointer;
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
+  border: 1px solid var(--border-control);
+  color: var(--text-control);
   transition:
     background 0.12s,
     color 0.12s,
@@ -362,10 +366,12 @@
   background: var(--bg-hover);
   color: var(--text-primary);
 }
-.ef-event-chip-active {
-  background: rgba(79, 169, 129, 0.14);
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
+.ef-event-chip-active,
+.ef-event-chip-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 .ef-event-chip-new {
   border-style: dashed;

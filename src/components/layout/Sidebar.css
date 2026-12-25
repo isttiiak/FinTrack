@@ -119,7 +119,7 @@
   border-radius: 10px;
   cursor: pointer;
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-muted);
   font-size: 13px;
   text-align: left;
@@ -137,7 +137,7 @@
   font-size: 10px;
   font-family: inherit;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
 }
 
 .sidebar-nav {
@@ -164,8 +164,10 @@
   color: var(--text-primary);
   background: var(--bg-hover);
 }
-.sidebar-nav-item-active {
-  color: var(--text-primary);
+.sidebar-nav-item-active,
+.sidebar-nav-item-active:hover {
+  color: var(--selected-text);
+  font-weight: 600;
 }
 .sidebar-nav-item-btn {
   background: none;
@@ -185,9 +187,18 @@
   position: absolute;
   inset: 0;
   border-radius: 10px;
-  background: var(--bg-elevated);
-  border: 1px solid rgba(79, 169, 129, 0.2);
+  background: var(--selected-bg);
   z-index: -1;
+}
+.sidebar-active-bg::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent-primary);
 }
 
 .sidebar-bottom {

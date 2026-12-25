@@ -68,13 +68,13 @@ export default function InvestmentTransactionLogs({ investments }: { investments
       {Object.keys(invSummary).length > 1 && (
         <div className="itl-filters">
           <Filter size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-          <button className={`itl-pill ${!filterInv ? 'itl-pill-active' : ''}`} onClick={() => setFilterInv(null)}>
+          <button aria-pressed={!filterInv} className={`itl-pill ${!filterInv ? 'itl-pill-active' : ''}`} onClick={() => setFilterInv(null)}>
             All investments
           </button>
           {Object.entries(invSummary).map(([id, s]) => (
             <button
               key={id}
-              className={`itl-pill ${filterInv === id ? 'itl-pill-active' : ''}`}
+              aria-pressed={filterInv === id} className={`itl-pill ${filterInv === id ? 'itl-pill-active' : ''}`}
               onClick={() => setFilterInv(filterInv === id ? null : id)}
             >
               {s.name} <span className="itl-pill-count">{s.count}</span>

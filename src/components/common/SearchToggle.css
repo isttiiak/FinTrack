@@ -10,8 +10,8 @@
   border-radius: 8px;
   flex-shrink: 0;
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
+  border: 1px solid var(--border-control);
+  color: var(--text-control);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -25,9 +25,12 @@
   background: var(--bg-hover);
   color: var(--text-primary);
 }
-.stg-icon-btn-active {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
+.stg-icon-btn-active,
+.stg-icon-btn-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 
 .stg-input-row {
@@ -41,7 +44,7 @@
   border-radius: 8px;
   background: var(--bg-card);
   border: 1px solid var(--border-focus);
-  box-shadow: 0 0 0 3px rgba(79, 169, 129, 0.15);
+  box-shadow: var(--focus-ring);
 }
 .stg-icon {
   color: var(--text-muted);

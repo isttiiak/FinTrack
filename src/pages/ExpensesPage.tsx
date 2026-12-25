@@ -461,7 +461,7 @@ export default function ExpensesPage() {
                   {(isExpensesOnly ? (['All', 'Expense'] as const) : (['All', 'Expense', 'Income'] as const)).map((t) => (
                     <button
                       key={t}
-                      className={cn('filter-chip', typeFilter === t && 'filter-chip-active')}
+                      aria-pressed={typeFilter === t} className={cn('filter-chip', typeFilter === t && 'filter-chip-active')}
                       onClick={() => setTypeFilter(t)}
                     >
                       {t}
@@ -489,7 +489,7 @@ export default function ExpensesPage() {
                     {mainGroups.map((g) => (
                       <button
                         key={g}
-                        className={cn('filter-chip', groupFilter === g && 'filter-chip-active')}
+                        aria-pressed={groupFilter === g} className={cn('filter-chip', groupFilter === g && 'filter-chip-active')}
                         onClick={() => setGroupFilter(g)}
                       >
                         {g}
@@ -516,7 +516,7 @@ export default function ExpensesPage() {
                     ] as const).map(([val, label]) => (
                       <button
                         key={val}
-                        className={cn('filter-chip', eventFilter === val && 'filter-chip-active')}
+                        aria-pressed={eventFilter === val} className={cn('filter-chip', eventFilter === val && 'filter-chip-active')}
                         onClick={() => setEventFilter(val)}
                       >
                         {label}
@@ -525,7 +525,7 @@ export default function ExpensesPage() {
                     {events.map((ev) => (
                       <button
                         key={ev.id}
-                        className={cn('filter-chip filter-chip-event', eventFilter === ev.id && 'filter-chip-active')}
+                        aria-pressed={eventFilter === ev.id} className={cn('filter-chip filter-chip-event', eventFilter === ev.id && 'filter-chip-active')}
                         onClick={() => setEventFilter(ev.id)}
                       >
                         <span className="filter-chip-dot" style={{ backgroundColor: safeEventColor(ev.color_hex) }} />
@@ -548,7 +548,7 @@ export default function ExpensesPage() {
                   {methodChoices.map((m) => (
                     <button
                       key={m}
-                      className={cn('filter-chip', methodFilter === m && 'filter-chip-active')}
+                      aria-pressed={methodFilter === m} className={cn('filter-chip', methodFilter === m && 'filter-chip-active')}
                       onClick={() => setMethodFilter(m)}
                     >
                       {m === 'All' ? m : formatPaymentMethod(m)}
@@ -613,7 +613,7 @@ export default function ExpensesPage() {
                   {SORT_OPTIONS.map(([v, label]) => (
                     <button
                       key={v}
-                      className={cn('filter-chip', sort === v && 'filter-chip-active')}
+                      aria-pressed={sort === v} className={cn('filter-chip', sort === v && 'filter-chip-active')}
                       onClick={() => setSort(v)}
                     >
                       {label}

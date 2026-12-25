@@ -120,7 +120,7 @@ export default function HouseholdAnalyticsTab({
             <button
               key={key}
               type="button"
-              className={cn('hh-tab', preset === key && 'hh-tab-active')}
+              aria-pressed={preset === key} className={cn('hh-tab', preset === key && 'hh-tab-active')}
               style={{ padding: '5px 12px', fontSize: 12 }}
               onClick={() => setPreset(key)}
             >

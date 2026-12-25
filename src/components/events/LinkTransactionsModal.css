@@ -61,7 +61,7 @@
   height: 30px;
   border-radius: 8px;
   background: var(--bg-hover);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-secondary);
   cursor: pointer;
   display: flex;
@@ -98,13 +98,14 @@
   padding: 9px 12px 9px 32px;
   border-radius: 10px;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-primary);
   font-size: 13px;
 }
 .ltm-search:focus {
   outline: none;
   border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 
 .ltm-toggles {
@@ -177,9 +178,10 @@
 .ltm-row:hover {
   background: var(--bg-hover);
 }
-.ltm-row-selected {
-  border-color: rgba(79, 169, 129, 0.45);
-  background: rgba(79, 169, 129, 0.08);
+.ltm-row-selected,
+.ltm-row-selected:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
 }
 .ltm-row input[type="checkbox"] {
   accent-color: var(--accent-primary);

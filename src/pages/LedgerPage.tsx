@@ -138,7 +138,7 @@ export default function LedgerPage() {
           {([['all', 'All'], ['lent', '💸 Lent'], ['debt', '🏦 Debt'], ['summary', '📊 Summary'], ['logs', '💳 Payment logs']] as [Tab, string][]).map(([t, label]) => (
             <button
               key={t}
-              className={`ledgerpage-ledger-tab ${activeTab === t ? 'ledger-tab-active' : ''}`}
+              aria-pressed={activeTab === t} className={`ledgerpage-ledger-tab ${activeTab === t ? 'ledger-tab-active' : ''}`}
               onClick={() => setActiveTab(t)}
             >
               {label}

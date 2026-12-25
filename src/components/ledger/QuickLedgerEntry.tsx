@@ -193,7 +193,7 @@ export default function QuickLedgerEntry({ onClose }: QuickLedgerEntryProps) {
                 render={({ field }) => (
                   <button
                     type="button"
-                    className={cn('qle-type-btn', field.value === t && 'qle-type-btn-active')}
+                    aria-pressed={field.value === t} className={cn('qle-type-btn', field.value === t && 'qle-type-btn-active')}
                     onClick={() => field.onChange(t)}
                     style={field.value === t ? {
                       background: t === 'Lent'

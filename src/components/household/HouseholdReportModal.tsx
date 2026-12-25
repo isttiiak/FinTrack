@@ -225,7 +225,7 @@ export default function HouseholdReportModal({
               <button
                 key={key}
                 type="button"
-                className={cn('hh-tab', preset === key && 'hh-tab-active')}
+                aria-pressed={preset === key} className={cn('hh-tab', preset === key && 'hh-tab-active')}
                 style={{ padding: '4px 11px', fontSize: 12 }}
                 onClick={() => setPreset(key)}
               >

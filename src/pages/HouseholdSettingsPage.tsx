@@ -616,7 +616,7 @@ function SettingsBody({
                     key={c.hex}
                     type="button"
                     disabled={isDisabled}
-                    className={`hh-swatch ${active ? 'hh-swatch-active' : ''}`}
+                    aria-pressed={active} className={`hh-swatch ${active ? 'hh-swatch-active' : ''}`}
                     style={{ background: c.hex }}
                     title={c.label}
                     aria-label={c.label}
@@ -714,7 +714,7 @@ function SettingsBody({
                       key={c.hex}
                       type="button"
                       disabled={isDisabled}
-                      className={`hh-swatch ${active ? 'hh-swatch-active' : ''}`}
+                      aria-pressed={active} className={`hh-swatch ${active ? 'hh-swatch-active' : ''}`}
                       style={{ background: c.hex }}
                       title={c.label}
                       aria-label={c.label}

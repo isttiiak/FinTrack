@@ -196,7 +196,7 @@
   height: 28px;
   border-radius: 7px;
   background: none;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-muted);
   cursor: pointer;
   transition:
@@ -476,7 +476,7 @@
 }
 .aih-input {
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 8px;
   color: var(--text-primary);
   font-size: 14px;
@@ -486,6 +486,7 @@
 .aih-input:focus {
   outline: none;
   border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 .aih-input::placeholder {
   color: var(--text-muted);
@@ -518,7 +519,7 @@
   font-weight: 600;
   cursor: pointer;
   background: none;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-muted);
   transition:
     color 0.12s,
@@ -624,7 +625,7 @@
   font-size: 12px;
   cursor: pointer;
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-secondary);
   transition: all 0.12s;
   text-align: left;
@@ -642,7 +643,7 @@
 .aih-chat-input {
   flex: 1;
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 10px;
   color: var(--text-primary);
   font-size: 14px;
@@ -652,6 +653,7 @@
 .aih-chat-input:focus {
   outline: none;
   border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 .aih-chat-input::placeholder {
   color: var(--text-muted);
@@ -704,9 +706,9 @@
   gap: 5px;
   padding: 5px 10px;
   border-radius: 9px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text-control);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -718,8 +720,10 @@
 .aih-source-toggle:hover {
   color: var(--text-primary);
 }
-.aih-source-toggle-active {
-  background: rgba(79, 169, 129, 0.14);
-  border-color: rgba(79, 169, 129, 0.35);
-  color: var(--accent-teal);
+.aih-source-toggle-active,
+.aih-source-toggle-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }

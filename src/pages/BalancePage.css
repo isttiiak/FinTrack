@@ -115,7 +115,7 @@
   width: 44px;
   height: 26px;
   border-radius: 13px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: var(--bg-hover);
   cursor: pointer;
   transition: background 0.15s;
@@ -184,16 +184,18 @@
 .bal-filter-btn {
   padding: 6px 12px;
   border-radius: 999px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--text-control);
   font-size: 12px;
   cursor: pointer;
 }
-.bal-filter-btn-active {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
-  background: rgba(79, 169, 129, 0.1);
+.bal-filter-btn-active,
+.bal-filter-btn-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 .bal-list {
   list-style: none;

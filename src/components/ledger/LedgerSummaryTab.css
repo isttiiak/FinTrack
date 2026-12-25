@@ -43,7 +43,7 @@
   font-size: 12px;
   cursor: pointer;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-secondary);
   transition: background 0.12s;
 }
@@ -51,10 +51,12 @@
   background: var(--bg-hover);
   color: var(--text-primary);
 }
-.lst-sort-active {
-  background: rgba(79, 169, 129, 0.1);
-  border-color: rgba(79, 169, 129, 0.3);
-  color: var(--accent-primary);
+.lst-sort-active,
+.lst-sort-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 
 .lst-table {

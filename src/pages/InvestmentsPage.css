@@ -114,8 +114,8 @@
   font-weight: 500;
   cursor: pointer;
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
+  border: 1px solid var(--border-control);
+  color: var(--text-control);
   transition:
     background 0.15s,
     color 0.15s;
@@ -130,10 +130,12 @@
     font-size: 12px;
   }
 }
-.inv-tab-active {
-  background: linear-gradient(135deg, #c2a24e, #c9736e);
-  border-color: transparent;
-  color: #fff;
+.inv-tab-active,
+.inv-tab-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 
 .inv-list {
@@ -321,7 +323,7 @@
   font-size: 12px;
   font-weight: 600;
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   cursor: pointer;
   transition:
     background 0.12s,

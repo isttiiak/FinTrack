@@ -23,8 +23,8 @@
   font-weight: 500;
   cursor: pointer;
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
+  border: 1px solid var(--border-control);
+  color: var(--text-control);
   transition:
     background 0.12s,
     color 0.12s;
@@ -36,10 +36,12 @@
   background: var(--bg-hover);
   color: var(--text-primary);
 }
-.lpl-pill-active {
-  background: linear-gradient(135deg, #3e9b72, #4fa981 60%, #c2a24e);
-  border-color: transparent;
-  color: #fff;
+.lpl-pill-active,
+.lpl-pill-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 
 /* Person dropdown */
@@ -56,7 +58,7 @@
   appearance: none;
   cursor: pointer;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 20px;
   color: var(--text-primary);
   font-size: 12px;
@@ -70,6 +72,7 @@
 .lpl-person-select:focus {
   outline: none;
   border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 .lpl-person-select option {
   background: #18201a;
@@ -271,7 +274,7 @@
   align-items: center;
   font-size: 11px;
   font-weight: 600;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   cursor: pointer;
   white-space: nowrap;
   transition:

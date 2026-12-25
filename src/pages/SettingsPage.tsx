@@ -1004,7 +1004,7 @@ function AISectionForm() {
             Smart analysis, anomaly detection, goal planning, quick fill, and chat across the app.
           </p>
         </div>
-        <button className={`ai-power-btn ${aiEnabled ? 'ai-power-on' : 'ai-power-off'}`} onClick={toggleAI}>
+        <button aria-pressed={Boolean(aiEnabled)} className={`ai-power-btn ${aiEnabled ? 'ai-power-on' : 'ai-power-off'}`} onClick={toggleAI}>
           <Power size={14} />
           <span>{aiEnabled ? 'ON' : 'OFF'}</span>
         </button>
@@ -1224,7 +1224,7 @@ function NotificationsSection() {
                 <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{row.desc}</div>
               </div>
               <button
-                className={`ai-power-btn ${enabled ? 'ai-power-on' : 'ai-power-off'}`}
+                aria-pressed={Boolean(enabled)} className={`ai-power-btn ${enabled ? 'ai-power-on' : 'ai-power-off'}`}
                 onClick={() => toggle(row.key)}
                 disabled={saving === row.key || isDemo}
               >
@@ -1298,7 +1298,7 @@ function TrackingModeSection() {
           <button
             key={m.value}
             type="button"
-            className={cn('tracking-mode-btn', currentMode === m.value && 'tracking-mode-btn-active')}
+            aria-pressed={currentMode === m.value} className={cn('tracking-mode-btn', currentMode === m.value && 'tracking-mode-btn-active')}
             onClick={() => handlePick(m.value)}
             disabled={saving || isDemo}
           >
@@ -1447,7 +1447,7 @@ function DangerSection() {
           <AlertTriangle size={16} style={{ color: 'var(--accent-red)' }} /> Danger Zone
         </h2>
         <button
-          className={`danger-unlock-btn ${unlocked ? 'danger-unlock-on' : 'danger-unlock-off'}`}
+          aria-pressed={Boolean(unlocked)} className={`danger-unlock-btn ${unlocked ? 'danger-unlock-on' : 'danger-unlock-off'}`}
           onClick={() => setUnlocked((v) => !v)}
         >
           {unlocked ? <><Unlock size={13} /> Unlocked</> : <><Lock size={13} /> Locked</>}
@@ -1605,7 +1605,7 @@ export default function SettingsPage() {
             </p>
           </div>
           <button
-            className="btn-primary"
+            className="btn-ghost"
             style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}
             onClick={() => navigate({ to: '/settings/data' })}
           >
@@ -1624,7 +1624,7 @@ export default function SettingsPage() {
             </p>
           </div>
           <button
-            className="btn-primary"
+            className="btn-ghost"
             style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}
             onClick={() => navigate({ to: '/settings/recurring' })}
           >

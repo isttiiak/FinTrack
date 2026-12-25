@@ -157,7 +157,7 @@ function RecurringRuleForm({
                   render={({ field }) => (
                     <button
                       type="button"
-                      className={cn('rf-type-btn', field.value === t && 'rf-type-btn-active')}
+                      aria-pressed={field.value === t} className={cn('rf-type-btn', field.value === t && 'rf-type-btn-active')}
                       onClick={() => field.onChange(t)}
                       style={field.value === t ? {
                         background: t === 'Expense'
@@ -224,7 +224,7 @@ function RecurringRuleForm({
                   render={({ field }) => (
                     <button
                       type="button"
-                      className={cn('rf-cadence-btn', field.value === c && 'rf-cadence-btn-active')}
+                      aria-pressed={field.value === c} className={cn('rf-cadence-btn', field.value === c && 'rf-cadence-btn-active')}
                       onClick={() => field.onChange(c)}
                     >
                       {c}

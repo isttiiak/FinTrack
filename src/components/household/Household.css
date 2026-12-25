@@ -37,7 +37,7 @@
   border-radius: 8px;
   cursor: pointer;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-secondary);
   font-size: 13px;
   text-decoration: none;
@@ -59,7 +59,7 @@
   border-radius: 8px;
   cursor: pointer;
   background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-secondary);
   text-decoration: none;
 }
@@ -382,16 +382,18 @@
   cursor: pointer;
   font-size: 13px;
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
+  border: 1px solid var(--border-control);
+  color: var(--text-control);
 }
 .hh-tab:hover {
   background: var(--bg-hover);
 }
-.hh-tab-active {
-  background: rgba(79, 169, 129, 0.12);
-  border-color: rgba(79, 169, 129, 0.35);
-  color: var(--accent-primary);
+.hh-tab-active,
+.hh-tab-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 
 /* ── Lists ────────────────────────────────────────── */
@@ -697,6 +699,124 @@
   font-size: 12px;
   color: var(--text-muted);
 }
+/* ── Join screen: free names can be picked, joined ones can't ── */
+.hh-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.hh-pick legend {
+  margin-bottom: 6px;
+}
+.hh-pick-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  background: var(--bg-card);
+  border: 1px solid var(--border-control);
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.hh-pick-row:hover {
+  background: var(--bg-hover);
+}
+.hh-pick-row:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.hh-pick-row input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.hh-pick:disabled .hh-pick-row {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.hh-pick-row-active,
+.hh-pick-row-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+}
+.hh-pick-icon {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+.hh-pick-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.hh-pick-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.hh-pick-row-active .hh-pick-name {
+  font-weight: 600;
+}
+.hh-pick-hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.hh-pick-tick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-control);
+  color: var(--bg-page);
+}
+.hh-pick-row-active .hh-pick-tick {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+.hh-joined {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hh-joined-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  color: var(--text-muted);
+}
+.hh-joined-row .hh-member-dot {
+  opacity: 0.5;
+}
+.hh-joined-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.hh-joined-row .hh-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.hh-join-btn {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .hh-lock-note {
   margin: 2px 0 0;
   display: flex;
@@ -782,7 +902,7 @@
 .hh-input {
   width: 100%;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 8px;
   color: var(--text-primary);
   font-size: 14px;
@@ -791,6 +911,7 @@
 .hh-input:focus {
   outline: none;
   border-color: var(--border-focus);
+  box-shadow: var(--focus-ring);
 }
 .hh-two {
   display: grid;
@@ -808,13 +929,15 @@
   cursor: pointer;
   font-size: 13px;
   background: var(--bg-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   color: var(--text-secondary);
 }
-.hh-seg .hh-seg-active {
-  background: rgba(79, 169, 129, 0.12);
-  border-color: rgba(79, 169, 129, 0.35);
-  color: var(--accent-primary);
+.hh-seg .hh-seg-active,
+.hh-seg .hh-seg-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 .hh-split-row {
   display: flex;
@@ -948,8 +1071,8 @@
   font-weight: 500;
   cursor: pointer;
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
+  border: 1px solid var(--border-control);
+  color: var(--text-control);
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -962,10 +1085,12 @@
   background: var(--bg-hover);
   color: var(--text-primary);
 }
-.hh-method-chip-active {
-  background: rgba(79, 169, 129, 0.14);
-  border-color: rgba(79, 169, 129, 0.45);
-  color: var(--accent-primary);
+.hh-method-chip-active,
+.hh-method-chip-active:hover {
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--selected-text);
+  font-weight: 600;
 }
 .hh-method-chip-add {
   border-style: dashed;
