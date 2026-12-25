@@ -7,6 +7,9 @@ const day = (ago: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+// Midnight UTC is still ahead for part of the day in Dhaka
+const justNow = () => new Date(Date.now() - 60_000).toISOString()
+
 interface Server {
   entries: Record<string, unknown>[] | 'missing'
   /** Amounts per method; left out = a database without 035 */
@@ -134,7 +137,7 @@ test('the balance stays out of the way on a database without migration 034', asy
 
 test('a total can be split by method, and a cash out only costs its fee', async ({ page }) => {
   const server: Server = {
-    entries: [{ id: 'b0', user_id: user.id, kind: 'set', amount: 10000, entry_date: day(0), note: null, created_at: `${day(0)}T00:00:00Z` }],
+    entries: [{ id: 'b0', user_id: user.id, kind: 'set', amount: 10000, entry_date: day(0), note: null, created_at: justNow() }],
     methods: [],
   }
   await serve(page, server)
@@ -169,7 +172,7 @@ test('a total can be split by method, and a cash out only costs its fee', async 
 
 test('a goal sets money aside without changing the total, until it is bought', async ({ page }) => {
   const server: Server = {
-    entries: [{ id: 'b0', user_id: user.id, kind: 'set', amount: 10000, entry_date: day(0), note: null, created_at: `${day(0)}T00:00:00Z` }],
+    entries: [{ id: 'b0', user_id: user.id, kind: 'set', amount: 10000, entry_date: day(0), note: null, created_at: justNow() }],
     goals: [],
     goalEntries: [],
   }
