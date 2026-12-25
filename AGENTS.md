@@ -53,7 +53,7 @@ their comments, because they are never edited.
 
 ## Build Status
 
-Phases 1–7 shipped, then feature releases up to **v2.13.0**. Detail up to v1.8.x is in `docs/HISTORY.md`; after that, use `git log` and `docs/archive/`.
+Phases 1–7 shipped, then feature releases up to **v2.14.0**. Detail up to v1.8.x is in `docs/HISTORY.md`; after that, use `git log` and `docs/archive/`.
 
 | Phase | Shipped | What |
 |---|---|---|
