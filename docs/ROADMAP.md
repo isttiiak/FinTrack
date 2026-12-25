@@ -86,6 +86,13 @@ Planned on 2026-12-25 from a review of the app and its competitors, grouped into
     - Left out for now: automatic saving, shared household goals, and net worth over time (past investment values aren't
       kept).
 
+### 2.8: clearer screens
+
+- [x] **3.17 Join screen.** Pick a free name, then confirm; members who already joined are listed but can't be picked.
+      Needs migration `038`; without it the screen works but doesn't list them.
+- [x] **3.18 One set of highlights.** The same look everywhere for selected, pressable and focused, and the phone's bottom
+      bar lights up "More" on pages inside the menu.
+
 ### To discuss next
 
 - [ ] **3.15 Weekly, monthly and year-end emails.** Weekly and monthly digests exist; agree what each should contain, and

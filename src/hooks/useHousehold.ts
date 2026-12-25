@@ -417,7 +417,12 @@ export interface InviteLookupResult {
   name: string
   color_hex?: string
   currency?: string
+  /** Names nobody has claimed yet */
   members: Array<{ id: string; name: string; color_hex?: string }>
+  /** Members who use their own account. Missing on databases without migration 038. */
+  joined?: Array<{ name: string; color_hex?: string }>
+  /** Set when the signed-in user is already a member */
+  my_household_id?: string | null
 }
 
 export async function lookupInvite(code: string): Promise<InviteLookupResult> {

@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
 import ModalPortal from '@/components/common/ModalPortal'
 import { motion } from 'framer-motion'
-import { KeyRound, X } from 'lucide-react'
+import { Check, KeyRound, UserPlus, X } from 'lucide-react'
 import { scaleIn } from '@/lib/animations'
 import { normalizeInviteCode } from '@/lib/householdInvite'
 import { lookupInvite, useJoinHousehold, type InviteLookupResult } from '@/hooks/useHousehold'
 import { useModalA11y } from '@/hooks/useModalA11y'
 import { useDemoStore } from '@/stores/demoStore'
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
+import { cn } from '@/lib/utils'
+
+// The value that stands for "none of these names"
+const NEW_MEMBER = 'new'
 
 interface JoinHouseholdModalProps {
   initialCode?: string | null
@@ -22,12 +26,19 @@ export default function JoinHouseholdModal({ initialCode, onClose, onJoined }: J
 
   const [code, setCode] = useState(initialCode ?? '')
   const [invite, setInvite] = useState<InviteLookupResult | null>(null)
+  const [picked, setPicked] = useState<string | null>(null)
   const [lookupError, setLookupError] = useState(() =>
     initialCode && isDemo
       ? 'Joining a household needs an account. Sign up, then open the invite link again.'
       : '',
   )
   const [looking, setLooking] = useState(Boolean(initialCode && !isDemo))
+
+  function showInvite(res: InviteLookupResult) {
+    setInvite(res)
+    // With no names to choose from there is only one way to join
+    setPicked(res.members.length === 0 ? NEW_MEMBER : null)
+  }
 
   useEffect(() => {
     if (!initialCode || isDemo) return
@@ -36,7 +47,7 @@ export default function JoinHouseholdModal({ initialCode, onClose, onJoined }: J
     lookupInvite(normalized)
       .then((res) => {
         if (cancelled) return
-        setInvite(res)
+        showInvite(res)
         setLookupError('')
       })
       .catch((err: unknown) => {
@@ -62,8 +73,7 @@ export default function JoinHouseholdModal({ initialCode, onClose, onJoined }: J
     setLooking(true)
     setLookupError('')
     try {
-      const res = await lookupInvite(normalized)
-      setInvite(res)
+      showInvite(await lookupInvite(normalized))
     } catch (err) {
       setInvite(null)
       setLookupError((err as { message?: string }).message ?? 'Could not look up that invite code')
@@ -72,14 +82,28 @@ export default function JoinHouseholdModal({ initialCode, onClose, onJoined }: J
     }
   }
 
-  async function handleJoin(memberId: string | null) {
+  async function handleJoin() {
+    if (!picked) return
+    const normalized = normalizeInviteCode(code)
     try {
-      const hid = await join({ code: normalizeInviteCode(code), memberId })
-      onJoined(hid)
+      onJoined(await join({ code: normalized, memberId: picked === NEW_MEMBER ? null : picked }))
     } catch (err) {
-      if (err instanceof DemoBlockedError) onClose()
+      if (err instanceof DemoBlockedError) {
+        onClose()
+        return
+      }
+      // Someone may have taken the name in the meantime, so show who is free now
+      try {
+        showInvite(await lookupInvite(normalized))
+      } catch {
+        setInvite(null)
+      }
     }
   }
+
+  const joined = invite?.joined ?? []
+  const pickedName = invite?.members.find((m) => m.id === picked)?.name
+  const alreadyIn = invite?.my_household_id ?? null
 
   return (
     <ModalPortal>
@@ -136,27 +160,52 @@ export default function JoinHouseholdModal({ initialCode, onClose, onJoined }: J
                 {invite.currency && <span className="hh-badge">{invite.currency}</span>}
               </div>
               <div className="hh-preview-desc">
-                {invite.members.length > 0
-                  ? 'Are you one of the people already listed below?'
-                  : 'You will join as a new member.'}
+                {alreadyIn
+                  ? 'You are already a member of this household.'
+                  : invite.members.length > 0
+                    ? 'Who are you? Pick your name if it is here.'
+                    : 'You will join as a new member.'}
               </div>
             </div>
 
-            {invite.members.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {!alreadyIn && invite.members.length > 0 && (
+              <fieldset className="hh-pick" disabled={joining}>
+                <legend className="hh-label">Choose one</legend>
                 {invite.members.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    className="hh-ghost-btn"
-                    style={{ justifyContent: 'flex-start' }}
-                    disabled={joining}
-                    onClick={() => handleJoin(m.id)}
-                  >
+                  <label key={m.id} className={cn('hh-pick-row', picked === m.id && 'hh-pick-row-active')}>
+                    <input type="radio" name="join-as" checked={picked === m.id} onChange={() => setPicked(m.id)} />
                     <span className="hh-member-dot" style={{ background: m.color_hex ?? '#4FA981' }} />
-                    I’m {m.name} (claim existing history)
-                  </button>
+                    <span className="hh-pick-text">
+                      <span className="hh-pick-name">{m.name}</span>
+                      <span className="hh-pick-hint">Keeps the expenses already added under this name</span>
+                    </span>
+                    <span className="hh-pick-tick" aria-hidden="true">{picked === m.id && <Check size={13} strokeWidth={3} />}</span>
+                  </label>
                 ))}
+                <label className={cn('hh-pick-row', picked === NEW_MEMBER && 'hh-pick-row-active')}>
+                  <input type="radio" name="join-as" checked={picked === NEW_MEMBER} onChange={() => setPicked(NEW_MEMBER)} />
+                  <UserPlus size={14} className="hh-pick-icon" />
+                  <span className="hh-pick-text">
+                    <span className="hh-pick-name">None of these</span>
+                    <span className="hh-pick-hint">Join as a new member</span>
+                  </span>
+                  <span className="hh-pick-tick" aria-hidden="true">{picked === NEW_MEMBER && <Check size={13} strokeWidth={3} />}</span>
+                </label>
+              </fieldset>
+            )}
+
+            {joined.length > 0 && (
+              <div className="hh-field">
+                <span className="hh-label">Already joined</span>
+                <ul className="hh-joined">
+                  {joined.map((m, i) => (
+                    <li key={i} className="hh-joined-row">
+                      <span className="hh-member-dot" style={{ background: m.color_hex ?? '#4FA981' }} />
+                      <span className="hh-joined-name">{m.name}</span>
+                      <span className="hh-badge"><Check size={10} /> Joined</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 
@@ -164,9 +213,19 @@ export default function JoinHouseholdModal({ initialCode, onClose, onJoined }: J
               <button type="button" className="hh-ghost-btn" onClick={() => setInvite(null)} disabled={joining}>
                 Back
               </button>
-              <button type="button" className="btn-primary" disabled={joining} onClick={() => handleJoin(null)}>
-                {joining ? 'Joining…' : invite.members.length > 0 ? 'None of these, join as new' : 'Join household'}
-              </button>
+              {alreadyIn ? (
+                <button type="button" className="btn-primary" onClick={() => onJoined(alreadyIn)}>Open household</button>
+              ) : (
+                <button type="button" className="btn-primary hh-join-btn" disabled={joining || !picked} onClick={handleJoin}>
+                  {joining
+                    ? 'Joining…'
+                    : pickedName
+                      ? `Join as ${pickedName}`
+                      : picked
+                        ? 'Join as a new member'
+                        : 'Choose your name'}
+                </button>
+              )}
             </div>
           </div>
         )}

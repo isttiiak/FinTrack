@@ -685,6 +685,8 @@ Sheet 6: Ledger Payments
 | 2026-12-25 | Net worth counts lending and investments even when their balance switch is off | Off means that money comes from savings outside the total, so it was never in it and can't count twice. Investments are off by default, so leaving them out would hide most people's. It is worked out from existing entries; no history, because past market values aren't kept |
 | 2026-12-25 | Settings saved on a device moved from the old name's prefix to `pencekeep_`, carried over once by `lib/legacyStorage.ts` | The old name should not appear anywhere. Renaming the keys alone would have lost everyone's saved preferences, so the old ones are moved before anything reads them |
 | 2026-12-25 | Not building expenses in another currency, money sent home, bill reminders by email, or linking a debt to an investment | The owner judged them not worth the added weight. Email has a limit of 100 a day, so it is kept for what is necessary |
+| 2026-12-25 | The join screen names members who already joined (038) | Someone opening an invite couldn't tell a taken name from a missing one. Anyone with a working code sees those names, so nothing else about the members is sent |
+| 2026-12-25 | One look per state (selected, can be pressed, focused), set by shared tokens | Three different "selected" styles and faint borders made it hard to see where you are. The brand gradient is now only for the main action, so a selected tab no longer looks like a button |
 
 ---
 

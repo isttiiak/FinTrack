@@ -145,7 +145,7 @@ src/
 └── styles/globals.css   ← CSS variables (design tokens), Tailwind v4 import
 
 supabase/
-├── migrations/          ← 001–037; the next free number is 038
+├── migrations/          ← 001–038; the next free number is 039
 ├── templates/           ← auth emails, pasted into the Supabase dashboard; links go to /reset-password and /confirm
 └── functions/notifications/index.ts   ← Deno Edge Function, driven by pg_cron
 ```
@@ -482,7 +482,14 @@ those vars, or two different categories silently render as the same color. See `
 | Gold (`--accent-gold`) | Investments, premium highlights, return/profit values |
 | Coral (`--accent-coral`) | Debt (you owe), expenses, negative values |
 | Red (`--accent-red`) | Delete, danger, over-budget |
-| Brand gradient (`--grad-brand`) | Logo, one featured/active card border, hero, landing accents — sparingly, never a data value |
+| Brand gradient (`--grad-brand`) | Logo, the one main action on a screen (`.btn-primary`), one featured/active card border, hero, landing accents — sparingly, never a data value |
+
+### States
+One look per state, set by tokens in `globals.css`. Use them instead of a new tint:
+- Selected (chip, tab, row): `--selected-bg` + `--selected-border` + `--selected-text`, weight 600, `aria-pressed` or the
+  matching role, and a tick in lists. The Expense/Income and Lent/Debt switches keep their own colours
+- Can be pressed or typed in: `--border-control`, with `--text-control` on chips. Plain cards keep `--border`
+- Focused field: `--border-focus` + `box-shadow: var(--focus-ring)`
 
 ### Logo
 `src/components/common/Logo.tsx` — inline SVG shield + rising-trendline mark, gradient stroke
