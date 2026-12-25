@@ -2,22 +2,25 @@ import { test, expect } from '@playwright/test'
 import { profile, session, signIn, user } from './fakeAccount'
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
-const categories = ['Groceries', 'Treats', 'Personal Care', 'Others'].map((name, i) => ({
+const categories = ['Food', 'Treats', 'Others'].map((name, i) => ({
   id: `cat-${i}`, user_id: user.id, name, main_group: name, type: 'Expense', color_hex: null, is_default: true, event_id: null, created_at: user.created_at,
 }))
 const receipt = {
   shop: 'Test Mart', date: null, currency: 'BDT', discount: 10, added_charges: null, total_paid: 490, payment: 'Card',
-  items: [['Butter', 160, 'Groceries'], ['Milk', 120, 'Groceries'], ['Lip balm', 155, 'Personal Care'], ['Chocolate', 65, 'Treats']],
+  items: [['Butter', 160], ['Milk', 120], ['Lip balm', 155], ['Chocolate', 65]],
 }
 
 test('a receipt photo becomes expenses, changed by chat, added and undone together', async ({ page }) => {
   test.setTimeout(45_000)
   let saved: Record<string, unknown>[] = []
   let undone = ''
+  let newCategories: Record<string, unknown>[] = []
+  let categoryRemoved = ''
   const asked: { model: string; messages: { content: unknown }[] }[] = []
   const answers: unknown[] = [
     receipt,
-    { about_receipt: true, changes: [{ item: 4, category: 'Groceries', include: null }] },
+    { categories: ['Food', 'Food', 'Personal Care', 'Treats'] },
+    { about_receipt: true, changes: [{ item: 4, category: 'Food', include: null }] },
   ]
   await page.route('https://api.groq.com/**', async (route) => {
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
@@ -34,7 +37,14 @@ test('a receipt photo becomes expenses, changed by chat, added and undone togeth
     if (path.endsWith('/auth/v1/token')) return reply(session())
     if (path.endsWith('/auth/v1/user')) return reply(user)
     if (path.endsWith('/rest/v1/profiles')) return reply({ ...profile, deleted_at: null })
-    if (path.endsWith('/rest/v1/categories')) return reply(categories)
+    if (path.endsWith('/rest/v1/categories')) {
+      if (req.method() === 'POST') {
+        newCategories = req.postDataJSON()
+        return reply(newCategories.map((c, i) => ({ id: `made-${i}`, name: c.name })))
+      }
+      if (req.method() === 'DELETE') categoryRemoved = decodeURIComponent(req.url())
+      return reply(categories)
+    }
     if (path.endsWith('/rest/v1/transactions') && req.method() === 'POST') {
       saved = req.postDataJSON()
       return reply(saved.map((_, i) => ({ id: `t-${i}` })))
@@ -65,12 +75,12 @@ test('a receipt photo becomes expenses, changed by chat, added and undone togeth
   const card = page.getByRole('group', { name: 'Receipt from Test Mart' })
   await expect(card.getByRole('button', { name: /Add 3 expenses/ })).toBeVisible()
   expect(JSON.stringify(asked[0].messages)).toContain('data:image/jpeg;base64,') // redrawn, not the original file
-  await card.getByRole('button', { name: /Groceries/ }).click()
+  await card.getByRole('button', { name: /Personal Care New/ }).click()
   if (process.env.SHOT_DIR) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.SHOT_DIR}/r-card.png` }) }
 
-  await page.getByLabel('Ask AI Financial Advisor').fill('put the chocolate under groceries')
+  await page.getByLabel('Ask AI Financial Advisor').fill('put the chocolate under food')
   await page.keyboard.press('Enter')
-  await expect(page.getByText('Chocolate is now under Groceries.')).toBeVisible()
+  await expect(page.getByText('Chocolate is now under Food.')).toBeVisible()
   await expect(card).toHaveCount(1)
   if (process.env.SHOT_DIR) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.SHOT_DIR}/r-edit.png` }) }
 
@@ -79,11 +89,14 @@ test('a receipt photo becomes expenses, changed by chat, added and undone togeth
   await expect(page.getByText(/Added 2 expenses from Test Mart/)).toBeVisible()
   expect(saved.map((r) => r.amount)).toEqual([338.1, 151.9])
   expect(saved[0]).toMatchObject({ user_id: user.id, category_id: 'cat-0', type: 'Expense', payment_method: 'Card' })
+  expect(newCategories).toEqual([expect.objectContaining({ name: 'Personal Care', main_group: 'Lifestyle', user_id: user.id })])
+  expect(saved[1].category_id).toBe('made-0')
 
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(card.getByRole('button', { name: /Add 2 expenses/ })).toBeVisible()
   expect(undone).toContain('id=in.(t-0,t-1)')
-  expect(asked).toHaveLength(2)
+  expect(categoryRemoved).toContain('id=in.(made-0)')
+  expect(asked).toHaveLength(3)
 })
 
 test('demo mode shows an example receipt and sends nothing', async ({ page }) => {

@@ -57,7 +57,7 @@ import { getIncludeHousehold, setIncludeHousehold } from '@/lib/aiHouseholdShare
 import { pushAIPreferences, useAISettingsVersion } from '@/lib/aiKeySync'
 import { lookUpRecords } from '@/lib/aiLookup'
 import { normalizeCurrencySymbols } from '@/lib/aiMoney'
-import { editReceipt, readReceipt, receiptText, sampleReceipt, type ReceiptDraft } from '@/lib/aiReceipt'
+import { editReceipt, readReceipt, receiptCategories, receiptText, sampleReceipt, type ReceiptDraft } from '@/lib/aiReceipt'
 import { computeFinancialHealth } from '@/lib/financialHealth'
 import {
   getGroqModel,
@@ -310,7 +310,8 @@ export default function FinancialAdvisorChat({
   const [askPhoto, setAskPhoto] = useState(false)
   const [sample, setSample] = useState<ReceiptDraft | null>(null)
   const isDemo = useDemoStore((s) => s.isDemo)
-  const { data: categories = [] } = useCategories('Expense')
+  const { data: ownCategories } = useCategories('Expense')
+  const categories = useMemo(() => receiptCategories(ownCategories ?? []), [ownCategories])
   const photoInputRef = useRef<HTMLInputElement>(null)
   // By message id, only while the page is open: photos are never saved with the chat
   const photosRef = useRef(new Map<string, File>())
@@ -631,7 +632,7 @@ export default function FinancialAdvisorChat({
     appendMessage(sessionId, createAdvisorMessage({ role: 'user', text: 'Receipt photo', photo: true }))
     await runReceiptStep('reading', sessionId, async (opts) => {
       const image = await photoForAI(file)
-      const draft = await readReceipt(image, categories, opts)
+      const draft = await readReceipt(image, categories, allTxnsQ.data, opts)
       if (opts.signal.aborted) return
       photosRef.current.set(showReceipt(sessionId, draft, GROQ_VISION_MODEL), file)
     })
@@ -1114,7 +1115,7 @@ export default function FinancialAdvisorChat({
                 <button
                   type="button"
                   className="fac-starter-chip"
-                  disabled={loading || categories.length === 0}
+                  disabled={loading || !ownCategories?.length}
                   onClick={startPhoto}
                 >
                   <span className="fac-starter-label">Add a receipt photo (beta)</span>
@@ -1302,7 +1303,7 @@ export default function FinancialAdvisorChat({
               type="button"
               className="fac-photo-btn"
               onClick={startPhoto}
-              disabled={loading || categories.length === 0}
+              disabled={loading || !ownCategories?.length}
               aria-label="Read a receipt photo (beta)"
               title="Read a receipt photo (beta)"
             >

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   applyReceiptEdit, buildReceiptDraft, matchPayment, parseReceiptAnswer, readReceipt, receiptAmount,
-  receiptExpenses, receiptGroups, sampleReceipt, sanitizeReceiptDraft, toAmount, type ReceiptDraft,
+  receiptCategories, receiptExpenses, receiptGroups, sampleReceipt, sanitizeReceiptDraft, toAmount, type ReceiptDraft,
 } from './aiReceipt'
 import { GROQ_VISION_MODEL } from './constants'
 import { setActiveCurrency } from './utils'
-import type { Category } from '@/types/expense.types'
+import type { Category, Transaction } from '@/types/expense.types'
 
 const cat = (id: string, name: string): Category => ({
   id, name, user_id: 'u', main_group: name, type: 'Expense', color_hex: null, is_default: false, created_at: '',
@@ -176,18 +176,64 @@ describe('stored cards and the example', () => {
   })
 })
 
+describe('suggested categories', () => {
+  const names = (own: Category[]) => receiptCategories(own).filter((c) => c.id.startsWith('new:')).map((c) => c.name)
+
+  it('fills only the gaps', () => {
+    expect(names([cat('f', 'Food'), cat('o', 'Others')])).toEqual(['Household', 'Personal Care'])
+    expect(names([cat('r', 'Restaurants')])).toEqual(['Groceries', 'Household', 'Personal Care'])
+    expect(names([cat('g', 'Groceries'), cat('h', 'Home'), cat('p', 'Personal Care')])).toEqual([])
+  })
+})
+
 describe('readReceipt', () => {
-  it('sends the photo to the picture model within the free limit, with no profile data', async () => {
-    localStorage.setItem('groq_api_key', 'gsk_test')
-    const fetchMock = vi.fn(async () => Response.json({ choices: [{ message: { content: JSON.stringify(real) } }] }))
-    vi.stubGlobal('fetch', fetchMock)
-    const d = await readReceipt('data:image/jpeg;base64,AAAA', categories)
-    vi.unstubAllGlobals()
-    expect(d.checked).toBe(true)
-    const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)
-    expect(body).toMatchObject({ model: GROQ_VISION_MODEL, reasoning_effort: 'none', response_format: { type: 'json_object' } })
-    expect(body.max_tokens).toBeLessThan(1000)
-    expect(body.messages).toHaveLength(1)
-    expect(body.messages[0].content[1]).toEqual({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } })
+  const lines = { ...real, items: real.items.map(([name, amount]) => [name, amount]) }
+  const own = [cat('f', 'Food'), cat('o', 'Others')]
+  type Body = { model: string; max_tokens: number; messages: { content: unknown }[] }
+
+  function groq(...answers: unknown[]) {
+    const bodies: Body[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(init.body as string))
+      const next = answers.shift()
+      return next
+        ? Response.json({ choices: [{ message: { content: JSON.stringify(next) } }] })
+        : Response.json({ error: { message: 'No' } }, { status: 401 })
+    }))
+    return bodies
+  }
+
+  beforeEach(() => localStorage.setItem('groq_api_key', 'gsk_test'))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('copies the photo with one model and sorts the names with the other', async () => {
+    const picks = lines.items.map((_, i) => (i < 9 ? 'Household' : 'food'))
+    const bodies = groq(lines, { categories: picks })
+    const history = [{ category_id: 'f', type: 'Expense', description: 'Milk, call 01712345678' } as Transaction]
+    const d = await readReceipt('data:image/jpeg;base64,AAAA', receiptCategories(own), history)
+    expect(d).toMatchObject({ checked: true, mode: 'split' })
+    expect(receiptGroups(d).map((g) => g.category_id)).toEqual(['new:Household', 'f'])
+
+    expect(bodies[0]).toMatchObject({ model: GROQ_VISION_MODEL, reasoning_effort: 'none', response_format: { type: 'json_object' } })
+    expect(bodies[0].max_tokens).toBeLessThan(1000)
+    expect(bodies[0].messages).toHaveLength(1)
+    expect((bodies[0].messages[0].content as unknown[])[1]).toEqual({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } })
+    expect(bodies[1].model).not.toBe(GROQ_VISION_MODEL)
+    expect(bodies[1].messages[0].content).toContain('Food (such as Milk, call [redacted-phone])')
+  })
+
+  it('keeps the receipt when the categories fail or come back incomplete', async () => {
+    for (const second of [undefined, { categories: ['Food'] }]) {
+      groq(lines, second)
+      const d = await readReceipt('data:image/jpeg;base64,AAAA', receiptCategories(own))
+      expect(d).toMatchObject({ checked: true, mode: 'single', single_category_id: 'o', note: expect.stringContaining('check them') })
+    }
+  })
+
+  it('uses the shop name when only the total can be trusted', async () => {
+    const bodies = groq({ shop: 'Pizza Place', total_paid: 500, items: [] }, { categories: ['Food'] })
+    const d = await readReceipt('data:image/jpeg;base64,AAAA', receiptCategories(own))
+    expect(bodies[1].messages[1].content).toBe('1. Pizza Place')
+    expect(receiptExpenses(d)).toEqual([expect.objectContaining({ amount: 500, category_id: 'f' })])
   })
 })

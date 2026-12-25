@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase, fetchAllRows } from '@/lib/supabase'
 import { useAuthStore } from '@/stores/authStore'
 import { useDemoStore } from '@/stores/demoStore'
-import type { Transaction, TransactionFilters } from '@/types/expense.types'
+import type { Category, Transaction, TransactionFilters } from '@/types/expense.types'
 import { resolveDateRange } from '@/lib/utils'
 import { useUIStore } from '@/stores/uiStore'
 import { toastWithUndo } from '@/lib/undo'
@@ -147,29 +147,59 @@ export function useCreateExpenses() {
   const refresh = () => Promise.all([
     qc.invalidateQueries({ queryKey: ['expenses'] }),
     qc.invalidateQueries({ queryKey: ['events'] }),
+    qc.invalidateQueries({ queryKey: ['categories'] }),
   ])
 
   return useMutation({
-    mutationFn: async ({ rows, photo }: { rows: NewExpense[]; photo?: File; onUndone?: () => void }) => {
+    // Rows may point at a suggested category by its placeholder id; those are created first
+    mutationFn: async ({ rows, newCategories = [], photo }: {
+      rows: NewExpense[]
+      newCategories?: Category[]
+      photo?: File
+      onUndone?: () => void
+    }) => {
+      const realIds = new Map<string | null, string>()
       const demo = useDemoStore.getState()
       if (demo.isDemo) {
+        newCategories.forEach((c, i) => {
+          const id = `demo-cat-${Date.now()}-${i}`
+          realIds.set(c.id, id)
+          demo.addCategory({ ...c, id, user_id: 'demo' })
+        })
+        const all = useDemoStore.getState().categories
         const created = rows.map((row, i): Transaction => ({
           ...row,
+          category_id: realIds.get(row.category_id) ?? row.category_id,
           id: `demo-${Date.now()}-${i}`,
           user_id: 'demo',
           created_at: new Date().toISOString(),
-          category: demo.categories.find((c) => c.id === row.category_id) ?? null,
+          category: all.find((c) => c.id === (realIds.get(row.category_id) ?? row.category_id)) ?? null,
         }))
         created.forEach((t) => demo.addTransaction(t))
-        return { ids: created.map((t) => t.id), receiptPath: null }
+        return { ids: created.map((t) => t.id), categoryIds: [...realIds.values()], receiptPath: null }
       }
-      // A file belongs to one entry, so it goes with the largest
+      if (newCategories.length > 0) {
+        const { data, error } = await supabase
+          .from('categories')
+          .insert(newCategories.map(({ name, main_group, type, color_hex }) => (
+            { name, main_group, type, color_hex, is_default: false, user_id: userId! }
+          )))
+          .select('id, name')
+        if (error) throw error
+        for (const c of newCategories) realIds.set(c.id, (data as Category[]).find((d) => d.name === c.name)!.id)
+      }
+      const categoryIds = [...realIds.values()]
+      const removeCategories = async () => {
+        if (categoryIds.length > 0) await supabase.from('categories').delete().in('id', categoryIds).eq('user_id', userId!)
+      }
       const receiptPath = photo ? await uploadReceipt(await compressReceiptImage(photo), userId!, 'transactions') : null
+      // A file belongs to one entry, so it goes with the largest
       const largest = rows.reduce((best, r, i) => (r.amount > rows[best].amount ? i : best), 0)
       const { data, error } = await supabase
         .from('transactions')
         .insert(rows.map((row, i) => ({
           ...row,
+          category_id: realIds.get(row.category_id) ?? row.category_id,
           user_id: userId!,
           // Every row needs the same keys
           ...(receiptPath ? { receipt_path: i === largest ? receiptPath : null } : {}),
@@ -177,20 +207,24 @@ export function useCreateExpenses() {
         .select('id')
       if (error) {
         if (receiptPath) deleteReceipt(receiptPath).catch(() => {})
+        await removeCategories()
         throw error
       }
-      return { ids: (data as { id: string }[]).map((t) => t.id), receiptPath }
+      return { ids: (data as { id: string }[]).map((t) => t.id), categoryIds, receiptPath }
     },
-    onSuccess: async ({ ids, receiptPath }, { onUndone }) => {
+    onSuccess: async ({ ids, categoryIds, receiptPath }, { onUndone }) => {
       await refresh()
       const what = ids.length === 1 ? 'expense' : 'expenses'
       toastWithUndo(addToast, `${ids.length} ${what} added`, async () => {
         const demo = useDemoStore.getState()
         if (demo.isDemo) {
           ids.forEach((id) => demo.removeTransaction(id))
+          categoryIds.forEach((id) => demo.removeCategory(id))
         } else {
           const { error } = await supabase.from('transactions').delete().in('id', ids).eq('user_id', userId!)
           if (error) throw error
+          // Nothing else can be using a category made moments ago
+          if (categoryIds.length > 0) await supabase.from('categories').delete().in('id', categoryIds).eq('user_id', userId!)
           if (receiptPath) deleteReceipt(receiptPath).catch(() => {})
         }
         onUndone?.()

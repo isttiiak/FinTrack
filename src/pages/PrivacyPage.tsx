@@ -70,7 +70,8 @@ export default function PrivacyPage() {
           <p>
             <strong>Receipt photos:</strong> The AI Advisor can read a photo you choose. It asks first,
             because names, phone numbers or card digits on a photo cannot be hidden. Location and camera
-            details are removed, then the photo goes to Groq, together with your category names. Groq says
+            details are removed, then the photo goes to Groq. The items it read follow, with your category names and a few of your past
+            expense descriptions, to choose categories. Groq says
             it does not keep requests by default, but may log them for up to 30 days to deal with faults or
             abuse. We do not store the photo unless you keep it with the expense. The items it read stay
             in your chat history on that device.

@@ -4,7 +4,9 @@ import { AlertTriangle, Check, ChevronDown, ReceiptText } from 'lucide-react'
 import SelectDropdown from '@/components/common/SelectDropdown'
 import { useCategories } from '@/hooks/useCategories'
 import { useCreateExpenses } from '@/hooks/useExpenses'
-import { receiptAmount, receiptExpenses, receiptGroups, toAmount, type ReceiptDraft } from '@/lib/aiReceipt'
+import {
+  isNewCategory, receiptAmount, receiptCategories, receiptExpenses, receiptGroups, toAmount, type ReceiptDraft,
+} from '@/lib/aiReceipt'
 import { fadeUp } from '@/lib/animations'
 import { getBankAccounts, getMfsProviders } from '@/lib/paymentMethodPrefs'
 import { buildPaymentOptions, getBankMethod, saveLastPaymentSource, sourceKey } from '@/lib/paymentSource'
@@ -20,7 +22,8 @@ interface ReceiptCardProps {
 }
 
 export default function ReceiptCard({ draft, onChange, photo, disabled = false }: ReceiptCardProps) {
-  const { data: categories = [] } = useCategories('Expense')
+  const { data: saved } = useCategories('Expense')
+  const categories = useMemo(() => receiptCategories(saved ?? []), [saved])
   const create = useCreateExpenses()
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [keepPhoto, setKeepPhoto] = useState(true)
@@ -34,13 +37,16 @@ export default function ReceiptCard({ draft, onChange, photo, disabled = false }
   const difference = round2(draft.total - draft.itemsTotal)
   const known = (id: string | null) => categories.some((c) => c.id === id)
   const missingCategory = rows.some((r) => !known(r.category_id))
+  const newOnes = categories.filter((c) => isNewCategory(c.id) && rows.some((r) => r.category_id === c.id))
   const badTotal = !draft.checked && toAmount(totalText) !== draft.total
 
   const categoryOptions = useMemo(() => {
     const names = categories.map((c) => c.name)
     return categories.map((c) => ({
       value: c.id,
-      label: names.indexOf(c.name) === names.lastIndexOf(c.name) ? c.name : `${c.name} (${c.main_group})`,
+      label: isNewCategory(c.id)
+        ? `${c.name} (new)`
+        : names.indexOf(c.name) === names.lastIndexOf(c.name) ? c.name : `${c.name} (${c.main_group})`,
     }))
   }, [categories])
   const options = (id: string | null) =>
@@ -75,6 +81,7 @@ export default function ReceiptCard({ draft, onChange, photo, disabled = false }
     try {
       await create.mutateAsync({
         rows,
+        newCategories: newOnes,
         photo: keepPhoto ? photo : undefined,
         onUndone: () => onChange({ ...draft, saved: undefined }),
       })
@@ -214,7 +221,8 @@ export default function ReceiptCard({ draft, onChange, photo, disabled = false }
                 >
                   <ChevronDown size={14} className={expanded ? 'rcard-chevron rcard-chevron-open' : 'rcard-chevron'} aria-hidden="true" />
                   <span className="rcard-group-name">
-                    {name} <span className="rcard-count">{g.items.length} {g.items.length === 1 ? 'item' : 'items'}</span>
+                    {name} {isNewCategory(g.category_id) && <span className="rcard-new">New</span>}{' '}
+                    <span className="rcard-count">{g.items.length} {g.items.length === 1 ? 'item' : 'items'}</span>
                   </span>
                   <span className="rcard-amount">{formatCurrency(g.amount)}</span>
                 </button>
@@ -261,6 +269,13 @@ export default function ReceiptCard({ draft, onChange, photo, disabled = false }
           {difference < 0
             ? `The ${formatCurrency(-difference)} discount is shared across the items.`
             : `The ${formatCurrency(difference)} added charge is shared across the items.`}
+        </p>
+      )}
+
+      {newOnes.length > 0 && (
+        <p className="rcard-hint">
+          You have no category for some items, so Add also creates {newOnes.map((c) => c.name).join(' and ')}. Open a group to
+          choose your own instead.
         </p>
       )}
 

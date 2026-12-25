@@ -622,7 +622,8 @@ pattern in one file is worse than the pattern being imperfect everywhere.
 - Advisor record lookups live in `lib/aiLookup.ts`: read-only, sums done in code, names through `personLabels()` and
   `sanitizeTextForAI()`. Keep optional tool fields free of `enum`: Groq rejects the whole call on a stray value
 - Receipt photos (`lib/aiReceipt.ts`, `ReceiptCard`) need their own permission, `hasPhotoConsent()`, and go through
-  `photoForAI()`, which drops location data. The model only copies; sums and trust are decided in code. Demo mode uses `sampleReceipt()`
+  `photoForAI()`, which drops location data. The picture model only copies; the text model sorts
+  items into `receiptCategories()` (`new:` ids are suggestions, created on Add); sums and trust are decided in code. Demo mode uses `sampleReceipt()`
 - Every `mutateAsync(...)` call site is wrapped in `try/catch` — a rejected mutation otherwise
   leaves the modal stuck open
 - Every page running a query destructures `isError`/`refetch` and renders `ErrorBanner`
