@@ -27,6 +27,7 @@ import {
 import {
   canShareHouseholdInvite,
   computeBalances,
+  findUnkeptExtras,
   formatMoney,
   suggestSettlements,
 } from '@/lib/household'
@@ -89,7 +90,7 @@ export default function HouseholdDetailPage() {
       detail.expenses,
       detail.settlements,
     )
-    return { balances: b, suggestions: suggestSettlements(b) }
+    return { balances: b, suggestions: suggestSettlements(b, findUnkeptExtras(detail.expenses, detail.settlements)) }
   }, [detail])
 
   const schemaMissing = isHouseholdSchemaMissing(detailQ.error)
@@ -233,6 +234,8 @@ export default function HouseholdDetailPage() {
             settlements={detail.settlements}
             paymentRequests={detail.paymentRequests}
             editRequests={detail.editRequests}
+            balances={balances}
+            suggestions={suggestions}
             meId={meId}
             isAdmin={isAdmin}
             isDisabled={isDisabled}
@@ -350,6 +353,8 @@ export default function HouseholdDetailPage() {
               members={detail.members}
               settlements={detail.settlements}
               paymentRequests={detail.paymentRequests}
+              balances={balances}
+              suggestions={suggestions}
               meId={meId}
               isAdmin={isAdmin}
               isDisabled={isDisabled}

@@ -6,6 +6,7 @@ import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { scaleIn } from '@/lib/animations'
 import { round2 } from '@/lib/utils'
 import {
+  computeExtra,
   computePairwiseOwed,
   formatMoney,
   type SuggestedTransfer,
@@ -63,6 +64,8 @@ export default function PaymentRequestModal({
   const fmt = (n: number) => formatMoney(n, household.currency)
   const amountNaN = typeof amount === 'number' && Number.isNaN(amount)
   const amountNum = typeof amount === 'number' && !Number.isNaN(amount) ? round2(amount) : 0
+
+  const extra = owedToMe > 0 && meId ? computeExtra(amountNum, fromMember, meId, balances, suggestions) : 0
 
   let error = ''
   if (!fromMember) error = 'Pick a household member to request payment from'
@@ -172,6 +175,12 @@ export default function PaymentRequestModal({
               autoFocus
             />
           </div>
+
+          {extra > 0 && target && (
+            <div className="hh-note">
+              {fmt(extra)} more than {target.name} owes. When paying, {target.name} can agree to let you keep it. If either of you says no, you will owe it back.
+            </div>
+          )}
 
           <div className="hh-field">
             <label className="hh-label" htmlFor="pr-note">

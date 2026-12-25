@@ -145,7 +145,7 @@ src/
 └── styles/globals.css   ← CSS variables (design tokens), Tailwind v4 import
 
 supabase/
-├── migrations/          ← 001–039; the next free number is 040
+├── migrations/          ← 001–040; the next free number is 041
 ├── templates/           ← auth emails, pasted into the Supabase dashboard; links go to /reset-password and /confirm
 └── functions/notifications/   ← Deno Edge Function, driven by pg_cron. summary.ts, run.ts and render.ts are plain code,
                                tested in tests/summary-email.test.ts; index.ts holds the database and email calls
@@ -664,7 +664,7 @@ Separate module with membership-based policies: `private.is_household_member()`,
 | `households` | `currency` (locked after creation), `invite_code` + `invite_enabled` + `invite_code_changed_at`, `status` active/disabled, `members_can_invite`, `who_can_log_for_others`, `monthly_budget` |
 | `household_members` | `user_id` nullable = name-only placeholder; `role` owner/admin/member; `status` active/left/removed; `default_split_weight` |
 | `shared_expenses`, `shared_expense_splits` | `paid_by` → member; shares must sum to the amount; `grace_until` |
-| `household_settlements` | `status` pending/verified/rejected/cancelled/voided |
+| `household_settlements` | `status` pending/verified/rejected/cancelled/voided; `extra_kept` (040) = the part above the debt that the receiver keeps |
 | `household_payment_requests`, `household_expense_edit_requests` | Request → approve flows |
 | `household_categories`, `household_payment_methods` | Per-household lists |
 | `household_recurring_bills` | 026; same cadences as `recurring_rules` |
@@ -675,7 +675,10 @@ Rules that must hold (full list in `docs/HOUSEHOLD.md`):
   `authenticated`, never `anon`. Do not add direct client writes to these tables.
 - Exactly one active owner. When an account is deleted, a trigger demotes its member row and passes ownership
   on, or closes the household. Only `member` placeholders can be claimed. A disabled household is read-only for everyone.
-- Only **verified** settlements change balances; they are never edited, only voided with a reason.
+- Only **verified** settlements change balances; they are never edited, only voided with a reason. One exception: the payer
+  can give up an overpayment later (`keep_settlement_extra`), which raises `extra_kept` and never touches `amount`.
+- Balances count `amount - extra_kept`; cash (`get_my_household_cash()`) counts `amount`. An extra is measured with
+  `computeExtra()`, never against the suggested transfer, which can be less than what is really owed.
 - Members can edit their own expense for 7 minutes, then need an admin-approved edit request.
 - Leaving or removal keeps the member row, so history stays correct.
 - Personal tables stay private. The personal-expense bridge (`lib/householdBridge.ts`) is opt-in.

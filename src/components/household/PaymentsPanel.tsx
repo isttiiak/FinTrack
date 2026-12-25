@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { ReceiptPreviewThumb } from '@/components/common/ReceiptUploader'
 import { formatDate, getActiveCurrency, relativeTime } from '@/lib/utils'
-import { formatMoney } from '@/lib/household'
+import { computeExtra, formatMoney, type SuggestedTransfer } from '@/lib/household'
 import {
   buildPaymentNudgeText,
   buildWhatsAppUrl,
@@ -40,6 +40,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useConfirmStore } from '@/stores/confirmStore'
 import { useUIStore } from '@/stores/uiStore'
 import type { SettleFormInitial } from './SettleForm'
+import VerifyExtra from './VerifyExtra'
 import type {
   Household,
   HouseholdMember,
@@ -52,6 +53,8 @@ interface PaymentsPanelProps {
   members: HouseholdMember[]
   settlements: HouseholdSettlement[]
   paymentRequests: PaymentRequest[]
+  balances: Map<string, number>
+  suggestions: SuggestedTransfer[]
   meId: string | null
   isAdmin: boolean
   isDisabled: boolean
@@ -64,6 +67,8 @@ export default function PaymentsPanel({
   members,
   settlements,
   paymentRequests,
+  balances,
+  suggestions,
   meId,
   isAdmin,
   isDisabled,
@@ -90,6 +95,7 @@ export default function PaymentsPanel({
   const [voidingId, setVoidingId] = useState<string | null>(null)
   const [voidReason, setVoidReason] = useState('')
   const [syncOpenId, setSyncOpenId] = useState<string | null>(null)
+  const [refusedExtraIds, setRefusedExtraIds] = useState<Record<string, boolean>>({})
   const [syncOnVerifyIds, setSyncOnVerifyIds] = useState<Record<string, boolean>>({})
 
   const fmt = (n: number) => formatMoney(n, household.currency)
@@ -104,7 +110,7 @@ export default function PaymentsPanel({
 
   async function handleVerify(s: HouseholdSettlement) {
     try {
-      await verifySettlement({ id: s.id, household_id: household.id })
+      await verifySettlement({ id: s.id, household_id: household.id, keep_extra: !refusedExtraIds[s.id] })
       const shouldSync = Boolean(syncOnVerifyIds[s.id])
       if (
         shouldSync &&
@@ -304,6 +310,20 @@ export default function PaymentsPanel({
                     </span>
                   </div>
 
+                  {canVerify && (
+                    <div className="hh-extra-row">
+                      <VerifyExtra
+                        settlement={s}
+                        extra={computeExtra(s.amount, s.from_member, s.to_member, balances, suggestions)}
+                        payerName={nameOf(s.from_member)}
+                        receiverName={nameOf(s.to_member)}
+                        fmt={fmt}
+                        keep={!refusedExtraIds[s.id]}
+                        onChange={(keep) => setRefusedExtraIds((prev) => ({ ...prev, [s.id]: !keep }))}
+                      />
+                    </div>
+                  )}
+
                   {canVerify && canOfferVerifySync && (
                     <div style={{ padding: '0 14px 10px' }}>
                       <label className="hh-bridge-check" style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-secondary)' }}>
@@ -488,6 +508,7 @@ export default function PaymentsPanel({
                       <span className="hh-row-title" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <span>{nameOf(s.from_member)} paid {nameOf(s.to_member)}</span>
                         <span className="hh-badge hh-badge-verified">Verified</span>
+                        {s.extra_kept > 0 && <span className="hh-badge">{fmt(s.extra_kept)} extra kept with consent</span>}
                         {s.verified_by_proxy && <span className="hh-badge hh-badge-proxy">Proxy</span>}
                       </span>
                       <span className="hh-row-meta">

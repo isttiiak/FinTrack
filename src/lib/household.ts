@@ -23,6 +23,9 @@ export function formatMoney(amount: number, currency: string): string {
 const toCents = (n: number) => Math.round(n * 100)
 const fromCents = (c: number) => c / 100
 
+// What a payment takes off the debt. An extra the receiver keeps with the payer's consent settles nothing.
+const settledCents = (s: { amount: number; extra_kept?: number | null }) => toCents(s.amount) - toCents(s.extra_kept ?? 0)
+
 // Splits `amount` equally across `count` people. Any leftover cents go to the
 // first people (one each), so the shares always sum to exactly `amount` —
 // 100 across 3 is 33.34 / 33.33 / 33.33, not three 33.33s that lose a cent.
@@ -101,7 +104,7 @@ export function splitByPercentages(
 export function computeBalances(
   memberIds: string[],
   expenses: Pick<SharedExpense, 'paid_by' | 'amount' | 'splits'>[],
-  settlements: Array<Pick<HouseholdSettlement, 'from_member' | 'to_member' | 'amount'> & Partial<Pick<HouseholdSettlement, 'status'>>>,
+  settlements: Array<Pick<HouseholdSettlement, 'from_member' | 'to_member' | 'amount'> & Partial<Pick<HouseholdSettlement, 'status' | 'extra_kept'>>>,
 ): Map<string, number> {
   const cents = new Map<string, number>(memberIds.map((id) => [id, 0]))
   const add = (id: string, c: number) => cents.set(id, (cents.get(id) ?? 0) + c)
@@ -112,8 +115,8 @@ export function computeBalances(
   }
   for (const s of settlements) {
     if ((s.status ?? 'verified') !== 'verified') continue
-    add(s.from_member, toCents(s.amount))
-    add(s.to_member, -toCents(s.amount))
+    add(s.from_member, settledCents(s))
+    add(s.to_member, -settledCents(s))
   }
   return new Map([...cents].map(([id, c]) => [id, fromCents(c)]))
 }
@@ -154,20 +157,119 @@ export function computePendingTotals(
   }
 }
 
-export interface SuggestedTransfer {
+// Money paid above a debt that the receiver did not keep, so `from` (who got it) owes it back to `to` (who paid it).
+export interface UnkeptExtra {
+  settlementId: string
   from: string
   to: string
   amount: number
 }
 
+export interface SuggestedTransfer {
+  from: string
+  to: string
+  amount: number
+  // Set when this transfer returns an overpayment
+  extras?: UnkeptExtra[]
+}
+
+// The most `from` can owe `to`: their whole debt, but no more than `to` is due.
+// private.settlement_owed() in the database uses the same rule.
+const capacityCents = (fromC: number, toC: number) => Math.min(Math.max(-fromC, 0), Math.max(toC, 0))
+
+// Replays the household in the order things were recorded to find overpayments that are still open, so that settling
+// up returns them to the person who overpaid instead of handing them to someone else. This only decides who pays
+// whom: balances never depend on it.
+export function findUnkeptExtras(
+  expenses: Pick<SharedExpense, 'paid_by' | 'amount' | 'splits' | 'created_at'>[],
+  settlements: Pick<HouseholdSettlement, 'id' | 'from_member' | 'to_member' | 'amount' | 'extra_kept' | 'status' | 'verified_at' | 'created_at'>[],
+): UnkeptExtra[] {
+  const cents = new Map<string, number>()
+  const get = (id: string) => cents.get(id) ?? 0
+  const add = (id: string, c: number) => cents.set(id, get(id) + c)
+  let open: { settlementId: string; from: string; to: string; c: number }[] = []
+
+  const events = [
+    ...expenses.map((e) => ({
+      at: Date.parse(e.created_at) || 0,
+      run: () => {
+        add(e.paid_by, toCents(e.amount))
+        for (const s of e.splits) add(s.member_id, -toCents(s.share))
+      },
+    })),
+    ...settlements.filter((s) => s.status === 'verified').map((s) => ({
+      at: Date.parse(s.verified_at ?? s.created_at) || 0,
+      run: () => {
+        let left = settledCents(s)
+        const move = (c: number) => { add(s.from_member, c); add(s.to_member, -c); left -= c }
+        // Paying back an earlier extra comes first
+        for (const x of open) {
+          if (x.from !== s.from_member || x.to !== s.to_member) continue
+          const back = Math.min(x.c, left)
+          x.c -= back
+          move(back)
+        }
+        const extra = left - capacityCents(get(s.from_member), get(s.to_member))
+        move(left)
+        if (extra > 0) open.push({ settlementId: s.id, from: s.to_member, to: s.from_member, c: extra })
+      },
+    })),
+  ].sort((a, b) => a.at - b.at)
+
+  for (const event of events) {
+    event.run()
+    // Later expenses use an extra up: it is gone once the payer has no credit and the receiver no debt
+    for (const x of open) x.c = Math.min(x.c, Math.max(get(x.to), -get(x.from), 0))
+    open = open.filter((x) => x.c > 0)
+  }
+  return open.map(({ c, ...x }) => ({ ...x, amount: fromCents(c) }))
+}
+
 // The fewest payments that clear everyone: repeatedly match the biggest
 // debtor with the biggest creditor. Not always the mathematical minimum, but
-// at household scale it is, and it's easy to explain.
-export function suggestSettlements(balances: Map<string, number>): SuggestedTransfer[] {
+// at household scale it is, and it's easy to explain. Open overpayments (see
+// findUnkeptExtras) go back to the person who overpaid first.
+export function suggestSettlements(balances: Map<string, number>, extras: UnkeptExtra[] = []): SuggestedTransfer[] {
+  const left = new Map([...balances].map(([id, b]) => [id, toCents(b)]))
+  const out: SuggestedTransfer[] = []
+  const push = (from: string, to: string, c: number, extra?: UnkeptExtra) => {
+    // Two people never pay each other: opposite transfers cancel out
+    const opposite = out.find((t) => t.from === to && t.to === from)
+    if (opposite) {
+      const cancel = Math.min(toCents(opposite.amount), c)
+      opposite.amount = fromCents(toCents(opposite.amount) - cancel)
+      let room = toCents(opposite.amount)
+      opposite.extras = opposite.extras?.flatMap((x) => {
+        const keep = Math.min(toCents(x.amount), room)
+        room -= keep
+        return keep > 0 ? [{ ...x, amount: fromCents(keep) }] : []
+      })
+      if (opposite.amount === 0) out.splice(out.indexOf(opposite), 1)
+      c -= cancel
+      if (c === 0) return
+    }
+    let row = out.find((t) => t.from === from && t.to === to)
+    if (!row) {
+      row = { from, to, amount: 0 }
+      out.push(row)
+    }
+    row.amount = fromCents(toCents(row.amount) + c)
+    if (extra) row.extras = [...(row.extras ?? []), { ...extra, amount: fromCents(c) }]
+  }
+
+  for (const x of extras) {
+    const fromC = left.get(x.from) ?? 0
+    const toC = left.get(x.to) ?? 0
+    const c = Math.min(toCents(x.amount), Math.max(toC, -fromC, 0))
+    if (c <= 0) continue
+    left.set(x.from, fromC + c)
+    left.set(x.to, toC - c)
+    push(x.from, x.to, c, x)
+  }
+
   const debtors: { id: string; c: number }[] = []
   const creditors: { id: string; c: number }[] = []
-  for (const [id, b] of balances) {
-    const c = toCents(b)
+  for (const [id, c] of left) {
     if (c < 0) debtors.push({ id, c: -c })
     else if (c > 0) creditors.push({ id, c })
   }
@@ -175,12 +277,11 @@ export function suggestSettlements(balances: Map<string, number>): SuggestedTran
   debtors.sort(byBiggest)
   creditors.sort(byBiggest)
 
-  const out: SuggestedTransfer[] = []
   let d = 0
   let c = 0
   while (d < debtors.length && c < creditors.length) {
     const pay = Math.min(debtors[d].c, creditors[c].c)
-    out.push({ from: debtors[d].id, to: creditors[c].id, amount: fromCents(pay) })
+    push(debtors[d].id, creditors[c].id, pay)
     debtors[d].c -= pay
     creditors[c].c -= pay
     if (debtors[d].c === 0) d++
@@ -260,12 +361,24 @@ export function computePairwiseOwed(
   if (!fromId || !toId || fromId === toId) return 0
   const direct = suggestions.find((t) => t.from === fromId && t.to === toId)
   if (direct) return direct.amount
-  const fromC = toCents(balances.get(fromId) ?? 0)
-  const toC = toCents(balances.get(toId) ?? 0)
-  if (fromC < 0 && toC > 0) {
-    return fromCents(Math.min(-fromC, toC))
-  }
-  return 0
+  return fromCents(capacityCents(toCents(balances.get(fromId) ?? 0), toCents(balances.get(toId) ?? 0)))
+}
+
+/**
+ * How much of a payment is above everything `fromId` could owe `toId`. This can be less than the amount above the
+ * suggested transfer: someone who owes 50 in all and is told to pay 20 here and 30 there may pay 50 here, and
+ * none of it is extra.
+ */
+export function computeExtra(
+  amount: number,
+  fromId: string,
+  toId: string,
+  balances: Map<string, number>,
+  suggestions: SuggestedTransfer[],
+): number {
+  const suggested = toCents(suggestions.find((t) => t.from === fromId && t.to === toId)?.amount ?? 0)
+  const capacity = capacityCents(toCents(balances.get(fromId) ?? 0), toCents(balances.get(toId) ?? 0))
+  return fromCents(Math.max(toCents(amount) - Math.max(suggested, capacity), 0))
 }
 
 // ── 7-Minute Grace & Edit-Request Governance ──────────────────
