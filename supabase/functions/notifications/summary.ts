@@ -261,7 +261,9 @@ export function buildSummary(input: SummaryInput): Summary {
   if (stats.regular > 0) {
     if (kind !== 'weekly' && !hide) habits.push(`Everyday spending averaged ${money(Math.round(stats.regular / days))} a day.`)
     if (oneBig && big) {
-      habits.push(`One purchase in ${big.category}${inBrackets(big.amount)} was ${bigPct}% of it${
+      // The share leaves out events, so say so when there were some
+      const whole = `the ${{ weekly: 'week', monthly: 'month', yearly: 'year' }[kind]}'s ${stats.spent > stats.regular ? 'everyday ' : ''}spending`
+      habits.push(`One purchase in ${big.category}${inBrackets(big.amount)} was ${bigPct}% of ${whole}${
         kind !== 'weekly' && !hide ? `. Without it, the average is ${money(Math.round((stats.regular - big.amount) / days))} a day` : ''}.`)
     }
     if (kind !== 'yearly' && stats.top_day && stats.spend_days > 1) {

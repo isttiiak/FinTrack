@@ -92,7 +92,9 @@ describe('comparisons', () => {
     expect(out).toContain('Trips and events: ৳4,000, 80% of your spending.')
   })
   it('points out one large purchase', () => {
-    expect(text(input({ stats: stats({ largest: { category: 'Shopping', amount: 700 } }) }))).toContain('One purchase in Shopping (৳700) was 70% of it. Without it, the average is ৳10 a day.')
+    expect(text(input({ stats: stats({ largest: { category: 'Shopping', amount: 700 } }) }))).toContain('One purchase in Shopping (৳700) was 70% of the month\'s spending. Without it, the average is ৳10 a day.')
+    const week = stats({ spent: 1500, largest: { category: 'Shopping', amount: 700 } })
+    expect(text(input({ kind: 'weekly', period: { from: '2026-11-02', to: '2026-11-08' }, stats: week }))).toContain('was 70% of the week\'s everyday spending.')
   })
 })
 
