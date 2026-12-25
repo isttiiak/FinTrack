@@ -613,6 +613,8 @@ pattern in one file is worse than the pattern being imperfect everywhere.
 - **Demo mode is editable in memory.** Every mutation checks `useDemoStore.getState().isDemo` at the top
   of its `mutationFn` and writes to `demoStore` instead of Supabase. Where no in-memory version exists,
   call `useDemoGuard()` so the write is blocked with a toast. A demo session must never reach Supabase
+- A new service worker takes over an open page by itself, but the page runs old code until it reloads. `lib/appUpdate.ts`
+  shows the message for that. Never reload automatically: it would lose what someone is typing
 - User-supplied URLs (`doc_link`, `avatar_url`) go through `isSafeHttpUrl()` in the schema and at render
 - Exported string cells go through `sanitizeSpreadsheetCell()` (formula injection)
 - Gate every AI feature on `isAIReady()` (enabled + key set + user consent). The AI Advisor also redacts
