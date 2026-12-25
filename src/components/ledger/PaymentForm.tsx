@@ -143,12 +143,12 @@ export default function PaymentForm({ personId, personName, ledgerType, remainin
           </div>
 
           <div className="payf-field">
-            <label className="payf-label">Payment</label>
             <PaymentMethodPicker
               method={paymentMethod}
               account={accountValue}
               onMethodChange={(v) => setValue('payment_method', v ?? '')}
               onAccountChange={(v) => setValue('account', v ?? '')}
+              direction={ledgerType === 'Lent' ? 'in' : 'out'}
             />
           </div>
 

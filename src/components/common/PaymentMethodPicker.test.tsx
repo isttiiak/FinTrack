@@ -1,19 +1,21 @@
 // @vitest-environment jsdom
 import { useRef, useState } from 'react'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PaymentMethodPicker from './PaymentMethodPicker'
 import { setActiveCurrency } from '@/lib/utils'
-import { getMfsProviders, getBankAccounts } from '@/lib/paymentMethodPrefs'
+import { getMfsProviders, getBankAccounts, setBankAccounts } from '@/lib/paymentMethodPrefs'
 
 function PickerHarness({
   initialMethod,
   initialAccount,
+  direction,
   onChange,
 }: {
   initialMethod?: string
   initialAccount?: string
+  direction?: 'in' | 'out'
   onChange: (next: { method: string | undefined; account: string | undefined }) => void
 }) {
   const [method, setMethod] = useState<string | undefined>(initialMethod)
@@ -24,6 +26,7 @@ function PickerHarness({
     <PaymentMethodPicker
       method={method}
       account={account}
+      direction={direction}
       onMethodChange={(m) => {
         latest.current = { ...latest.current, method: m }
         setMethod(m)
@@ -44,65 +47,111 @@ describe('PaymentMethodPicker', () => {
     setActiveCurrency('BDT')
   })
 
-  it('switches between None, Cash, MFS, Card, and Bank Transfer groups', async () => {
+  const chip = (name: string) => screen.getByRole('button', { name })
+
+  it('picks cash, a wallet or a bank in one tap and fills both fields', async () => {
     const user = userEvent.setup()
     const spy = vi.fn()
-
     render(<PickerHarness onChange={spy} />)
 
-    // Cash
-    await user.click(screen.getByRole('button', { name: /Cash/i }))
-    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ account: 'Cash' }))
-    expect(screen.getByText('auto')).toBeInTheDocument()
+    await user.click(chip('Cash'))
+    expect(spy).toHaveBeenLastCalledWith({ method: 'Cash', account: 'Cash' })
 
-    // MFS auto-selects the first provider (bKash) and allows switching sub-chips
-    await user.click(screen.getByRole('button', { name: /MFS/i }))
-    expect(screen.getByRole('button', { name: 'bKash' })).toHaveClass('pmp-sub-active')
-    await user.click(screen.getByRole('button', { name: 'Nagad' }))
-    expect(screen.getByRole('button', { name: 'Nagad' })).toHaveClass('pmp-sub-active')
-    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ account: 'Nagad' }))
+    await user.click(chip('Nagad'))
+    expect(spy).toHaveBeenLastCalledWith({ method: 'MFS - Nagad', account: 'Nagad' })
+    expect(chip('Nagad')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('group', { name: 'Card or transfer' })).not.toBeInTheDocument()
 
-    // Card shows bank account dropdown
-    await user.click(screen.getByRole('button', { name: /Card/i }))
-    const select = screen.getByLabelText('Account / Bank') as HTMLSelectElement
-    await user.selectOptions(select, 'BRAC Bank Savings')
-    expect(select.value).toBe('BRAC Bank Savings')
-    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ account: 'BRAC Bank Savings' }))
+    await user.click(chip('Prime Bank'))
+    expect(spy).toHaveBeenLastCalledWith({ method: 'Card', account: 'Prime Bank' })
 
-    // Bank Transfer also offers bank account dropdown
-    await user.click(screen.getByRole('button', { name: /Bank Transfer/i }))
-    expect(screen.getByLabelText('Account / Bank')).toBeInTheDocument()
-
-    // None clears both method and account
-    await user.click(screen.getByRole('button', { name: 'None' }))
+    await user.click(chip('None'))
     expect(spy).toHaveBeenLastCalledWith({ method: undefined, account: undefined })
     await waitFor(() => {
-      expect(screen.queryByLabelText('Account / Bank')).not.toBeInTheDocument()
+      expect(screen.queryByRole('group', { name: 'Card or transfer' })).not.toBeInTheDocument()
     })
   })
 
-  it('supports adding custom MFS providers and custom bank accounts', async () => {
+  it('remembers Card or Transfer for the next bank payment', async () => {
     const user = userEvent.setup()
     const spy = vi.fn()
+    const { unmount } = render(<PickerHarness onChange={spy} />)
+
+    await user.click(chip('Prime Bank'))
+    await user.click(chip('Transfer'))
+    expect(spy).toHaveBeenLastCalledWith({ method: 'Bank Transfer', account: 'Prime Bank' })
+    unmount()
 
     render(<PickerHarness onChange={spy} />)
+    await user.click(chip('Islami Bank'))
+    expect(spy).toHaveBeenLastCalledWith({ method: 'Bank Transfer', account: 'Islami Bank' })
+  })
 
-    // Custom MFS provider
-    await user.click(screen.getByRole('button', { name: /MFS/i }))
-    await user.click(screen.getByRole('button', { name: /Add provider/i }))
-    await user.type(screen.getByPlaceholderText(/provider name/i), 'Upay')
-    await user.click(screen.getByRole('button', { name: /Save/i }))
+  it('says "Received in" and starts on Transfer for money in', async () => {
+    const user = userEvent.setup()
+    const spy = vi.fn()
+    render(<PickerHarness direction="in" onChange={spy} />)
 
-    expect(screen.getByRole('button', { name: 'Upay' })).toHaveClass('pmp-sub-active')
+    expect(screen.getByRole('group', { name: 'Received in' })).toBeInTheDocument()
+    await user.click(chip('Prime Bank'))
+    expect(spy).toHaveBeenLastCalledWith({ method: 'Bank Transfer', account: 'Prime Bank' })
+  })
+
+  it('shows an old entry as it was saved, without changing it', async () => {
+    const user = userEvent.setup()
+    const spy = vi.fn()
+    const { unmount } = render(<PickerHarness initialMethod="MFS - Upay" initialAccount="Upay" onChange={spy} />)
+    expect(chip('Upay')).toHaveAttribute('aria-pressed', 'true')
+
+    // Still there to go back to after trying another option
+    await user.click(chip('Cash'))
+    await user.click(chip('Upay'))
+    expect(spy).toHaveBeenLastCalledWith({ method: 'MFS - Upay', account: 'Upay' })
+    unmount()
+    spy.mockClear()
+
+    // A transfer with no bank keeps Transfer when the bank is filled in
+    render(<PickerHarness initialMethod="Bank Transfer" onChange={spy} />)
+    expect(chip('Bank not set')).toHaveAttribute('aria-pressed', 'true')
+    expect(spy).not.toHaveBeenCalled()
+    await user.click(chip('Prime Bank'))
+    expect(spy).toHaveBeenLastCalledWith({ method: 'Bank Transfer', account: 'Prime Bank' })
+  })
+
+  it('adds a wallet or a bank, and Enter does not submit the form around it', async () => {
+    const user = userEvent.setup()
+    const spy = vi.fn()
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault())
+    render(<form onSubmit={onSubmit}><PickerHarness onChange={spy} /></form>)
+
+    await user.click(chip('Add'))
+    await user.type(screen.getByRole('textbox', { name: 'MFS provider name' }), 'Upay{Enter}')
+    expect(spy).toHaveBeenLastCalledWith({ method: 'MFS - Upay', account: 'Upay' })
     expect(getMfsProviders()).toContain('MFS - Upay')
 
-    // Custom bank account under Card
-    await user.click(screen.getByRole('button', { name: /Card/i }))
-    await user.click(screen.getByRole('button', { name: /Custom/i }))
-    await user.type(screen.getByPlaceholderText(/Enter account name/i), 'City Bank Amex')
-    await user.click(screen.getByRole('button', { name: 'Save custom account' }))
-
-    expect((screen.getByLabelText('Account / Bank') as HTMLSelectElement).value).toBe('City Bank Amex')
+    await user.click(chip('Add'))
+    await user.click(within(screen.getByRole('group', { name: 'What to add' })).getByRole('button', { name: 'Bank' }))
+    await user.type(screen.getByRole('textbox', { name: 'Bank account name' }), 'City Bank Amex')
+    await user.click(chip('Save'))
+    expect(spy).toHaveBeenLastCalledWith({ method: 'Card', account: 'City Bank Amex' })
     expect(getBankAccounts()).toContain('City Bank Amex')
+
+    // A name that is already listed is selected, not added twice
+    await user.click(chip('Add'))
+    await user.type(screen.getByRole('textbox', { name: 'MFS provider name' }), 'bkash{Enter}')
+    expect(spy).toHaveBeenLastCalledWith({ method: 'MFS - bKash', account: 'bKash' })
+    expect(getMfsProviders().filter((m) => m.toLowerCase() === 'mfs - bkash')).toHaveLength(1)
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('folds a long list but always shows the selected option', async () => {
+    const user = userEvent.setup()
+    setBankAccounts(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])
+    render(<PickerHarness initialMethod="Card" initialAccount="H" onChange={vi.fn()} />)
+
+    expect(chip('H')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'G' })).not.toBeInTheDocument()
+    await user.click(chip('3 more'))
+    expect(chip('G')).toBeInTheDocument()
   })
 })

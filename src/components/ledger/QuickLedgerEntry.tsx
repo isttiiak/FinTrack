@@ -440,12 +440,12 @@ export default function QuickLedgerEntry({ onClose }: QuickLedgerEntryProps) {
 
           {/* Method + Account */}
           <div className="qle-field">
-            <label className="qle-label">Payment</label>
             <PaymentMethodPicker
               method={paymentMethod}
               account={accountValue}
               onMethodChange={(m) => setValue('payment_method', m ?? '')}
               onAccountChange={(a) => setValue('account', a ?? '')}
+              direction={selectedType === 'Debt' ? 'in' : 'out'}
             />
           </div>
 

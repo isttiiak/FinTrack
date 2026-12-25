@@ -15,7 +15,7 @@ const CORE_FEATURES = [
   {
     icon: Receipt, color: '#4FA981',
     label: 'Expense Tracking',
-    desc: 'Log income and expenses by category. Smart payment method picker (Cash, MFS like bKash/Nagad, Card, Bank Transfer) auto-fills the account.',
+    desc: 'Log income and expenses by category. Pick what you paid from in one tap: cash, a wallet like bKash or Nagad, or any bank.',
   },
   {
     icon: Users, color: '#4FA981',

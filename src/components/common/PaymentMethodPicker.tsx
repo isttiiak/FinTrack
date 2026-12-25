@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useId, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ChevronDown, Plus, Check, X } from 'lucide-react'
+import { Plus, Check, X } from 'lucide-react'
 import { getMethodGroup } from '@/lib/constants'
-import type { PaymentMethod, Account, PaymentMethodGroup } from '@/lib/constants'
+import type { PaymentMethod, Account } from '@/lib/constants'
 import { getMfsProviders, setMfsProviders, getBankAccounts, setBankAccounts } from '@/lib/paymentMethodPrefs'
-import { REGION_PRESETS, regionForCurrency, formatPaymentMethod, WALLET_PREFIX } from '@/lib/region'
+import {
+  buildPaymentOptions, getBankMethod, setBankMethod, sourceKey, toPaymentOption,
+} from '@/lib/paymentSource'
+import type { BankMethod, MoneyDirection, PaymentOption, SourceKind } from '@/lib/paymentSource'
+import { REGION_PRESETS, regionForCurrency, WALLET_PREFIX } from '@/lib/region'
 import { getActiveCurrency } from '@/lib/utils'
 import './PaymentMethodPicker.css'
 
@@ -13,225 +17,161 @@ interface PaymentMethodPickerProps {
   account: Account | string | undefined
   onMethodChange: (m: string | undefined) => void
   onAccountChange: (a: string | undefined) => void
+  /** 'in' for money the user receives: changes the label and the remembered Card/Transfer choice */
+  direction?: MoneyDirection
 }
 
-const GROUP_ORDER: PaymentMethodGroup[] = ['Cash', 'MFS', 'Card', 'Bank Transfer']
-const GROUP_META: Record<PaymentMethodGroup, { icon: string; label: string }> = {
-  Cash: { icon: '💵', label: 'Cash' },
-  MFS: { icon: '📱', label: 'MFS' },
-  Card: { icon: '💳', label: 'Card' },
-  'Bank Transfer': { icon: '🏦', label: 'Bank Transfer' },
+const ICONS: Record<SourceKind, string> = { cash: '💵', wallet: '📱', bank: '🏦', other: '💳' }
+const BANK_METHODS: { value: BankMethod; label: string }[] = [
+  { value: 'Card', label: 'Card' },
+  { value: 'Bank Transfer', label: 'Transfer' },
+]
+// Long lists fold after this many, but never to hide a single option
+const FOLD_AT = 8
+
+const reveal = {
+  initial: { opacity: 0, height: 0 },
+  animate: { opacity: 1, height: 'auto' },
+  exit: { opacity: 0, height: 0 },
+  transition: { duration: 0.15 },
+  style: { overflow: 'hidden' },
 }
 
 export default function PaymentMethodPicker({
-  method, account, onMethodChange, onAccountChange,
+  method, account, onMethodChange, onAccountChange, direction = 'out',
 }: PaymentMethodPickerProps) {
-  const [selectedGroup, setSelectedGroup] = useState<PaymentMethodGroup | null>(
-    () => getMethodGroup(method ?? null),
-  )
-
-  useEffect(() => {
-    setSelectedGroup(getMethodGroup(method ?? null))
-  }, [method])
-  // Custom MFS provider addition — Card/Bank Transfer never use a "methods"
-  // list (only Cash/MFS do; Card & Bank Transfer are the method itself, the
-  // picker below just needs which bank *account* it went through).
-  const [addingMethod, setAddingMethod] = useState(false)
-  const [newMethodName, setNewMethodName] = useState('')
-  // Custom bank account (shared by Card + Bank Transfer)
-  const [customAccountMode, setCustomAccountMode] = useState(false)
-  const [customAccountVal, setCustomAccountVal] = useState('')
-
-  // "MFS" (bKash/Nagad/Rocket) for BDT users, "Wallet" (PayPal/Wise/…) elsewhere
+  const labelId = useId()
   const preset = REGION_PRESETS[regionForCurrency(getActiveCurrency())]
-  const [mfsProviders, setMfsProvidersState] = useState<string[]>(getMfsProviders)
-  const [bankAccounts, setBankAccountsState] = useState<string[]>(getBankAccounts)
+  const [wallets, setWallets] = useState<string[]>(getMfsProviders)
+  const [banks, setBanks] = useState<string[]>(getBankAccounts)
+  const [initial] = useState({ method, account })
+  const [showAll, setShowAll] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [newKind, setNewKind] = useState<'wallet' | 'bank'>('wallet')
+  const [newName, setNewName] = useState('')
 
-  const isMFS     = selectedGroup === 'MFS'
-  const isCash    = selectedGroup === 'Cash'
-  const needsDropdownAccount = selectedGroup && !isCash && !isMFS
+  const selected = sourceKey({ method, account })
+  const options = buildPaymentOptions(wallets, banks, [initial, { method, account }])
+  const folded = !showAll && options.length > FOLD_AT + 1
+  // The entry's original source stays in view too, so it is easy to go back to
+  const pinned = [selected, sourceKey(initial)]
+  const visible = folded ? options.filter((o, i) => i < FOLD_AT || pinned.includes(o.key)) : options
 
-  function selectGroup(group: PaymentMethodGroup) {
-    if (selectedGroup === group) {
-      setSelectedGroup(null); onMethodChange(undefined); onAccountChange(undefined); return
-    }
-    setSelectedGroup(group)
-    setCustomAccountMode(false)
-    if (group === 'Cash') {
-      onMethodChange('Cash'); onAccountChange('Cash')
-    } else if (group === 'MFS') {
-      if (mfsProviders.length > 0) {
-        selectMFSSub(mfsProviders[0])
-      } else {
-        onMethodChange(undefined); onAccountChange(undefined)
-      }
-    } else {
-      onMethodChange(group); onAccountChange(undefined)
-    }
+  const group = getMethodGroup(method)
+  const bankMethod = group === 'Card' || group === 'Bank Transfer' ? group : null
+
+  function pick(option: PaymentOption) {
+    if (option.key === selected) return
+    // Moving from one bank to another keeps Card or Transfer as it is
+    onMethodChange(option.kind === 'bank' ? bankMethod ?? getBankMethod(direction) : option.method)
+    onAccountChange(option.account)
   }
 
-  function selectMFSSub(m: string) {
-    onMethodChange(m)
-    // auto-map MFS - bKash → bKash, MFS - Nagad → Nagad, etc.
-    onAccountChange(formatPaymentMethod(m))
+  function pickBankMethod(next: BankMethod) {
+    setBankMethod(direction, next)
+    onMethodChange(next)
   }
 
-  function saveCustomMethod() {
-    const name = newMethodName.trim()
+  function saveNew() {
+    const name = newName.trim()
     if (!name) return
-    const fullName = `${WALLET_PREFIX}${name}`
-    const existing = mfsProviders.find((m) => m.toLowerCase() === fullName.toLowerCase())
+    const source = newKind === 'wallet'
+      ? { method: `${WALLET_PREFIX}${name}` }
+      : { method: 'Bank Transfer', account: name }
+    const option = toPaymentOption(source)!
+    const existing = options.find((o) => o.key === option.key)
     if (!existing) {
-      const updated = [...mfsProviders, fullName]
-      setMfsProvidersState(updated); setMfsProviders(updated)
-      selectMFSSub(fullName)
-    } else {
-      selectMFSSub(existing)
+      if (newKind === 'wallet') {
+        const next = [...wallets, source.method]
+        setWallets(next); setMfsProviders(next)
+      } else {
+        const next = [...banks, name]
+        setBanks(next); setBankAccounts(next)
+      }
     }
-    setAddingMethod(false); setNewMethodName('')
+    pick(existing ?? option)
+    closeAdd()
   }
 
-  function saveCustomAccount() {
-    const val = customAccountVal.trim()
-    if (!val || !selectedGroup) return
-    if (!bankAccounts.some((a) => a.toLowerCase() === val.toLowerCase())) {
-      const updated = [...bankAccounts, val]
-      setBankAccountsState(updated); setBankAccounts(updated)
-    }
-    onAccountChange(val)
-    setCustomAccountMode(false); setCustomAccountVal('')
+  function closeAdd() {
+    setAdding(false); setNewName(''); setNewKind('wallet')
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-
-      {/* Group chips */}
-      <div>
-        <label className="pmp-label">Payment method</label>
+    <div className="pmp-root">
+      <div role="group" aria-labelledby={labelId}>
+        <span id={labelId} className="pmp-label">{direction === 'in' ? 'Received in' : 'Paid from'}</span>
         <div className="pmp-group-row">
-          <button type="button"
-            className={`pmp-group-chip ${!selectedGroup ? 'pmp-group-none-active' : 'pmp-group-none'}`}
-            onClick={() => { setSelectedGroup(null); onMethodChange(undefined); onAccountChange(undefined) }}>
+          <button type="button" aria-pressed={!selected}
+            className={`pmp-chip pmp-chip-none ${selected ? '' : 'pmp-chip-none-active'}`}
+            onClick={() => { onMethodChange(undefined); onAccountChange(undefined) }}>
             None
           </button>
-          {GROUP_ORDER.map((g) => (
-            <button key={g} type="button"
-              className={`pmp-group-chip ${selectedGroup === g ? 'pmp-group-active' : ''}`}
-              onClick={() => selectGroup(g)}>
-              {GROUP_META[g].icon} {g === 'MFS' ? preset.walletLabel : GROUP_META[g].label}
+          {visible.map((o) => (
+            <button key={o.key} type="button" aria-pressed={o.key === selected}
+              className={`pmp-chip ${o.key === selected ? 'pmp-chip-active' : ''}`}
+              onClick={() => pick(o)}>
+              <span aria-hidden="true">{ICONS[o.kind]}</span>
+              <span className="pmp-chip-text">{o.label}</span>
             </button>
           ))}
+          {folded && (
+            <button type="button" className="pmp-add-trigger" onClick={() => setShowAll(true)}>
+              {options.length - visible.length} more
+            </button>
+          )}
+          <button type="button" className="pmp-add-trigger" aria-expanded={adding}
+            onClick={() => (adding ? closeAdd() : setAdding(true))}>
+            <Plus size={12} /> Add
+          </button>
         </div>
       </div>
 
-      {/* MFS sub-chips (default + custom) */}
-      <AnimatePresence>
-        {isMFS && (
-          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.15 }} style={{ overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 }}>
-              <label className="pmp-label" style={{ margin: 0 }}>
-                {preset.walletProviderLabel} <span style={{ color: 'var(--accent-red)', fontSize: 11 }}>*</span>
-              </label>
-              <button type="button" className="pmp-add-trigger" onClick={() => setAddingMethod((v) => !v)}
-                title={`Add a custom ${preset.walletProviderLabel.toLowerCase()}`}>
-                <Plus size={12} /> Add provider
-              </button>
-            </div>
-            {/* Inline add-provider form */}
-            <AnimatePresence>
-              {addingMethod && (
-                <motion.div className="pmp-add-form"
-                  initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.15 }} style={{ overflow: 'hidden' }}>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '0 0 10px' }}>
-                    <input className="pmp-add-input" placeholder={`${preset.walletProviderLabel} name…`} value={newMethodName} maxLength={40}
-                      onChange={(e) => setNewMethodName(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && saveCustomMethod()} autoFocus />
-                    <button type="button" className="pmp-add-save" onClick={saveCustomMethod}
-                      disabled={!newMethodName.trim()}>
-                      <Check size={13} /> Save
-                    </button>
-                    <button type="button" className="pmp-add-cancel" aria-label="Cancel adding provider"
-                      onClick={() => { setAddingMethod(false); setNewMethodName('') }}>
-                      <X size={13} />
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-            <div className="pmp-group-row">
-              {mfsProviders.map((m) => (
-                <button key={m} type="button"
-                  className={`pmp-sub-chip ${method === m ? 'pmp-sub-active' : ''}`}
-                  onClick={() => selectMFSSub(m)}>
-                  {formatPaymentMethod(m)}
+      <AnimatePresence initial={false}>
+        {bankMethod && !adding && (
+          <motion.div key="bank-method" {...reveal}>
+            <div className="pmp-switch" role="group" aria-label="Card or transfer">
+              {BANK_METHODS.map(({ value, label }) => (
+                <button key={value} type="button" aria-pressed={bankMethod === value}
+                  className={`pmp-switch-btn ${bankMethod === value ? 'pmp-switch-active' : ''}`}
+                  onClick={() => pickBankMethod(value)}>
+                  {label}
                 </button>
               ))}
             </div>
           </motion.div>
         )}
-      </AnimatePresence>
-
-      {/* Card / Bank Transfer — account dropdown + custom */}
-      <AnimatePresence>
-        {needsDropdownAccount && selectedGroup && (
-          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.15 }} style={{ overflow: 'hidden' }}>
-            <label className="pmp-label">Account / Bank</label>
-            {customAccountMode ? (
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input className="pmp-add-input" style={{ flex: 1 }}
-                  placeholder="Enter account name…" value={customAccountVal} maxLength={60}
-                  onChange={(e) => setCustomAccountVal(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && saveCustomAccount()} autoFocus />
-                <button type="button" className="pmp-add-save" aria-label="Save custom account" onClick={saveCustomAccount}
-                  disabled={!customAccountVal.trim()}><Check size={13} /></button>
-                <button type="button" className="pmp-add-cancel" aria-label="Cancel custom account"
-                  onClick={() => { setCustomAccountMode(false); setCustomAccountVal('') }}>
-                  <X size={13} />
-                </button>
+        {adding && (
+          <motion.div key="add" {...reveal}>
+            <div className="pmp-add-form">
+              <div className="pmp-switch" role="group" aria-label="What to add">
+                {([['wallet', preset.walletLabel], ['bank', 'Bank']] as const).map(([kind, label]) => (
+                  <button key={kind} type="button" aria-pressed={newKind === kind}
+                    className={`pmp-switch-btn ${newKind === kind ? 'pmp-switch-active' : ''}`}
+                    onClick={() => setNewKind(kind)}>
+                    {label}
+                  </button>
+                ))}
               </div>
-            ) : (
-              <div style={{ display: 'flex', gap: 8 }}>
-                <div className="pmp-select-wrap" style={{ flex: 1 }}>
-                  <select aria-label="Account / Bank" className="pmp-select" value={account ?? ''}
-                    onChange={(e) => onAccountChange(e.target.value || undefined)}>
-                    <option value="">Select bank...</option>
-                    {bankAccounts.map((a) => (
-                      <option key={a} value={a}>{a}</option>
-                    ))}
-                  </select>
-                  <ChevronDown size={14} className="pmp-select-icon" />
-                </div>
-                <button type="button" className="pmp-add-trigger pmp-custom-account-btn"
-                  onClick={() => setCustomAccountMode(true)} title="Type a custom account name">
-                  <Plus size={12} /> Custom
-                </button>
-              </div>
-            )}
+              <input className="pmp-add-input" autoFocus maxLength={40} value={newName}
+                aria-label={newKind === 'wallet' ? `${preset.walletProviderLabel} name` : 'Bank account name'}
+                placeholder={newKind === 'wallet' ? `${preset.walletProviderLabel} name…` : 'Bank account name…'}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return
+                  e.preventDefault() // the picker sits inside a form
+                  saveNew()
+                }} />
+              <button type="button" className="pmp-add-save" onClick={saveNew} disabled={!newName.trim()}>
+                <Check size={13} /> Save
+              </button>
+              <button type="button" className="pmp-add-cancel" aria-label="Cancel adding" onClick={closeAdd}>
+                <X size={13} />
+              </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* MFS account auto-badge */}
-      <AnimatePresence>
-        {isMFS && method && account && (
-          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.15 }} style={{ overflow: 'hidden' }}>
-            <label className="pmp-label">Account</label>
-            <div className="pmp-auto-account">{account} <span className="pmp-auto-badge">auto</span></div>
-          </motion.div>
-        )}
-        {isCash && (
-          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.15 }} style={{ overflow: 'hidden' }}>
-            <label className="pmp-label">Account</label>
-            <div className="pmp-auto-account">Cash <span className="pmp-auto-badge">auto</span></div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
     </div>
   )
 }

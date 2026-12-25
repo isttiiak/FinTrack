@@ -56,3 +56,28 @@ test('on a phone, the edit bar stays on screen while selecting', async ({ page }
   await expect(page.getByText('2 transactions recategorised')).toBeVisible()
   await expect(bar).toBeHidden()
 })
+
+test('on a phone, a bank payment is picked in one step and kept when edited', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try demo' }).first().click()
+  await expect(page).toHaveURL(/\/dashboard$/)
+  await page.locator('.mobile-nav a[href="/expenses"]').click()
+
+  // The demo's shirt was paid by card from BRAC Bank
+  const edit = page.locator('.expense-card', { hasText: 'New shirt' }).getByRole('button', { name: 'Edit' })
+  await edit.click()
+  const source = page.getByRole('group', { name: 'Paid from' })
+  const bankMethod = page.getByRole('group', { name: 'Card or transfer' })
+  await expect(source.getByRole('button', { name: 'BRAC Bank Savings' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(bankMethod.getByRole('button', { name: 'Card' })).toHaveAttribute('aria-pressed', 'true')
+
+  await source.getByRole('button', { name: 'Prime Bank' }).click()
+  await bankMethod.getByRole('button', { name: 'Transfer' }).click()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(source).toBeHidden()
+
+  await edit.click()
+  await expect(source.getByRole('button', { name: 'Prime Bank' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(bankMethod.getByRole('button', { name: 'Transfer' })).toHaveAttribute('aria-pressed', 'true')
+})

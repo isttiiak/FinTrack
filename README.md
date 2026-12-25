@@ -74,7 +74,7 @@ Pencekeep is an open-source personal finance app (part of the [Bustandeen](https
 - Track committed capital, installment payments, and returns
 - ROI %, P&L, and portfolio total computed live
 - Return types: Profit / Capital Return / Dividend / Rent
-- Payment method + account picker on every payment and return form
+- One-tap payment picker on every payment and return form
 - Detail page per investment with payments and returns tabs
 
 ### 🤖 AI Insights (Powered by Groq, free BYOK)
@@ -110,7 +110,7 @@ All features use your own free Groq API key (14,400 requests/day, no credit card
 ### ⚙️ Settings & Preferences
 
 - **Data Preferences:** full CRUD for categories (tree view), payment methods, and accounts
-- Payment method smart picker: Cash → auto account · MFS/Wallet → bKash/Nagad/Rocket in Bangladesh, PayPal/Wise/Revolut elsewhere (fully editable) · Card/Bank Transfer → bank selector
+- One-step payment picker: one "Paid from" list with Cash, wallets (bKash/Nagad/Rocket in Bangladesh, PayPal/Wise/Revolut elsewhere) and your banks, all editable. Banks also have a Card/Transfer switch
 - Budget limits & rollover management, Recurring rules management, Tracking mode toggle, CSV import, Full Excel/CSV export, and account deletion (30-day soft-delete recovery)
 
 ---

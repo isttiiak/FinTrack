@@ -191,12 +191,12 @@ export default function LedgerEntryForm({ personId, editing, defaultType = 'Lent
 
           {/* Payment method + Account */}
           <div className="lef-field">
-            <label className="lef-label">Payment</label>
             <PaymentMethodPicker
               method={paymentMethod}
               account={accountValue}
               onMethodChange={(m) => setValue('payment_method', m ?? '')}
               onAccountChange={(a) => setValue('account', a ?? '')}
+              direction={selectedType === 'Debt' ? 'in' : 'out'}
             />
           </div>
 

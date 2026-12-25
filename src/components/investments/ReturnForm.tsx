@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import ModalPortal from '@/components/common/ModalPortal'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
@@ -12,6 +13,7 @@ import { useCreateReturn, useUpdateReturn } from '@/hooks/useInvestments'
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
 import { useModalA11y } from '@/hooks/useModalA11y'
 import PaymentMethodPicker from '@/components/common/PaymentMethodPicker'
+import { getLastPaymentSource, saveLastPaymentSource } from '@/lib/paymentSource'
 import type { Investment, InvestmentReturn } from '@/types/investment.types'
 import './ReturnForm.css'
 
@@ -25,8 +27,6 @@ const schema = z.object({
 })
 type FormValues = z.infer<typeof schema>
 
-const LS_METHOD_KEY = 'fintrack_last_method'
-const LS_ACCOUNT_KEY = 'fintrack_last_account'
 
 interface ReturnFormProps {
   investment: Investment
@@ -41,8 +41,7 @@ export default function ReturnForm({ investment, editing, onClose }: ReturnFormP
   const isPending = creating || updating
   useModalA11y(onClose)
 
-  const lastMethod = localStorage.getItem(LS_METHOD_KEY) ?? 'Cash'
-  const lastAccount = localStorage.getItem(LS_ACCOUNT_KEY) ?? 'Cash'
+  const [last] = useState(getLastPaymentSource)
 
   const { register, control, handleSubmit, watch, setValue, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -55,14 +54,13 @@ export default function ReturnForm({ investment, editing, onClose }: ReturnFormP
           account:        editing.account ?? '',
           notes:          editing.notes ?? '',
         }
-      : { return_date: toISODateString(new Date()), payment_method: lastMethod, account: lastAccount },
+      : { return_date: toISODateString(new Date()), payment_method: last.method, account: last.account },
   })
   const watchMethod  = watch('payment_method')
   const watchAccount = watch('account')
 
   async function onSubmit(values: FormValues) {
-    if (values.payment_method) localStorage.setItem(LS_METHOD_KEY, values.payment_method)
-    if (values.account) localStorage.setItem(LS_ACCOUNT_KEY, values.account)
+    saveLastPaymentSource(values.payment_method, values.account)
 
     const fields = {
       amount:         values.amount,
@@ -153,13 +151,14 @@ export default function ReturnForm({ investment, editing, onClose }: ReturnFormP
             </div>
           </div>
 
-          {/* Payment method + account (where was the money received?) */}
+          {/* Where was the money received? */}
           <div style={{ marginTop: 2 }}>
             <PaymentMethodPicker
               method={watchMethod}
               account={watchAccount}
               onMethodChange={(v) => setValue('payment_method', v ?? '')}
               onAccountChange={(v) => setValue('account', v ?? '')}
+              direction="in"
             />
           </div>
 

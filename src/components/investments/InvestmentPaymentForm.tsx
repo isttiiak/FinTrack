@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import ModalPortal from '@/components/common/ModalPortal'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
@@ -11,6 +12,7 @@ import { useCreateInvestmentPayment, useUpdateInvestmentPayment } from '@/hooks/
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
 import { useModalA11y } from '@/hooks/useModalA11y'
 import PaymentMethodPicker from '@/components/common/PaymentMethodPicker'
+import { getLastPaymentSource, saveLastPaymentSource } from '@/lib/paymentSource'
 import type { Investment, InvestmentPayment } from '@/types/investment.types'
 import './InvestmentPaymentForm.css'
 
@@ -23,8 +25,6 @@ const schema = z.object({
 })
 type FormValues = z.infer<typeof schema>
 
-const LS_METHOD_KEY = 'fintrack_last_method'
-const LS_ACCOUNT_KEY = 'fintrack_last_account'
 
 interface InvestmentPaymentFormProps {
   investment: Investment
@@ -44,8 +44,7 @@ export default function InvestmentPaymentForm({ investment, editing, onClose }: 
   const paidExcludingCurrent = Math.max(0, paid - (editing?.amount ?? 0))
   const remaining = Math.max(0, committed - paidExcludingCurrent)
 
-  const lastMethod = localStorage.getItem(LS_METHOD_KEY) ?? 'Cash'
-  const lastAccount = localStorage.getItem(LS_ACCOUNT_KEY) ?? 'Cash'
+  const [last] = useState(getLastPaymentSource)
 
   const { register, control, handleSubmit, watch, setValue, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -60,8 +59,8 @@ export default function InvestmentPaymentForm({ investment, editing, onClose }: 
       : {
           amount:         remaining > 0 ? remaining : undefined,
           payment_date:   toISODateString(new Date()),
-          payment_method: lastMethod,
-          account:        lastAccount,
+          payment_method: last.method,
+          account:        last.account,
         },
   })
   const watchMethod  = watch('payment_method')
@@ -69,8 +68,7 @@ export default function InvestmentPaymentForm({ investment, editing, onClose }: 
   const watchAmount  = watch('amount')
 
   async function onSubmit(values: FormValues) {
-    if (values.payment_method) localStorage.setItem(LS_METHOD_KEY, values.payment_method)
-    if (values.account) localStorage.setItem(LS_ACCOUNT_KEY, values.account)
+    saveLastPaymentSource(values.payment_method, values.account)
 
     const fields = {
       amount:         values.amount,

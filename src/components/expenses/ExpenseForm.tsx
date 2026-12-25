@@ -20,6 +20,7 @@ import { defaultEventTxnDate, safeEventColor } from '@/lib/events'
 import { TXN_TYPES, RECURRING_CADENCES } from '@/lib/constants'
 import type { PaymentMethod, Account, RecurringCadence } from '@/lib/constants'
 import PaymentMethodPicker from '@/components/common/PaymentMethodPicker'
+import { getLastPaymentSource, saveLastPaymentSource } from '@/lib/paymentSource'
 import ReceiptUploader from '@/components/common/ReceiptUploader'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import EventForm from '@/components/events/EventForm'
@@ -52,8 +53,6 @@ const schema = z.object({
 })
 type FormValues = z.infer<typeof schema>
 
-const LS_METHOD_KEY = 'fintrack_last_method'
-const LS_ACCOUNT_KEY = 'fintrack_last_account'
 
 interface ExpenseFormProps {
   editing?: Transaction | null
@@ -97,8 +96,7 @@ export default function ExpenseForm({ editing, repeatOf, defaultType = 'Expense'
   const [quickFilled, setQuickFilled] = useState(false)
   const [quickNotes, setQuickNotes] = useState<string[]>([])
 
-  const lastMethod = (localStorage.getItem(LS_METHOD_KEY) ?? 'Cash') as FormValues['payment_method']
-  const lastAccount = (localStorage.getItem(LS_ACCOUNT_KEY) ?? 'Cash') as FormValues['account']
+  const [last] = useState(getLastPaymentSource)
   const todayIso = useMemo(() => toISODateString(new Date()), [])
   // A finished event isn't offered for new entries, so a repeat drops it, along
   // with a category that belongs to that event only
@@ -137,8 +135,8 @@ export default function ExpenseForm({ editing, repeatOf, defaultType = 'Expense'
           type:           isExpensesOnly ? 'Expense' : defaultType,
           category_id:    '',
           txn_date:       defaultEventTxnDate(initialDefaultEvent, todayIso),
-          payment_method: lastMethod,
-          account:        lastAccount,
+          payment_method: last.method,
+          account:        last.account,
           event_id:       defaultEventId ?? null,
           receipt_path:   null,
         },
@@ -326,8 +324,7 @@ export default function ExpenseForm({ editing, repeatOf, defaultType = 'Expense'
   }
 
   async function onSubmit(values: FormValues) {
-    if (values.payment_method) localStorage.setItem(LS_METHOD_KEY, values.payment_method)
-    if (values.account) localStorage.setItem(LS_ACCOUNT_KEY, values.account)
+    saveLastPaymentSource(values.payment_method, values.account)
 
     const nextReceipt = values.receipt_path || null
     const includeReceipt = Boolean(nextReceipt) || Boolean(editing?.receipt_path)
@@ -590,7 +587,7 @@ export default function ExpenseForm({ editing, repeatOf, defaultType = 'Expense'
             {errors.txn_date && <p className="ef-error">{errors.txn_date.message}</p>}
           </div>
 
-          {/* Payment method + Account — linked picker */}
+          {/* One list, saved as payment method + account */}
           <Controller
             control={control}
             name="payment_method"
@@ -604,6 +601,7 @@ export default function ExpenseForm({ editing, repeatOf, defaultType = 'Expense'
                     account={aField.value as Account | undefined}
                     onMethodChange={mField.onChange}
                     onAccountChange={aField.onChange}
+                    direction={selectedType === 'Income' ? 'in' : 'out'}
                   />
                 )}
               />

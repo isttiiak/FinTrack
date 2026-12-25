@@ -261,6 +261,7 @@ function RecurringRuleForm({
                     account={aField.value as Account | undefined}
                     onMethodChange={mField.onChange}
                     onAccountChange={aField.onChange}
+                    direction={selectedType === 'Income' ? 'in' : 'out'}
                   />
                 )}
               />
