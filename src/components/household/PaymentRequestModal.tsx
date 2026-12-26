@@ -62,7 +62,9 @@ export default function PaymentRequestModal({
     if (initial?.amount && initial.amount > 0) return initial.amount
     return owedToMe > 0 ? owedToMe : undefined
   })
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(
+    () => currentRequests(paymentRequests).find((r) => r.from_member === fromMember && r.to_member === meId)?.note ?? '',
+  )
   const [submitted, setSubmitted] = useState(false)
 
   const waiting = waitingPayments(settlements, fromMember, meId).total
@@ -83,7 +85,7 @@ export default function PaymentRequestModal({
   else if (amountNum <= 0) error = 'Enter an amount greater than 0'
   else if (amountNum > 9999999999.99) error = 'Amount is too large'
   else if (existing && existing.amount === amountNum && (existing.note ?? '') === note.trim()) {
-    error = 'You already sent this request. Change the amount or the note to send a new one'
+    error = 'You already sent this request. Change the amount or the note, or use Remind to ask again'
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -184,7 +186,7 @@ export default function PaymentRequestModal({
           {existing && !covered && (
             <div className="hh-note">
               You requested {fmt(existing.amount)} {relativeTime(existing.created_at)}. A new request replaces it.
-              To remind {target?.name ?? 'them'}, use WhatsApp or Copy in the Payments tab.
+              To ask again for the same amount, use Remind.
             </div>
           )}
 

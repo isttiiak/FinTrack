@@ -3,6 +3,7 @@ import { currentRequests, isRequestAnswered, waitingPayments } from '@/lib/house
 import { relativeTime, round2 } from '@/lib/utils'
 import { useKeepSettlementExtra } from '@/hooks/useHousehold'
 import { useConfirmStore } from '@/stores/confirmStore'
+import { RequestActions, WaitingPaymentActions } from './MoneyActions'
 import type { SettleFormInitial } from './SettleForm'
 import type { Household, HouseholdMember, HouseholdSettlement, PaymentRequest } from '@/types/household.types'
 
@@ -118,6 +119,10 @@ export default function BalanceSummary({
             const canKeepExtra = extras.length > 0 && (isOwedToMe || (isAdmin && toMember?.user_id === null))
             const waiting = waitingPayments(settlements, t.from, t.to)
             const covered = waiting.total >= t.amount
+            // With several, each has its own buttons in the Payments tab
+            const waitingPayment = waiting.count === 1
+              ? settlements.find((s) => s.status === 'pending' && s.from_member === t.from && s.to_member === t.to)
+              : undefined
             const request = openRequests.find(
               (r) => r.from_member === t.from && r.to_member === t.to && !isRequestAnswered(r, settlements),
             )
@@ -143,13 +148,14 @@ export default function BalanceSummary({
                   {request && !covered && (
                     <span className="hh-note hh-suggest-note">
                       {nameOf(t.to)} requested {fmt(request.amount)} {relativeTime(request.created_at)}.
+                      {request.reminded_at && ` Reminded ${relativeTime(request.reminded_at)}.`}
                     </span>
                   )}
                 </span>
 
                 {!isDisabled && (
                   <div className="hh-inline hh-inline-wrap">
-                    {covered && <span className="hh-badge hh-badge-pending">Waiting to be confirmed</span>}
+                    {covered && !(isMyDebt && waitingPayment) && <span className="hh-badge hh-badge-pending">Waiting to be confirmed</span>}
                     {isMyDebt && !covered && (
                       <button
                         type="button"
@@ -159,6 +165,16 @@ export default function BalanceSummary({
                       >
                         {waiting.count > 0 ? 'Pay the rest' : 'Pay Now'}
                       </button>
+                    )}
+                    {waitingPayment && (
+                      <WaitingPaymentActions
+                        payment={waitingPayment}
+                        household={household}
+                        members={members}
+                        meId={meId}
+                        isAdmin={isAdmin}
+                        onChange={onPayNow}
+                      />
                     )}
                     {canKeepExtra && waiting.count === 0 && (
                       <button
@@ -171,14 +187,25 @@ export default function BalanceSummary({
                         Let {nameOf(t.from)} keep it
                       </button>
                     )}
-                    {isOwedToMe && !covered && onRequestPayment && fromMember?.user_id !== null && (
+                    {isOwedToMe && !covered && onRequestPayment && request && (
+                      <RequestActions
+                        request={request}
+                        settlements={settlements}
+                        household={household}
+                        members={members}
+                        meId={meId}
+                        isAdmin={isAdmin}
+                        onChange={onRequestPayment}
+                      />
+                    )}
+                    {isOwedToMe && !covered && onRequestPayment && !request && fromMember?.user_id !== null && (
                       <button
                         type="button"
                         className="hh-ghost-btn"
                         style={{ padding: '6px 11px', fontSize: 12 }}
-                        onClick={() => onRequestPayment({ fromMember: t.from, amount: request?.amount ?? round2(t.amount - waiting.total) })}
+                        onClick={() => onRequestPayment({ fromMember: t.from, amount: round2(t.amount - waiting.total) })}
                       >
-                        {request ? 'Change request' : 'Request Payment'}
+                        Request Payment
                       </button>
                     )}
                     {canProxyFrom && !covered && (

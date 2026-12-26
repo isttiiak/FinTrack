@@ -226,17 +226,17 @@
   border-color: rgba(148, 163, 184, 0.35);
   color: var(--text-secondary);
 }
-.hh-badge-pending {
+.hh-badge.hh-badge-pending {
   background: rgba(245, 158, 11, 0.12);
   border-color: rgba(245, 158, 11, 0.35);
   color: #f59e0b;
 }
-.hh-badge-verified {
+.hh-badge.hh-badge-verified {
   background: rgba(79, 169, 129, 0.12);
   border-color: rgba(79, 169, 129, 0.35);
   color: var(--accent-primary);
 }
-.hh-badge-voided {
+.hh-badge.hh-badge-voided {
   background: rgba(239, 68, 68, 0.1);
   border-color: rgba(239, 68, 68, 0.3);
   color: var(--accent-red);
@@ -1072,6 +1072,15 @@
   padding: 0 14px 10px;
 }
 .hh-extra-row:empty {
+  display: none;
+}
+.hh-activity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+.hh-activity-actions:empty {
   display: none;
 }
 .hh-suggest-note {

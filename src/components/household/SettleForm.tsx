@@ -19,6 +19,7 @@ import {
 } from '@/lib/householdPrefs'
 import {
   useAddHouseholdPaymentMethod,
+  useChangeSettlement,
   useSubmitSettlement,
 } from '@/hooks/useHousehold'
 import { useModalA11y } from '@/hooks/useModalA11y'
@@ -38,6 +39,8 @@ export interface SettleFormInitial {
   to?: string
   amount?: number
   requestId?: string | null
+  /** A waiting payment to correct. Sending the form replaces it. */
+  changing?: HouseholdSettlement
 }
 
 interface SettleFormProps {
@@ -67,14 +70,18 @@ export default function SettleForm({
 }: SettleFormProps) {
   useModalA11y(onClose)
   const addToast = useUIStore((s) => s.addToast)
-  const { mutateAsync: submitSettlement, isPending } = useSubmitSettlement()
+  const { mutateAsync: submitSettlement, isPending: submitting } = useSubmitSettlement()
+  const { mutateAsync: changeSettlement, isPending: savingChange } = useChangeSettlement()
+  const isPending = submitting || savingChange
+  const changing = initial?.changing
   const { mutateAsync: addPaymentMethod, isPending: addingMethod } = useAddHouseholdPaymentMethod()
 
   // Security Invariant 5: Who paid is strictly locked to You, except Owner/Admin
   // may proxy strictly for offline (user_id === null) members.
   const allowedPayers = useMemo(() => {
+    if (changing) return members.filter((m) => m.id === changing.from_member)
     return members.filter((m) => m.id === meId || (isAdmin && m.user_id === null))
-  }, [members, meId, isAdmin])
+  }, [members, meId, isAdmin, changing])
 
   const initialFrom = useMemo(() => {
     if (initial?.from && allowedPayers.some((m) => m.id === initial.from)) {
@@ -105,7 +112,9 @@ export default function SettleForm({
     [from, effectiveTo, balances, suggestions],
   )
 
-  const waiting = waitingPayments(settlements, from, effectiveTo).total
+  // The payment being changed makes way for the new one
+  const otherPayments = changing ? settlements.filter((s) => s.id !== changing.id) : settlements
+  const waiting = waitingPayments(otherPayments, from, effectiveTo).total
   const covered = isCoveredByWaiting(waiting, from, effectiveTo, balances)
   const stillOwed = Math.max(round2(owedToRecipient - waiting), 0)
 
@@ -113,12 +122,12 @@ export default function SettleForm({
     if (initial?.amount && initial.amount > 0) return initial.amount
     return stillOwed > 0 ? stillOwed : undefined
   })
-  const [date, setDate] = useState(() => toISODateString(new Date()))
+  const [date, setDate] = useState(() => changing?.settled_on ?? toISODateString(new Date()))
 
   const availableMethods = useMemo(() => {
     const seen = new Set<string>()
     const out: string[] = []
-    for (const name of [...BUILTIN_METHODS, ...paymentMethods.map((pm) => pm.name)]) {
+    for (const name of [...BUILTIN_METHODS, ...paymentMethods.map((pm) => pm.name), changing?.payment_method ?? '']) {
       const clean = name.trim()
       if (!clean) continue
       const lower = clean.toLowerCase()
@@ -128,9 +137,10 @@ export default function SettleForm({
       }
     }
     return out
-  }, [paymentMethods])
+  }, [paymentMethods, changing])
 
   const [paymentMethod, setPaymentMethod] = useState<string>(() => {
+    if (changing) return availableMethods.find((m) => m.toLowerCase() === changing.payment_method?.trim().toLowerCase()) ?? ''
     const remembered = getLastHouseholdPaymentMethod(household.id)
     if (!remembered) return ''
     const matched = [...BUILTIN_METHODS, ...paymentMethods.map((p) => p.name)]
@@ -139,12 +149,16 @@ export default function SettleForm({
   })
   const [addingCustom, setAddingCustom] = useState(false)
   const [customMethodDraft, setCustomMethodDraft] = useState('')
-  const [referenceCode, setReferenceCode] = useState('')
-  const [note, setNote] = useState('')
-  const [receiptPath, setReceiptPath] = useState<string | null>(null)
+  const [referenceCode, setReferenceCode] = useState(changing?.reference_code ?? '')
+  const [note, setNote] = useState(changing?.note ?? '')
+  const [receiptPath, setReceiptPath] = useState<string | null>(changing?.receipt_path ?? null)
   const [copiedPayout, setCopiedPayout] = useState(false)
   const [submitted, setSubmitted] = useState(false)
-  const [keepExtra, setKeepExtra] = useState(true)
+  // A payment that was more than the debt with nothing to keep: the payer said no
+  const [keepExtra, setKeepExtra] = useState(
+    () => !changing || changing.extra_kept > 0 ||
+      computeExtra(changing.amount, changing.from_member, changing.to_member, balances, suggestions) === 0,
+  )
 
   const fromMember = members.find((m) => m.id === from) ?? null
   const toMember = members.find((m) => m.id === effectiveTo) ?? null
@@ -166,6 +180,12 @@ export default function SettleForm({
   else if (amountNum <= 0) error = 'Enter an amount greater than 0'
   else if (amountNum > 9999999999.99) error = 'Amount is too large'
   else if (!date.trim()) error = 'Date is required'
+  else if (
+    changing && effectiveTo === changing.to_member && amountNum === changing.amount && date === changing.settled_on &&
+    paymentMethod.toLowerCase() === (changing.payment_method ?? '').trim().toLowerCase() &&
+    referenceCode.trim() === (changing.reference_code ?? '') && note.trim() === (changing.note ?? '') &&
+    receiptPath === changing.receipt_path && (keepExtra ? extra : 0) === changing.extra_kept
+  ) error = 'Nothing has changed yet'
 
   function handleChangeFrom(nextFrom: string) {
     setFrom(nextFrom)
@@ -207,9 +227,8 @@ export default function SettleForm({
     setSubmitted(true)
     if (error) return
     try {
-      await submitSettlement({
+      const details = {
         household_id: household.id,
-        from_member: from,
         to_member: effectiveTo,
         amount: amountNum,
         settled_on: date,
@@ -217,10 +236,18 @@ export default function SettleForm({
         reference_code: referenceCode.trim() || null,
         note: note.trim() || null,
         receipt_path: receiptPath,
-        // Only for the people it was made between: both can be changed in this form
-        request_id: from === initial?.from && effectiveTo === initial?.to ? (initial?.requestId ?? null) : null,
         extra_kept: keepExtra ? extra : 0,
-      })
+      }
+      if (changing) {
+        await changeSettlement({ ...details, id: changing.id })
+      } else {
+        await submitSettlement({
+          ...details,
+          from_member: from,
+          // Only for the people it was made between: both can be changed in this form
+          request_id: from === initial?.from && effectiveTo === initial?.to ? (initial?.requestId ?? null) : null,
+        })
+      }
       if (paymentMethod) {
         setLastHouseholdPaymentMethod(household.id, paymentMethod)
       }
@@ -244,10 +271,10 @@ export default function SettleForm({
         exit="exit"
         role="dialog"
         aria-modal="true"
-        aria-label="Record a payment"
+        aria-label={changing ? 'Change payment' : 'Record a payment'}
       >
         <div className="hh-modal-head">
-          <h2 className="hh-modal-title">Record a payment</h2>
+          <h2 className="hh-modal-title">{changing ? 'Change payment' : 'Record a payment'}</h2>
           <button type="button" className="hh-close" onClick={onClose} aria-label="Close">
             <X size={18} />
           </button>
@@ -333,7 +360,7 @@ export default function SettleForm({
               {waiting > 0 && (
                 <div className="hh-warn-note">
                   {fmt(waiting)} is already waiting for {receiverLabel} to confirm.
-                  {covered && ' To change it, withdraw it in the Payments tab first.'}
+                  {covered && ' To correct it, use Change payment in the Payments tab.'}
                 </div>
               )}
 
@@ -494,6 +521,7 @@ export default function SettleForm({
           />
 
           <div className="hh-bridge-note">
+            {changing && `This replaces the payment of ${fmt(changing.amount)}. `}
             Submitted as <strong>pending verification</strong>. Balances update once{' '}
             {toMember?.user_id === null ? 'an admin' : (toMember?.name ?? 'the recipient')} verifies receipt, after which you can sync it to Personal Expenses.
           </div>
@@ -503,7 +531,7 @@ export default function SettleForm({
           <div className="hh-actions">
             <button type="button" className="hh-ghost-btn" onClick={onClose}>Cancel</button>
             <button className="btn-primary" disabled={isPending || covered}>
-              {isPending ? 'Submitting…' : 'Submit payment'}
+              {isPending ? 'Submitting…' : changing ? 'Send change' : 'Submit payment'}
             </button>
           </div>
         </form>

@@ -145,7 +145,7 @@ src/
 └── styles/globals.css   ← CSS variables (design tokens), Tailwind v4 import
 
 supabase/
-├── migrations/          ← 001–041; the next free number is 042
+├── migrations/          ← 001–042; the next free number is 043
 ├── templates/           ← auth emails, pasted into the Supabase dashboard; links go to /reset-password and /confirm
 └── functions/notifications/   ← Deno Edge Function, driven by pg_cron. summary.ts, run.ts and render.ts are plain code,
                                tested in tests/summary-email.test.ts; index.ts holds the database and email calls
@@ -683,6 +683,10 @@ Rules that must hold (full list in `docs/HOUSEHOLD.md`):
   `computeExtra()`, never against the suggested transfer, which can be less than what is really owed.
 - Between two members only one payment request is open; a new one replaces it. A pending payment counts as on its way: once it
   covers the debt, nothing more can be paid or requested (041, `lib/householdPending.ts`).
+- A waiting payment is corrected with `change_settlement()`, which replaces it in one step; never edit one in place. Asking
+  again is `remind_payment_request()` (hourly, same request). Requests close by themselves once nothing is owed (042).
+- Activity lines never change. Their badge shows the state now, worked out in `lib/householdActivity.ts`: a payment or
+  request that was closed with no line saying so reads "Replaced", so log every other way of closing one.
 - Members can edit their own expense for 7 minutes, then need an admin-approved edit request.
 - Leaving or removal keeps the member row, so history stays correct.
 - Personal tables stay private. The personal-expense bridge (`lib/householdBridge.ts`) is opt-in.

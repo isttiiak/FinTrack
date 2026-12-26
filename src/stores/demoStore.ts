@@ -18,8 +18,8 @@ import {
   DEMO_ARCHIVED_HOUSEHOLD, DEMO_HOUSEHOLD, DEMO_MEMBER_ID, DEMO_NOTIFICATIONS,
   makeDefaultCategories, makeDefaultPaymentMethods,
 } from '@/lib/demoHousehold'
-import { currentRequests, isCoveredByWaiting, isRequestAnswered, waitingPayments } from '@/lib/householdPending'
-import { computeBalances, computeExtra } from '@/lib/household'
+import { currentRequests, isCoveredByWaiting, isRequestAnswered, minutesUntilReminder, settledRequests, waitingPayments } from '@/lib/householdPending'
+import { computeBalances, computeExtra, computePairwiseOwed } from '@/lib/household'
 import { DEFAULT_HOUSEHOLD_COLOR, pickNextMemberColor } from '@/lib/householdColors'
 import { generateRandomInviteCode, isValidInviteCode, normalizeInviteCode } from '@/lib/householdInvite'
 import { computeRecurringBillSplits, getDueHouseholdBills } from '@/lib/householdRecurring'
@@ -149,6 +149,18 @@ interface DemoState {
     request_id?: string | null
     extra_kept?: number
   }) => string
+  changeSettlement: (v: {
+    id: string
+    household_id: string
+    to_member: string
+    amount: number
+    settled_on: string
+    payment_method: string | null
+    reference_code: string | null
+    note: string | null
+    receipt_path: string | null
+    extra_kept: number
+  }) => string
   cancelSettlement: (v: { id: string; householdId: string }) => void
   verifySettlement: (v: { id: string; householdId: string; keepExtra?: boolean }) => void
   keepSettlementExtra: (v: { id: string; householdId: string; extra: number }) => void
@@ -156,6 +168,7 @@ interface DemoState {
   voidSettlement: (v: { id: string; householdId: string; reason: string }) => void
   createPaymentRequest: (v: { householdId: string; fromMember: string; amount: number; note?: string | null }) => string
   cancelPaymentRequest: (v: { id: string; householdId: string }) => void
+  remindPaymentRequest: (v: { id: string; householdId: string }) => void
   declinePaymentRequest: (v: { id: string; householdId: string; note?: string | null }) => void
   deleteSettlement: (v: { id: string; householdId: string }) => void
   addHouseholdMember: (v: { householdId: string; name: string }) => void
@@ -166,6 +179,49 @@ interface DemoState {
   materializeHouseholdRecurringBills: (v: { householdId: string; today?: Date }) => number
   rotateHouseholdInviteCode: (householdId: string) => string
   deleteHousehold: (householdId: string) => void
+}
+
+function demoActivity(
+  householdId: string,
+  action: string,
+  entityType: 'settlement' | 'payment_request',
+  entityId: string,
+  summary: string,
+  metadata: Record<string, unknown> = {},
+): HouseholdActivity {
+  return {
+    id: `demo-a-${crypto.randomUUID().slice(0, 8)}`,
+    household_id: householdId,
+    actor_member_id: DEMO_MEMBER_ID,
+    actor_name: 'You',
+    action,
+    entity_type: entityType,
+    entity_id: entityId,
+    summary,
+    metadata,
+    created_at: new Date().toISOString(),
+  }
+}
+
+/** Same as close_settled_requests() in the database (042). */
+function closeSettledRequests(detail: HouseholdDetail): HouseholdDetail {
+  const balances = computeBalances(detail.members.map((m) => m.id), detail.expenses, detail.settlements)
+  const settled = settledRequests(detail.paymentRequests, detail.settlements, balances)
+  if (settled.length === 0) return detail
+  const now = new Date().toISOString()
+  return {
+    ...detail,
+    paymentRequests: detail.paymentRequests.map((r) =>
+      settled.includes(r) ? { ...r, status: 'cancelled', resolved_at: now } : r,
+    ),
+    activity: [
+      ...settled.map((r) => demoActivity(
+        detail.household.id, 'payment_request_closed', 'payment_request', r.id,
+        `The request for ${r.amount} from ${detail.members.find((m) => m.id === r.from_member)?.name ?? 'Member'} was closed: nothing is owed any more`,
+      )),
+      ...detail.activity,
+    ],
+  }
 }
 
 // Demo seed data — realistic BDT transactions over ~3 months
@@ -1134,14 +1190,14 @@ export const useDemoStore = create<DemoState>((set, get) => ({
       return {
         households: {
           ...s.households,
-          [v.household_id]: {
+          [v.household_id]: closeSettledRequests({
             ...target,
             expenses: nextExpenses,
             editRequests: approvedReq
               ? target.editRequests.map((er) => (er.id === approvedReq.id ? { ...er, status: 'consumed' } : er))
               : target.editRequests,
             activity: [act, ...target.activity],
-          },
+          }),
         },
       }
     })
@@ -1287,7 +1343,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
       const waiting = waitingPayments(target.settlements, v.from_member, v.to_member).total
       const balances = computeBalances(target.members.map((m) => m.id), target.expenses, target.settlements)
       if (isCoveredByWaiting(waiting, v.from_member, v.to_member, balances)) {
-        throw new Error('A payment is already waiting to be confirmed. Withdraw it first to change it.')
+        throw new Error('A payment is already waiting to be confirmed. Change or cancel that one.')
       }
       const request = currentRequests(target.paymentRequests).find(
         (r) => r.from_member === v.from_member && r.to_member === v.to_member && !isRequestAnswered(r, target.settlements),
@@ -1345,9 +1401,42 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     return id
   },
 
+  changeSettlement: ({ id, ...v }) => {
+    const target = get().households[v.household_id]
+    const old = target?.settlements.find((st) => st.id === id)
+    if (!target || old?.status !== 'pending') throw new Error('This payment was already confirmed or closed, so it can’t be changed')
+    const nameOf = (memberId: string) => target.members.find((m) => m.id === memberId)?.name ?? 'Member'
+    set((s) => ({
+      households: {
+        ...s.households,
+        [v.household_id]: {
+          ...target,
+          settlements: target.settlements.map((st) => (st.id === id ? { ...st, status: 'cancelled' } : st)),
+          activity: [
+            demoActivity(
+              v.household_id, 'settlement_changed', 'settlement', id,
+              `${nameOf(old.from_member)} changed the ${old.amount} payment to ${nameOf(old.to_member)}`,
+              { amount: old.amount, new_amount: v.amount },
+            ),
+            ...target.activity,
+          ],
+        },
+      },
+    }))
+    try {
+      return get().submitSettlement({ ...v, from_member: old.from_member })
+    } catch (err) {
+      set((s) => ({ households: { ...s.households, [v.household_id]: target } }))
+      throw err
+    }
+  },
+
   cancelSettlement: ({ id, householdId }) => set((s) => {
     const target = s.households[householdId]
     if (!target || target.household.status !== 'active') return s
+    const old = target.settlements.find((st) => st.id === id)
+    if (old?.status !== 'pending') return s
+    const payer = target.members.find((m) => m.id === old.from_member)?.name ?? 'Member'
     return {
       households: {
         ...s.households,
@@ -1356,6 +1445,10 @@ export const useDemoStore = create<DemoState>((set, get) => ({
           settlements: target.settlements.map((st) =>
             st.id === id && st.status === 'pending' ? { ...st, status: 'cancelled' } : st,
           ),
+          activity: [
+            demoActivity(householdId, 'settlement_cancelled', 'settlement', id, `${payer} cancelled pending payment of ${old.amount}`),
+            ...target.activity,
+          ],
         },
       },
     }
@@ -1387,7 +1480,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     return {
       households: {
         ...s.households,
-        [householdId]: {
+        [householdId]: closeSettledRequests({
           ...target,
           settlements: target.settlements.map((x) =>
             x.id === id
@@ -1407,7 +1500,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
               )
             : target.paymentRequests,
           activity: [act, ...target.activity],
-        },
+        }),
       },
       notifications: s.notifications.map((n) =>
         n.entity_id === id || (st.request_id && n.entity_id === st.request_id)
@@ -1551,20 +1644,42 @@ export const useDemoStore = create<DemoState>((set, get) => ({
         created_by: 'demo',
         created_at: now,
         resolved_at: null,
+        was_owed: computePairwiseOwed(fromMember, me.id, balances, []) > 0,
       }
+      const payer = target.members.find((m) => m.id === fromMember)?.name ?? 'Member'
+      const act = demoActivity(householdId, 'payment_requested', 'payment_request', id, `You requested ${amount} from ${payer}`, { amount })
       return {
         households: {
           ...s.households,
-          [householdId]: { ...target, paymentRequests: [req, ...older] },
+          [householdId]: { ...target, paymentRequests: [req, ...older], activity: [act, ...target.activity] },
         },
       }
     })
     return id
   },
 
+  remindPaymentRequest: ({ id, householdId }) => {
+    const target = get().households[householdId]
+    const request = target?.paymentRequests.find((r) => r.id === id && r.status === 'open')
+    if (!target || !request) throw new Error('This request was replaced or closed. Check the latest one.')
+    const wait = minutesUntilReminder(request)
+    if (wait > 0) throw new Error(`You can send a reminder again in ${wait} min`)
+    set((s) => ({
+      households: {
+        ...s.households,
+        [householdId]: {
+          ...target,
+          paymentRequests: target.paymentRequests.map((r) => (r.id === id ? { ...r, reminded_at: new Date().toISOString() } : r)),
+        },
+      },
+    }))
+  },
+
   cancelPaymentRequest: ({ id, householdId }) => set((s) => {
     const target = s.households[householdId]
     if (!target || target.household.status !== 'active') return s
+    const old = target.paymentRequests.find((r) => r.id === id)
+    if (old?.status !== 'open') return s
     const now = new Date().toISOString()
     return {
       households: {
@@ -1574,6 +1689,10 @@ export const useDemoStore = create<DemoState>((set, get) => ({
           paymentRequests: target.paymentRequests.map((r) =>
             r.id === id && r.status === 'open' ? { ...r, status: 'cancelled', resolved_at: now } : r,
           ),
+          activity: [
+            demoActivity(householdId, 'payment_request_cancelled', 'payment_request', id, `Cancelled payment request of ${old.amount}`),
+            ...target.activity,
+          ],
         },
       },
     }

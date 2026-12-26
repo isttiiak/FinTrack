@@ -28,6 +28,12 @@ Every phase and every SQL/UI change must strictly enforce all invariants below:
    - A pending payment counts as on its way. Once it covers the debt, `submit_settlement()` and
      `create_payment_request()` refuse more; a part payment leaves the rest payable. It answers the open request wherever it
      was started, and rejecting or withdrawing it makes the request payable again (`041`).
+   - The payer can cancel or change a pending payment. `change_settlement()` cancels the old one and sends the new one in one
+     transaction, so the receiver never confirms an amount that is changing. Once confirmed, only an admin's void is left (`042`).
+   - `remind_payment_request()` puts the same notification back on top as unread, at most once an hour. It never makes a
+     second request (`042`).
+   - An open request closes by itself when its debt is gone, through another payment or an expense. Requests made when
+     nothing was owed (`was_owed = false`) and requests with a pending payment are left alone (`042`).
    - **Overpayments (`040`).** The payer offers the extra (on by default) and the receiver accepts it when verifying.
      `extra_kept` holds the agreed part and is left out of balances. The database caps it at what is above the real debt
      (`private.settlement_owed()`), both when offered and when verified. If either says no, the extra is owed back.

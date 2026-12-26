@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { countMoneyActions, currentRequests, isCoveredByWaiting, isRequestAnswered, waitingPayments } from './householdPending'
+import type { PaymentRequest } from '@/types/household.types'
+import { countMoneyActions, currentRequests, isCoveredByWaiting, isRequestAnswered, minutesUntilReminder, settledRequests, waitingPayments } from './householdPending'
 
 const pay = (over = {}) => ({
   from_member: 'a', to_member: 'b', amount: 50, status: 'pending' as const, request_id: null, created_at: '2026-12-02', ...over,
@@ -40,5 +41,24 @@ describe('householdPending', () => {
     expect(countMoneyActions([pay({ request_id: 'r1' })], [ask()], members, 'b', 'member')).toBe(1)
     expect(countMoneyActions([pay({ to_member: 'off' })], [], members, 'b', 'member')).toBe(0)
     expect(countMoneyActions([pay({ to_member: 'off' })], [], members, 'b', 'admin')).toBe(1)
+  })
+
+  it('allows a reminder an hour after the request or the last reminder', () => {
+    const now = Date.parse('2026-12-26T12:00:00Z')
+    expect(minutesUntilReminder({ created_at: '2026-12-26T11:59:59Z' }, now)).toBe(60)
+    expect(minutesUntilReminder({ created_at: '2026-12-26T11:00:30Z' }, now)).toBe(1)
+    expect(minutesUntilReminder({ created_at: '2026-12-26T11:00:00Z', reminded_at: null }, now)).toBe(0)
+    expect(minutesUntilReminder({ created_at: '2026-12-01T00:00:00Z', reminded_at: '2026-12-26T11:30:00Z' }, now)).toBe(30)
+  })
+
+  it('finds requests with nothing left to pay', () => {
+    const request = (over = {}) => ask(over) as PaymentRequest
+    const even = new Map([['a', 0], ['b', 0]])
+    const owing = new Map([['a', -5], ['b', 5]])
+    expect(settledRequests([request()], [], even)).toHaveLength(1)
+    expect(settledRequests([request()], [], owing)).toEqual([])
+    expect(settledRequests([request({ was_owed: false })], [], even)).toEqual([])
+    expect(settledRequests([request({ status: 'declined' })], [], even)).toEqual([])
+    expect(settledRequests([request()], [pay({ request_id: 'r1' })], even)).toEqual([])
   })
 })

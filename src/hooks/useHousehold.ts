@@ -792,6 +792,41 @@ export function useSubmitSettlement() {
   )
 }
 
+// Replaces a payment nobody has confirmed yet, in one step (042)
+export function useChangeSettlement() {
+  return useMutationBase(
+    async (v: {
+      id: string
+      household_id: string
+      to_member: string
+      amount: number
+      settled_on: string
+      payment_method: string | null
+      reference_code: string | null
+      note: string | null
+      receipt_path: string | null
+      extra_kept: number
+    }) => {
+      const { data, error } = await supabase.rpc('change_settlement', {
+        p_settlement_id: v.id,
+        p_to_member: v.to_member,
+        p_amount: v.amount,
+        p_settled_on: v.settled_on,
+        p_payment_method: v.payment_method,
+        p_reference_code: v.reference_code,
+        p_note: v.note,
+        p_receipt_path: v.receipt_path,
+        p_extra_kept: v.extra_kept,
+      })
+      if (error) throw error
+      return data as string
+    },
+    'Payment changed',
+    (v) => useDemoStore.getState().changeSettlement(v),
+    { waitForRefresh: true },
+  )
+}
+
 // Backwards-compatible wrapper used by SettleForm until Phase 2 rewrites it.
 export function useAddSettlement() {
   return useMutationBase(
@@ -834,8 +869,9 @@ export function useCancelSettlement() {
       const { error } = await supabase.rpc('cancel_settlement', { p_settlement_id: v.id })
       if (error) throw error
     },
-    'Pending payment cancelled',
+    'Payment cancelled',
     (v) => useDemoStore.getState().cancelSettlement({ id: v.id, householdId: v.household_id }),
+    { waitForRefresh: true },
   )
 }
 
@@ -928,6 +964,20 @@ export function useCancelPaymentRequest() {
     },
     'Payment request cancelled',
     (v) => useDemoStore.getState().cancelPaymentRequest({ id: v.id, householdId: v.household_id }),
+    { waitForRefresh: true },
+  )
+}
+
+// Asks again without a second request: the same notification comes back on top (042)
+export function useRemindPaymentRequest() {
+  return useMutationBase(
+    async (v: { id: string; household_id: string }) => {
+      const { error } = await supabase.rpc('remind_payment_request', { p_request_id: v.id })
+      if (error) throw error
+    },
+    'Reminder sent',
+    (v) => useDemoStore.getState().remindPaymentRequest({ id: v.id, householdId: v.household_id }),
+    { waitForRefresh: true },
   )
 }
 

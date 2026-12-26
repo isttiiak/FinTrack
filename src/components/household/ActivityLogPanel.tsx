@@ -1,16 +1,28 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { formatDate, relativeTime } from '@/lib/utils'
+import { cn, formatDate, relativeTime } from '@/lib/utils'
 import { formatMoney } from '@/lib/household'
+import { activityState, activityText } from '@/lib/householdActivity'
+import { RequestActions, WaitingPaymentActions } from './MoneyActions'
+import type { SettleFormInitial } from './SettleForm'
 import type {
+  Household,
   HouseholdActivity,
   HouseholdMember,
+  HouseholdSettlement,
+  PaymentRequest,
 } from '@/types/household.types'
 
 interface ActivityLogPanelProps {
+  household: Household
   activity: HouseholdActivity[]
   members: HouseholdMember[]
-  currency: string
+  settlements: HouseholdSettlement[]
+  paymentRequests: PaymentRequest[]
+  meId: string | null
+  isAdmin: boolean
+  onOpenSettle: (initial: SettleFormInitial) => void
+  onOpenRequestPayment: (initial: { fromMember: string; amount: number }) => void
 }
 
 interface DiffRow {
@@ -89,6 +101,11 @@ function buildMetadataRows(
     })
   }
 
+  // Changed payment
+  if (act.action === 'settlement_changed' && Number(meta.amount) !== Number(meta.new_amount)) {
+    rows.push({ label: 'Amount', before: fmt(Number(meta.amount)), after: fmt(Number(meta.new_amount)) })
+  }
+
   // Void / Reject reason
   if (typeof meta.reason === 'string' && meta.reason.trim()) {
     rows.push({ label: 'Reason', after: meta.reason })
@@ -109,42 +126,18 @@ function buildMetadataRows(
   return rows
 }
 
-function actionBadgeLabel(action: string): string {
-  switch (action) {
-    case 'household_created': return 'Created'
-    case 'household_disabled': return 'Closed'
-    case 'household_reopened': return 'Re-opened'
-    case 'settings_updated': return 'Settings'
-    case 'invite_code_updated': return 'Invite'
-    case 'member_joined': return 'Joined'
-    case 'member_left': return 'Left'
-    case 'member_removed': return 'Removed'
-    case 'member_unlinked': return 'Unlinked'
-    case 'member_role_changed': return 'Role'
-    case 'ownership_transferred': return 'Ownership'
-    case 'expense_created': return 'Expense'
-    case 'expense_updated': return 'Edited'
-    case 'expense_deleted': return 'Deleted'
-    case 'expense_edit_requested': return 'Edit Request'
-    case 'expense_edit_approved': return 'Approved'
-    case 'expense_edit_declined': return 'Declined'
-    case 'settlement_submitted': return 'Pending Pay'
-    case 'settlement_verified': return 'Verified'
-    case 'settlement_rejected': return 'Rejected'
-    case 'settlement_cancelled': return 'Withdrawn'
-    case 'settlement_voided': return 'Voided'
-    case 'settlement_extra_kept': return 'Extra Kept'
-    case 'payment_requested': return 'Request'
-    case 'payment_request_cancelled': return 'Cancelled'
-    case 'payment_request_declined': return 'Declined'
-    default: return 'Audit'
-  }
-}
+const TONE_CLASS = { pending: 'hh-badge-pending', verified: 'hh-badge-verified', voided: 'hh-badge-voided', plain: '' }
 
 export default function ActivityLogPanel({
+  household,
   activity,
   members,
-  currency,
+  settlements,
+  paymentRequests,
+  meId,
+  isAdmin,
+  onOpenSettle,
+  onOpenRequestPayment,
 }: ActivityLogPanelProps) {
   const [openIds, setOpenIds] = useState<Set<string>>(() => new Set())
 
@@ -171,7 +164,15 @@ export default function ActivityLogPanel({
         const actor = act.actor_member_id
           ? members.find((m) => m.id === act.actor_member_id)
           : null
-        const diffRows = buildMetadataRows(act, members, currency)
+        const diffRows = buildMetadataRows(act, members, household.currency)
+        const state = activityState(act, activity, settlements, paymentRequests)
+        const payment = act.action === 'settlement_submitted'
+          ? settlements.find((s) => s.id === act.entity_id && s.status === 'pending')
+          : undefined
+        const request = act.action === 'payment_requested'
+          ? paymentRequests.find((r) => r.id === act.entity_id && r.status === 'open')
+          : undefined
+        const mine = { household, members, meId, isAdmin }
         const hasDetails = diffRows.length > 0
         const isOpen = openIds.has(act.id)
 
@@ -187,8 +188,8 @@ export default function ActivityLogPanel({
               <span className="hh-row-left">
                 <span className="hh-row-title" style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', whiteSpace: 'normal' }}>
                   <span className="hh-member-dot" style={{ background: actor?.color_hex ?? '#64748B' }} />
-                  <span>{act.summary}</span>
-                  <span className="hh-badge">{actionBadgeLabel(act.action)}</span>
+                  <span>{activityText(act)}</span>
+                  <span className={cn('hh-badge', TONE_CLASS[state.tone])}>{state.label}</span>
                 </span>
                 <span className="hh-row-meta">
                   {act.actor_name} · {relativeTime(act.created_at)} ({formatDate(act.created_at)})
@@ -201,6 +202,15 @@ export default function ActivityLogPanel({
                 </span>
               )}
             </button>
+
+            {(payment || request) && (
+              <div className="hh-activity-actions">
+                {payment && <WaitingPaymentActions {...mine} payment={payment} onChange={onOpenSettle} />}
+                {request && (
+                  <RequestActions {...mine} request={request} settlements={settlements} onChange={onOpenRequestPayment} />
+                )}
+              </div>
+            )}
 
             {hasDetails && isOpen && (
               <div className="hh-row-detail">

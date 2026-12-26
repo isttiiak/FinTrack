@@ -35,6 +35,25 @@ export function isRequestAnswered(request: Request, settlements: Payment[]): boo
   return settlements.some((s) => s.status === 'pending' && s.request_id === request.id)
 }
 
+const REMIND_EVERY_MS = 60 * 60 * 1000
+
+/** Minutes until the payer can be reminded again. The request itself counts as the first time. */
+export function minutesUntilReminder(request: Pick<PaymentRequest, 'created_at' | 'reminded_at'>, now = Date.now()): number {
+  const last = new Date(request.reminded_at ?? request.created_at).getTime()
+  return Math.max(Math.ceil((last + REMIND_EVERY_MS - now) / 60_000), 0)
+}
+
+/** Open requests with nothing left to pay. One whose payment still waits is closed by confirming that payment. */
+export function settledRequests(requests: PaymentRequest[], settlements: Payment[], balances: Map<string, number>): PaymentRequest[] {
+  return requests.filter(
+    (r) =>
+      r.status === 'open' &&
+      r.was_owed !== false &&
+      !isRequestAnswered(r, settlements) &&
+      computePairwiseOwed(r.from_member, r.to_member, balances, []) === 0,
+  )
+}
+
 /** Payments to confirm and requests to pay, for the member themself and, for an admin, offline members. */
 export function countMoneyActions(
   settlements: Payment[],

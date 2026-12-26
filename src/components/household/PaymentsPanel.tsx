@@ -27,8 +27,6 @@ import {
   matchPersonalCategoryId,
 } from '@/lib/householdBridge'
 import {
-  useCancelPaymentRequest,
-  useCancelSettlement,
   useDeclinePaymentRequest,
   useRejectSettlement,
   useVerifySettlement,
@@ -38,8 +36,8 @@ import { useCategories } from '@/hooks/useCategories'
 import { useLinkedPersonalTransaction, useUpsertLinkedExpense } from '@/hooks/useExpenses'
 import { useIsExpensesOnly } from '@/hooks/useTrackingMode'
 import { useAuthStore } from '@/stores/authStore'
-import { useConfirmStore } from '@/stores/confirmStore'
 import { useUIStore } from '@/stores/uiStore'
+import { RequestActions, WaitingPaymentActions } from './MoneyActions'
 import type { SettleFormInitial } from './SettleForm'
 import VerifyExtra from './VerifyExtra'
 import type {
@@ -60,7 +58,7 @@ interface PaymentsPanelProps {
   isAdmin: boolean
   isDisabled: boolean
   onOpenSettle: (initial?: SettleFormInitial) => void
-  onOpenRequestPayment: () => void
+  onOpenRequestPayment: (initial?: { fromMember: string; amount: number }) => void
 }
 
 export default function PaymentsPanel({
@@ -76,7 +74,6 @@ export default function PaymentsPanel({
   onOpenSettle,
   onOpenRequestPayment,
 }: PaymentsPanelProps) {
-  const confirm = useConfirmStore((s) => s.confirm)
   const addToast = useUIStore((s) => s.addToast)
   const profileCurrency = useAuthStore((s) => s.profile?.currency)
   const activeCurrency = profileCurrency ?? getActiveCurrency()
@@ -86,9 +83,7 @@ export default function PaymentsPanel({
 
   const { mutateAsync: verifySettlement, isPending: verifying } = useVerifySettlement()
   const { mutateAsync: rejectSettlement, isPending: rejecting } = useRejectSettlement()
-  const { mutateAsync: cancelSettlement, isPending: cancelling } = useCancelSettlement()
   const { mutateAsync: voidSettlement, isPending: voiding } = useVoidSettlement()
-  const { mutateAsync: cancelRequest, isPending: cancellingReq } = useCancelPaymentRequest()
   const { mutateAsync: declineRequest, isPending: decliningReq } = useDeclinePaymentRequest()
 
   const [rejectingId, setRejectingId] = useState<string | null>(null)
@@ -158,21 +153,6 @@ export default function PaymentsPanel({
     }
   }
 
-  async function handleWithdraw(s: HouseholdSettlement) {
-    const ok = await confirm({
-      title: 'Withdraw pending payment?',
-      description: 'This pending payment will be cancelled and removed from verification queue.',
-      itemName: fmt(s.amount),
-      confirmLabel: 'Withdraw payment',
-    })
-    if (!ok) return
-    try {
-      await cancelSettlement({ id: s.id, household_id: household.id })
-    } catch {
-      // Toast handled by hook
-    }
-  }
-
   async function handleVoidSubmit(s: HouseholdSettlement) {
     if (!voidReason.trim()) return
     try {
@@ -206,7 +186,7 @@ export default function PaymentsPanel({
       {!isDisabled && members.filter((m) => m.status === 'active').length >= 2 && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
           {meId && (
-            <button type="button" className="hh-ghost-btn" onClick={onOpenRequestPayment}>
+            <button type="button" className="hh-ghost-btn" onClick={() => onOpenRequestPayment()}>
               <Send size={13} /> Request payment
             </button>
           )}
@@ -230,14 +210,10 @@ export default function PaymentsPanel({
           </h3>
           <div className="hh-list">
             {pendingRows.map((s) => {
-              const fromMember = members.find((m) => m.id === s.from_member)
               const toMember = members.find((m) => m.id === s.to_member)
               const canVerify =
                 !isDisabled &&
                 (s.to_member === meId || (isAdmin && toMember?.user_id === null))
-              const canWithdraw =
-                !isDisabled &&
-                (s.from_member === meId || (isAdmin && fromMember?.user_id === null))
               const canOfferVerifySync =
                 s.to_member === meId &&
                 canSyncSettlementToPersonal({
@@ -297,17 +273,14 @@ export default function PaymentsPanel({
                           </button>
                         </>
                       )}
-                      {canWithdraw && (
-                        <button
-                          type="button"
-                          className="hh-ghost-btn"
-                          style={{ padding: '6px 10px', fontSize: 12 }}
-                          disabled={cancelling}
-                          onClick={() => handleWithdraw(s)}
-                        >
-                          Withdraw
-                        </button>
-                      )}
+                      <WaitingPaymentActions
+                        payment={s}
+                        household={household}
+                        members={members}
+                        meId={meId}
+                        isAdmin={isAdmin}
+                        onChange={onOpenSettle}
+                      />
                     </span>
                   </div>
 
@@ -387,7 +360,6 @@ export default function PaymentsPanel({
                 !answered &&
                 (r.from_member === meId || (isAdmin && fromMember?.user_id === null))
               const canDecline = !isDisabled && !answered && r.from_member === meId
-              const canCancel = !isDisabled && (r.to_member === meId || isAdmin)
               const canNudge = !answered && (r.to_member === meId || isAdmin)
               const nudgeText = buildPaymentNudgeText({
                 householdName: household.name,
@@ -409,6 +381,7 @@ export default function PaymentsPanel({
                       </span>
                       <span className="hh-row-meta">
                         {relativeTime(r.created_at)}
+                        {r.reminded_at ? ` · Reminded ${relativeTime(r.reminded_at)}` : ''}
                         {r.note ? ` · ${r.note}` : ''}
                       </span>
                     </span>
@@ -466,17 +439,15 @@ export default function PaymentsPanel({
                           Decline
                         </button>
                       )}
-                      {canCancel && r.from_member !== meId && (
-                        <button
-                          type="button"
-                          className="hh-ghost-btn hh-danger"
-                          style={{ padding: '6px 10px', fontSize: 12 }}
-                          disabled={cancellingReq}
-                          onClick={() => cancelRequest({ id: r.id, household_id: household.id })}
-                        >
-                          Cancel
-                        </button>
-                      )}
+                      <RequestActions
+                        request={r}
+                        settlements={settlements}
+                        household={household}
+                        members={members}
+                        meId={meId}
+                        isAdmin={isAdmin}
+                        onChange={onOpenRequestPayment}
+                      />
                     </span>
                   </div>
                 </div>

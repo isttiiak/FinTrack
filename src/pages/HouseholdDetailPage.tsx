@@ -362,7 +362,7 @@ export default function HouseholdDetailPage() {
               isAdmin={isAdmin}
               isDisabled={isDisabled}
               onOpenSettle={(initial) => setSettleModal({ initial })}
-              onOpenRequestPayment={() => setPaymentReqModal({})}
+              onOpenRequestPayment={(initial) => setPaymentReqModal(initial ?? {})}
             />
           )}
 
@@ -380,9 +380,15 @@ export default function HouseholdDetailPage() {
 
           {tab === 'activity' && (
             <ActivityLogPanel
+              household={detail.household}
               activity={detail.activity}
               members={detail.members}
-              currency={detail.household.currency}
+              settlements={detail.settlements}
+              paymentRequests={detail.paymentRequests}
+              meId={meId}
+              isAdmin={isAdmin}
+              onOpenSettle={(initial) => setSettleModal({ initial })}
+              onOpenRequestPayment={setPaymentReqModal}
             />
           )}
 
@@ -412,7 +418,7 @@ export default function HouseholdDetailPage() {
         )}
         {detail && settleModal && (
           <SettleForm
-            key={`${settleModal.initial?.from ?? 'me'}-${settleModal.initial?.to ?? 'any'}-${settleModal.initial?.requestId ?? 'direct'}`}
+            key={`${settleModal.initial?.from ?? 'me'}-${settleModal.initial?.to ?? 'any'}-${settleModal.initial?.changing?.id ?? settleModal.initial?.requestId ?? 'direct'}`}
             household={detail.household}
             members={activeMembers}
             balances={balances}

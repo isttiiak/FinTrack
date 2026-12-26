@@ -120,6 +120,8 @@ export interface PaymentRequest {
   created_by: string | null
   created_at: string
   resolved_at: string | null
+  reminded_at?: string | null   // 042
+  was_owed?: boolean            // 042: false when nothing was owed, so it doesn't close by itself
 }
 
 export interface ExpenseEditRequest {

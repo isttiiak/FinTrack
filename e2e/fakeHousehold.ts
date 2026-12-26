@@ -20,6 +20,7 @@ export async function openTrip(
   requests: object[] = [],
   // Changes the lists the way the database would
   onCall: (name: string, body: Record<string, unknown>) => void = () => {},
+  activity: object[] = [],
 ) {
   const calls: { name: string; body: unknown }[] = []
   const tables: Record<string, unknown> = {
@@ -37,6 +38,7 @@ export async function openTrip(
     }],
     household_settlements: settlements,
     household_payment_requests: requests,
+    household_activity_log: activity,
   }
   await page.route(/https:\/\/[^/]+\.supabase\.co\//, async (route) => {
     const req = route.request()
