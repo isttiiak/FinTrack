@@ -696,6 +696,7 @@ Sheet 6: Ledger Payments
 | 2026-12-26 | An event's daily pace counts only its own days; money paid before the start is shown apart | A hotel booked a month early was treated as daily spending, so a 5-day trip with 10,000 booked was projected at 50,000. The budget still counts everything spent, and contributions still lower only the user's own cost |
 | 2026-12-26 | A round payment can settle an odd debt, with consent from both people (040) | 2,300 paid for 2,276.68 left a 23.32 credit, and settle-up told a third member to pay it. The payer offers the extra and the receiver accepts it, both on by default. A refused extra is owed back between the same two people |
 | 2026-12-26 | A message offers a reload when a new version is ready; the app never reloads itself | After a release, the first visit still showed the old version and nothing said so. `autoUpdate` stays, because with `prompt` a plain reload would keep the old version. An app left open checks again when it comes back to the front, at most once an hour |
+| 2026-12-26 | One open payment request per pair, and a waiting payment blocks another one for the same debt (041) | Pay and Request stayed active after use, so a debt could be paid or requested many times and an old request could still be paid. The database checks it, because two devices or a double tap get past the buttons. Part payments stay possible, so the check is the amount, not the number of payments |
 
 ---
 

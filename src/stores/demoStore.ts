@@ -18,6 +18,7 @@ import {
   DEMO_ARCHIVED_HOUSEHOLD, DEMO_HOUSEHOLD, DEMO_MEMBER_ID, DEMO_NOTIFICATIONS,
   makeDefaultCategories, makeDefaultPaymentMethods,
 } from '@/lib/demoHousehold'
+import { currentRequests, isCoveredByWaiting, isRequestAnswered, waitingPayments } from '@/lib/householdPending'
 import { computeBalances, computeExtra } from '@/lib/household'
 import { DEFAULT_HOUSEHOLD_COLOR, pickNextMemberColor } from '@/lib/householdColors'
 import { generateRandomInviteCode, isValidInviteCode, normalizeInviteCode } from '@/lib/householdInvite'
@@ -1283,6 +1284,14 @@ export const useDemoStore = create<DemoState>((set, get) => ({
     set((s) => {
       const target = s.households[v.household_id]
       if (!target || target.household.status !== 'active') return s
+      const waiting = waitingPayments(target.settlements, v.from_member, v.to_member).total
+      const balances = computeBalances(target.members.map((m) => m.id), target.expenses, target.settlements)
+      if (isCoveredByWaiting(waiting, v.from_member, v.to_member, balances)) {
+        throw new Error('A payment is already waiting to be confirmed. Withdraw it first to change it.')
+      }
+      const request = currentRequests(target.paymentRequests).find(
+        (r) => r.from_member === v.from_member && r.to_member === v.to_member && !isRequestAnswered(r, target.settlements),
+      )
       const now = new Date().toISOString()
       const fromMember = target.members.find((m) => m.id === v.from_member)
       const toMember = target.members.find((m) => m.id === v.to_member)
@@ -1306,7 +1315,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
         voided_at: null,
         void_reason: null,
         verified_by_proxy: fromMember?.user_id === null,
-        request_id: v.request_id ?? null,
+        request_id: request?.id ?? null,
         created_by: 'demo',
         created_at: now,
       }
@@ -1521,6 +1530,16 @@ export const useDemoStore = create<DemoState>((set, get) => ({
       if (!target || target.household.status !== 'active') return s
       const me = target.members.find((m) => m.user_id === 'demo' && m.status === 'active')
       if (!me) return s
+      const waiting = waitingPayments(target.settlements, fromMember, me.id).total
+      const balances = computeBalances(target.members.map((m) => m.id), target.expenses, target.settlements)
+      if (isCoveredByWaiting(waiting, fromMember, me.id, balances)) {
+        throw new Error('A payment was already sent. Confirm or reject it first.')
+      }
+      const older = target.paymentRequests.map((r) =>
+        r.status === 'open' && r.from_member === fromMember && r.to_member === me.id
+          ? { ...r, status: 'cancelled' as const, resolved_at: now }
+          : r,
+      )
       const req: PaymentRequest = {
         id,
         household_id: householdId,
@@ -1536,7 +1555,7 @@ export const useDemoStore = create<DemoState>((set, get) => ({
       return {
         households: {
           ...s.households,
-          [householdId]: { ...target, paymentRequests: [req, ...target.paymentRequests] },
+          [householdId]: { ...target, paymentRequests: [req, ...older] },
         },
       }
     })

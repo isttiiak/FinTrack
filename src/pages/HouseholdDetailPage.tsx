@@ -12,6 +12,7 @@ import HouseholdAnalyticsTab from '@/components/household/HouseholdAnalyticsTab'
 import HouseholdReportModal from '@/components/household/HouseholdReportModal'
 import MembersPanel from '@/components/household/MembersPanel'
 import PaymentRequestModal from '@/components/household/PaymentRequestModal'
+import { currentRequests } from '@/lib/householdPending'
 import PaymentsPanel from '@/components/household/PaymentsPanel'
 import SettleForm, { type SettleFormInitial } from '@/components/household/SettleForm'
 import SharedExpenseForm from '@/components/household/SharedExpenseForm'
@@ -124,7 +125,7 @@ export default function HouseholdDetailPage() {
 
   const paymentsCountLabel = detail
     ? detail.settlements.filter((s) => s.status === 'verified' || s.status === 'pending').length +
-      detail.paymentRequests.filter((r) => r.status === 'open').length
+      currentRequests(detail.paymentRequests).length
     : 0
 
   return (
@@ -296,6 +297,8 @@ export default function HouseholdDetailPage() {
             meId={meId}
             isAdmin={isAdmin}
             suggestions={suggestions}
+            settlements={detail.settlements}
+            paymentRequests={detail.paymentRequests}
             expenseCount={detail.expenses.length}
             isDisabled={isDisabled}
             onPayNow={(initial) => setSettleModal({ initial })}
@@ -414,6 +417,7 @@ export default function HouseholdDetailPage() {
             members={activeMembers}
             balances={balances}
             suggestions={suggestions}
+            settlements={detail.settlements}
             paymentMethods={detail.paymentMethods}
             meId={meId}
             isAdmin={isAdmin}
@@ -428,6 +432,8 @@ export default function HouseholdDetailPage() {
             members={activeMembers}
             balances={balances}
             suggestions={suggestions}
+            settlements={detail.settlements}
+            paymentRequests={detail.paymentRequests}
             meId={meId}
             initial={paymentReqModal}
             onClose={() => setPaymentReqModal(null)}

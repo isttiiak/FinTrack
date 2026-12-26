@@ -13,6 +13,7 @@ import {
 import { ReceiptPreviewThumb } from '@/components/common/ReceiptUploader'
 import { formatDate, getActiveCurrency, relativeTime } from '@/lib/utils'
 import { computeExtra, formatMoney, type SuggestedTransfer } from '@/lib/household'
+import { currentRequests, isRequestAnswered } from '@/lib/householdPending'
 import {
   buildPaymentNudgeText,
   buildWhatsAppUrl,
@@ -102,7 +103,7 @@ export default function PaymentsPanel({
   const nameOf = (id: string) => (id === meId ? 'You' : members.find((m) => m.id === id)?.name ?? 'Someone')
 
   const pendingRows = settlements.filter((s) => s.status === 'pending')
-  const openRequests = paymentRequests.filter((r) => r.status === 'open')
+  const openRequests = currentRequests(paymentRequests)
   const verifiedRows = settlements.filter((s) => s.status === 'verified')
   const archivedRows = settlements.filter(
     (s) => s.status === 'voided' || s.status === 'rejected' || s.status === 'cancelled',
@@ -380,12 +381,14 @@ export default function PaymentsPanel({
             {openRequests.map((r) => {
               const fromMember = members.find((m) => m.id === r.from_member)
               const toMember = members.find((m) => m.id === r.to_member)
+              const answered = isRequestAnswered(r, settlements)
               const canPay =
                 !isDisabled &&
+                !answered &&
                 (r.from_member === meId || (isAdmin && fromMember?.user_id === null))
-              const canDecline = !isDisabled && r.from_member === meId
+              const canDecline = !isDisabled && !answered && r.from_member === meId
               const canCancel = !isDisabled && (r.to_member === meId || isAdmin)
-              const canNudge = r.to_member === meId || isAdmin
+              const canNudge = !answered && (r.to_member === meId || isAdmin)
               const nudgeText = buildPaymentNudgeText({
                 householdName: household.name,
                 currency: household.currency,
@@ -411,6 +414,7 @@ export default function PaymentsPanel({
                     </span>
                     <span className="hh-row-right" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <span className="hh-row-amount">{fmt(r.amount)}</span>
+                      {answered && <span className="hh-badge hh-badge-pending">Payment waiting to be confirmed</span>}
                       {canNudge && (
                         <>
                           <a

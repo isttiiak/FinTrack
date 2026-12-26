@@ -24,6 +24,10 @@ Every phase and every SQL/UI change must strictly enforce all invariants below:
    - Only `to_member` (or `owner`/`admin` proxy when `to_member.user_id IS NULL`) can verify or reject a `pending` settlement.
    - `pending` settlements **never** alter balances; only `status = 'verified'` settlements count toward balances.
    - Creditors can only send **Payment Requests** (cannot log payments directly on someone else's behalf).
+   - One open request per payer and receiver. A new one replaces the old one, and an identical one is refused.
+   - A pending payment counts as on its way. Once it covers the debt, `submit_settlement()` and
+     `create_payment_request()` refuse more; a part payment leaves the rest payable. It answers the open request wherever it
+     was started, and rejecting or withdrawing it makes the request payable again (`041`).
    - **Overpayments (`040`).** The payer offers the extra (on by default) and the receiver accepts it when verifying.
      `extra_kept` holds the agreed part and is left out of balances. The database caps it at what is above the real debt
      (`private.settlement_owed()`), both when offered and when verified. If either says no, the extra is owed back.

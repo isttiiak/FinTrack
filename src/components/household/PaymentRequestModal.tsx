@@ -4,23 +4,26 @@ import { motion } from 'framer-motion'
 import { Send, X } from 'lucide-react'
 import SmartAmountInput from '@/components/common/SmartAmountInput'
 import { scaleIn } from '@/lib/animations'
-import { round2 } from '@/lib/utils'
+import { relativeTime, round2 } from '@/lib/utils'
 import {
   computeExtra,
   computePairwiseOwed,
   formatMoney,
   type SuggestedTransfer,
 } from '@/lib/household'
+import { currentRequests, isCoveredByWaiting, waitingPayments } from '@/lib/householdPending'
 import { useCreatePaymentRequest } from '@/hooks/useHousehold'
 import { useModalA11y } from '@/hooks/useModalA11y'
 import { DemoBlockedError } from '@/hooks/useDemoGuard'
-import type { Household, HouseholdMember } from '@/types/household.types'
+import type { Household, HouseholdMember, HouseholdSettlement, PaymentRequest } from '@/types/household.types'
 
 interface PaymentRequestModalProps {
   household: Household
   members: HouseholdMember[]
   balances: Map<string, number>
   suggestions: SuggestedTransfer[]
+  settlements: HouseholdSettlement[]
+  paymentRequests: PaymentRequest[]
   meId: string
   initial?: { fromMember?: string; amount?: number }
   onClose: () => void
@@ -31,6 +34,8 @@ export default function PaymentRequestModal({
   members,
   balances,
   suggestions,
+  settlements,
+  paymentRequests,
   meId,
   initial,
   onClose,
@@ -60,6 +65,10 @@ export default function PaymentRequestModal({
   const [note, setNote] = useState('')
   const [submitted, setSubmitted] = useState(false)
 
+  const waiting = waitingPayments(settlements, fromMember, meId).total
+  const covered = isCoveredByWaiting(waiting, fromMember, meId, balances)
+  const existing = currentRequests(paymentRequests).find((r) => r.from_member === fromMember && r.to_member === meId)
+
   const target = candidates.find((m) => m.id === fromMember) ?? null
   const fmt = (n: number) => formatMoney(n, household.currency)
   const amountNaN = typeof amount === 'number' && Number.isNaN(amount)
@@ -69,9 +78,13 @@ export default function PaymentRequestModal({
 
   let error = ''
   if (!fromMember) error = 'Pick a household member to request payment from'
+  else if (covered) error = `${target?.name ?? 'They'} already sent a payment. Confirm or reject it first`
   else if (amountNaN) error = 'Invalid calculation'
   else if (amountNum <= 0) error = 'Enter an amount greater than 0'
   else if (amountNum > 9999999999.99) error = 'Amount is too large'
+  else if (existing && existing.amount === amountNum && (existing.note ?? '') === note.trim()) {
+    error = 'You already sent this request. Change the amount or the note to send a new one'
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -163,6 +176,18 @@ export default function PaymentRequestModal({
             </div>
           )}
 
+          {waiting > 0 && target && (
+            <div className="hh-warn-note">
+              {target.name} sent {fmt(waiting)}, waiting for you to confirm.
+            </div>
+          )}
+          {existing && !covered && (
+            <div className="hh-note">
+              You requested {fmt(existing.amount)} {relativeTime(existing.created_at)}. A new request replaces it.
+              To remind {target?.name ?? 'them'}, use WhatsApp or Copy in the Payments tab.
+            </div>
+          )}
+
           <div className="hh-field">
             <label className="hh-label" htmlFor="pr-amount">Amount ({household.currency})</label>
             <SmartAmountInput
@@ -204,8 +229,8 @@ export default function PaymentRequestModal({
 
           <div className="hh-actions">
             <button type="button" className="hh-ghost-btn" onClick={onClose}>Cancel</button>
-            <button className="btn-primary" disabled={isPending}>
-              {isPending ? 'Sending…' : 'Send request'}
+            <button className="btn-primary" disabled={isPending || covered}>
+              {isPending ? 'Sending…' : existing ? 'Replace request' : 'Send request'}
             </button>
           </div>
         </form>

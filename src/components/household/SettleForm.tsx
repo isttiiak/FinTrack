@@ -12,6 +12,7 @@ import {
   formatMoney,
   type SuggestedTransfer,
 } from '@/lib/household'
+import { isCoveredByWaiting, waitingPayments } from '@/lib/householdPending'
 import {
   getLastHouseholdPaymentMethod,
   setLastHouseholdPaymentMethod,
@@ -27,6 +28,7 @@ import type {
   Household,
   HouseholdMember,
   HouseholdPaymentMethod,
+  HouseholdSettlement,
 } from '@/types/household.types'
 
 const BUILTIN_METHODS = ['Cash', 'bKash', 'MFS', 'Bank Transfer'] as const
@@ -43,6 +45,7 @@ interface SettleFormProps {
   members: HouseholdMember[]
   balances: Map<string, number>
   suggestions: SuggestedTransfer[]
+  settlements: HouseholdSettlement[]
   paymentMethods: HouseholdPaymentMethod[]
   meId: string | null
   isAdmin: boolean
@@ -55,6 +58,7 @@ export default function SettleForm({
   members,
   balances,
   suggestions,
+  settlements,
   paymentMethods,
   meId,
   isAdmin,
@@ -101,10 +105,13 @@ export default function SettleForm({
     [from, effectiveTo, balances, suggestions],
   )
 
+  const waiting = waitingPayments(settlements, from, effectiveTo).total
+  const covered = isCoveredByWaiting(waiting, from, effectiveTo, balances)
+  const stillOwed = Math.max(round2(owedToRecipient - waiting), 0)
+
   const [amount, setAmount] = useState<number | undefined>(() => {
     if (initial?.amount && initial.amount > 0) return initial.amount
-    const initialOwed = computePairwiseOwed(initialFrom, effectiveTo, balances, suggestions)
-    return initialOwed > 0 ? initialOwed : undefined
+    return stillOwed > 0 ? stillOwed : undefined
   })
   const [date, setDate] = useState(() => toISODateString(new Date()))
 
@@ -154,6 +161,7 @@ export default function SettleForm({
   let error = ''
   if (!from || !effectiveTo) error = 'Add another active member before recording a payment'
   else if (from === effectiveTo) error = 'Pick two different people'
+  else if (covered) error = `Your earlier payment is still waiting for ${receiverLabel} to confirm it`
   else if (amountNaN) error = 'Invalid calculation'
   else if (amountNum <= 0) error = 'Enter an amount greater than 0'
   else if (amountNum > 9999999999.99) error = 'Amount is too large'
@@ -209,7 +217,8 @@ export default function SettleForm({
         reference_code: referenceCode.trim() || null,
         note: note.trim() || null,
         receipt_path: receiptPath,
-        request_id: initial?.requestId ?? null,
+        // Only for the people it was made between: both can be changed in this form
+        request_id: from === initial?.from && effectiveTo === initial?.to ? (initial?.requestId ?? null) : null,
         extra_kept: keepExtra ? extra : 0,
       })
       if (paymentMethod) {
@@ -309,17 +318,24 @@ export default function SettleForm({
                   )}
                 </span>
 
-                {owedToRecipient > 0 && round2(amountNum) !== round2(owedToRecipient) && (
+                {stillOwed > 0 && !covered && round2(amountNum) !== stillOwed && (
                   <button
                     type="button"
                     className="hh-ghost-btn"
                     style={{ padding: '4px 9px', fontSize: 12 }}
-                    onClick={() => setAmount(owedToRecipient)}
+                    onClick={() => setAmount(stillOwed)}
                   >
-                    Fill full owed ({fmt(owedToRecipient)})
+                    {waiting > 0 ? 'Fill the rest' : 'Fill full owed'} ({fmt(stillOwed)})
                   </button>
                 )}
               </div>
+
+              {waiting > 0 && (
+                <div className="hh-warn-note">
+                  {fmt(waiting)} is already waiting for {receiverLabel} to confirm.
+                  {covered && ' To change it, withdraw it in the Payments tab first.'}
+                </div>
+              )}
 
               {toMember.payout_info && (
                 <div className="hh-payout-box">
@@ -486,7 +502,7 @@ export default function SettleForm({
 
           <div className="hh-actions">
             <button type="button" className="hh-ghost-btn" onClick={onClose}>Cancel</button>
-            <button className="btn-primary" disabled={isPending}>
+            <button className="btn-primary" disabled={isPending || covered}>
               {isPending ? 'Submitting…' : 'Submit payment'}
             </button>
           </div>

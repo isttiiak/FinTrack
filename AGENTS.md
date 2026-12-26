@@ -145,7 +145,7 @@ src/
 └── styles/globals.css   ← CSS variables (design tokens), Tailwind v4 import
 
 supabase/
-├── migrations/          ← 001–040; the next free number is 041
+├── migrations/          ← 001–041; the next free number is 042
 ├── templates/           ← auth emails, pasted into the Supabase dashboard; links go to /reset-password and /confirm
 └── functions/notifications/   ← Deno Edge Function, driven by pg_cron. summary.ts, run.ts and render.ts are plain code,
                                tested in tests/summary-email.test.ts; index.ts holds the database and email calls
@@ -681,6 +681,8 @@ Rules that must hold (full list in `docs/HOUSEHOLD.md`):
   can give up an overpayment later (`keep_settlement_extra`), which raises `extra_kept` and never touches `amount`.
 - Balances count `amount - extra_kept`; cash (`get_my_household_cash()`) counts `amount`. An extra is measured with
   `computeExtra()`, never against the suggested transfer, which can be less than what is really owed.
+- Between two members only one payment request is open; a new one replaces it. A pending payment counts as on its way: once it
+  covers the debt, nothing more can be paid or requested (041, `lib/householdPending.ts`).
 - Members can edit their own expense for 7 minutes, then need an admin-approved edit request.
 - Leaving or removal keeps the member row, so history stays correct.
 - Personal tables stay private. The personal-expense bridge (`lib/householdBridge.ts`) is opt-in.

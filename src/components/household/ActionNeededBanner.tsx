@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AlertCircle, Check, X } from 'lucide-react'
 import { ReceiptPreviewThumb } from '@/components/common/ReceiptUploader'
 import { computeExtra, formatMoney, type SuggestedTransfer } from '@/lib/household'
+import { currentRequests, isRequestAnswered, waitingPayments } from '@/lib/householdPending'
 import {
   useDeclinePaymentRequest,
   useRejectSettlement,
@@ -72,8 +73,8 @@ export default function ActionNeededBanner({
     return false
   })
 
-  const incomingRequests = paymentRequests.filter((r) => {
-    if (r.status !== 'open') return false
+  const incomingRequests = currentRequests(paymentRequests).filter((r) => {
+    if (isRequestAnswered(r, settlements)) return false
     if (r.from_member === meId) return true
     if (isAdmin) {
       const fromM = members.find((m) => m.id === r.from_member)
@@ -117,6 +118,7 @@ export default function ActionNeededBanner({
       {pendingToVerify.map((s) => {
         const toM = members.find((m) => m.id === s.to_member)
         const isProxy = toM?.user_id === null
+        const samePair = waitingPayments(settlements, s.from_member, s.to_member).count
         return (
           <div key={`ver-${s.id}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div className="hh-action-item">
@@ -160,6 +162,12 @@ export default function ActionNeededBanner({
                 </button>
               </div>
             </div>
+
+            {samePair > 1 && (
+              <div className="hh-warn-note">
+                {samePair} payments from {nameOf(s.from_member)} are waiting. Verify only the ones that arrived.
+              </div>
+            )}
 
             <VerifyExtra
               settlement={s}

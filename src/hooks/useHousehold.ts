@@ -6,6 +6,7 @@ import { useUIStore } from '@/stores/uiStore'
 import { useDemoGuard, DemoBlockedError } from '@/hooks/useDemoGuard'
 import { DEMO_MEMBER_ID } from '@/lib/demoHousehold'
 import { computeBalances, isHouseholdAdminRole, type UnkeptExtra } from '@/lib/household'
+import { countMoneyActions } from '@/lib/householdPending'
 import { normalizeInviteCode } from '@/lib/householdInvite'
 import type {
   EditRequestStatus,
@@ -101,7 +102,7 @@ export function useHouseholdHubSummaries() {
         ),
         supabase
           .from('household_payment_requests')
-          .select('id, household_id, from_member, to_member, status')
+          .select('id, household_id, from_member, to_member, status, created_at')
           .in('household_id', ids)
           .eq('status', 'open'),
         supabase
@@ -113,7 +114,7 @@ export function useHouseholdHubSummaries() {
       if (membersRes.error) throw membersRes.error
 
       const allMembers = (membersRes.data ?? []) as HouseholdMember[]
-      const openReqs = (reqsRes.data ?? []) as Array<Pick<PaymentRequest, 'id' | 'household_id' | 'from_member' | 'to_member' | 'status'>>
+      const openReqs = (reqsRes.data ?? []) as Array<Pick<PaymentRequest, 'id' | 'household_id' | 'from_member' | 'to_member' | 'status' | 'created_at'>>
       const pendingEdits = (editReqsRes.data ?? []) as Array<Pick<ExpenseEditRequest, 'id' | 'household_id' | 'status'>>
 
       return households.map((h) => {
@@ -141,12 +142,8 @@ export function useHouseholdHubSummaries() {
 
         let pendingActionCount = 0
         if (myId && h.status === 'active') {
-          pendingActionCount += hhSettlements.filter(
-            (s) => s.status === 'pending' && (s.to_member === myId || (isHouseholdAdminRole(myRole) && members.find((m) => m.id === s.to_member)?.user_id === null)),
-          ).length
-          pendingActionCount += openReqs.filter(
-            (r) => r.household_id === h.id && (r.from_member === myId || (isHouseholdAdminRole(myRole) && members.find((m) => m.id === r.from_member)?.user_id === null)),
-          ).length
+          const hhRequests = openReqs.filter((r) => r.household_id === h.id)
+          pendingActionCount += countMoneyActions(hhSettlements, hhRequests, members, myId, myRole)
           if (isHouseholdAdminRole(myRole)) {
             pendingActionCount += pendingEdits.filter((er) => er.household_id === h.id).length
           }
@@ -178,12 +175,7 @@ function buildHubSummary(detail: HouseholdDetail, userId: string): HouseholdHubS
   )
   let pendingActionCount = 0
   if (myId && detail.household.status === 'active') {
-    pendingActionCount += detail.settlements.filter(
-      (s) => s.status === 'pending' && (s.to_member === myId || (isHouseholdAdminRole(myRole) && detail.members.find((m) => m.id === s.to_member)?.user_id === null)),
-    ).length
-    pendingActionCount += detail.paymentRequests.filter(
-      (r) => r.status === 'open' && (r.from_member === myId || (isHouseholdAdminRole(myRole) && detail.members.find((m) => m.id === r.from_member)?.user_id === null)),
-    ).length
+    pendingActionCount += countMoneyActions(detail.settlements, detail.paymentRequests, detail.members, myId, myRole)
     if (isHouseholdAdminRole(myRole)) {
       pendingActionCount += detail.editRequests.filter((er) => er.status === 'pending').length
     }
@@ -328,7 +320,7 @@ export function isHouseholdSchemaMissing(error: unknown): boolean {
 function refresh(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: ['households'] })
   qc.invalidateQueries({ queryKey: ['household-hub-summaries'] })
-  qc.invalidateQueries({ queryKey: ['household'] })
+  return qc.invalidateQueries({ queryKey: ['household'] })
 }
 
 function friendly(err: { message?: string; code?: string }): string {
@@ -340,6 +332,8 @@ function useMutationBase<TVars, TResult = unknown>(
   fn: (vars: TVars, ctx: { userId: string | undefined }) => Promise<TResult>,
   success: string | null,
   demoFn?: (vars: TVars) => Promise<TResult> | TResult,
+  // Stay pending until the page shows the result, so a form can't close onto a button that still looks unused
+  { waitForRefresh = false } = {},
 ) {
   const qc = useQueryClient()
   const userId = useAuthStore((s) => s.user?.id)
@@ -354,11 +348,14 @@ function useMutationBase<TVars, TResult = unknown>(
       }
       return fn(vars, { userId })
     },
-    onSuccess: () => {
-      refresh(qc)
+    onSuccess: async () => {
+      const refreshed = refresh(qc)
+      if (waitForRefresh) await refreshed
       if (success) addToast({ type: 'success', message: success })
     },
     onError: (err: Error & { code?: string }) => {
+      // The usual cause is something that changed elsewhere, so show what is true now
+      if (waitForRefresh) refresh(qc)
       if (err instanceof DemoBlockedError) return
       addToast({ type: 'error', message: friendly(err) })
     },
@@ -791,6 +788,7 @@ export function useSubmitSettlement() {
     },
     'Payment submitted for verification',
     (v) => useDemoStore.getState().submitSettlement(v),
+    { waitForRefresh: true },
   )
 }
 
@@ -918,6 +916,7 @@ export function useCreatePaymentRequest() {
       amount: v.amount,
       note: v.note,
     }),
+    { waitForRefresh: true },
   )
 }
 

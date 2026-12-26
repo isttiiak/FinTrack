@@ -1,8 +1,10 @@
 import { formatMoney, type SuggestedTransfer, type UnkeptExtra } from '@/lib/household'
-import { round2 } from '@/lib/utils'
+import { currentRequests, isRequestAnswered, waitingPayments } from '@/lib/householdPending'
+import { relativeTime, round2 } from '@/lib/utils'
 import { useKeepSettlementExtra } from '@/hooks/useHousehold'
 import { useConfirmStore } from '@/stores/confirmStore'
-import type { Household, HouseholdMember } from '@/types/household.types'
+import type { SettleFormInitial } from './SettleForm'
+import type { Household, HouseholdMember, HouseholdSettlement, PaymentRequest } from '@/types/household.types'
 
 interface BalanceSummaryProps {
   household: Household
@@ -11,9 +13,11 @@ interface BalanceSummaryProps {
   meId: string | null
   isAdmin?: boolean
   suggestions: SuggestedTransfer[]
+  settlements: HouseholdSettlement[]
+  paymentRequests: PaymentRequest[]
   expenseCount: number
   isDisabled?: boolean
-  onPayNow: (initial: { from: string; to: string; amount: number }) => void
+  onPayNow: (initial: SettleFormInitial) => void
   onRequestPayment?: (initial: { fromMember: string; amount: number }) => void
 }
 
@@ -26,6 +30,8 @@ export default function BalanceSummary({
   meId,
   isAdmin = false,
   suggestions,
+  settlements,
+  paymentRequests,
   expenseCount,
   isDisabled = false,
   onPayNow,
@@ -59,6 +65,7 @@ export default function BalanceSummary({
     if (m.status === 'active') return true
     return Math.round((balances.get(m.id) ?? 0) * 100) !== 0
   })
+  const openRequests = currentRequests(paymentRequests)
   const allSquare = [...balances.values()].every((b) => Math.round(b * 100) === 0)
 
   return (
@@ -109,6 +116,12 @@ export default function BalanceSummary({
             const toMember = members.find((m) => m.id === t.to)
             const extras = t.extras ?? []
             const canKeepExtra = extras.length > 0 && (isOwedToMe || (isAdmin && toMember?.user_id === null))
+            const waiting = waitingPayments(settlements, t.from, t.to)
+            const covered = waiting.total >= t.amount
+            const request = openRequests.find(
+              (r) => r.from_member === t.from && r.to_member === t.to && !isRequestAnswered(r, settlements),
+            )
+            const pay = () => onPayNow({ from: t.from, to: t.to, amount: round2(t.amount - waiting.total), requestId: request?.id })
             const canProxyFrom = !isMyDebt && isAdmin && fromMember?.user_id === null && fromMember.status === 'active'
 
             return (
@@ -121,21 +134,33 @@ export default function BalanceSummary({
                       {isMyDebt && ` Pay it back, or ask ${nameOf(t.to)} to let you keep it.`}
                     </span>
                   )}
+                  {waiting.count > 0 && (
+                    <span className="hh-note hh-suggest-note">
+                      {nameOf(t.from)} sent {fmt(waiting.total)}.{' '}
+                      {isOwedToMe ? 'Confirm it once you have the money.' : `Waiting for ${nameOf(t.to)} to confirm.`}
+                    </span>
+                  )}
+                  {request && !covered && (
+                    <span className="hh-note hh-suggest-note">
+                      {nameOf(t.to)} requested {fmt(request.amount)} {relativeTime(request.created_at)}.
+                    </span>
+                  )}
                 </span>
 
                 {!isDisabled && (
                   <div className="hh-inline hh-inline-wrap">
-                    {isMyDebt && (
+                    {covered && <span className="hh-badge hh-badge-pending">Waiting to be confirmed</span>}
+                    {isMyDebt && !covered && (
                       <button
                         type="button"
                         className="btn-primary"
                         style={{ padding: '6px 12px', fontSize: 12 }}
-                        onClick={() => onPayNow(t)}
+                        onClick={pay}
                       >
-                        Pay Now
+                        {waiting.count > 0 ? 'Pay the rest' : 'Pay Now'}
                       </button>
                     )}
-                    {canKeepExtra && (
+                    {canKeepExtra && waiting.count === 0 && (
                       <button
                         type="button"
                         className="hh-ghost-btn"
@@ -146,23 +171,23 @@ export default function BalanceSummary({
                         Let {nameOf(t.from)} keep it
                       </button>
                     )}
-                    {isOwedToMe && onRequestPayment && fromMember?.user_id !== null && (
+                    {isOwedToMe && !covered && onRequestPayment && fromMember?.user_id !== null && (
                       <button
                         type="button"
                         className="hh-ghost-btn"
                         style={{ padding: '6px 11px', fontSize: 12 }}
-                        onClick={() => onRequestPayment({ fromMember: t.from, amount: t.amount })}
+                        onClick={() => onRequestPayment({ fromMember: t.from, amount: request?.amount ?? round2(t.amount - waiting.total) })}
                       >
-                        Request Payment
+                        {request ? 'Change request' : 'Request Payment'}
                       </button>
                     )}
-                    {canProxyFrom && (
+                    {canProxyFrom && !covered && (
                       <button
                         type="button"
                         className="hh-ghost-btn"
                         style={{ padding: '6px 11px', fontSize: 12 }}
                         title={`Record proxy payment for offline member ${fromMember?.name ?? ''}`}
-                        onClick={() => onPayNow(t)}
+                        onClick={pay}
                       >
                         Pay Now (Proxy)
                       </button>
